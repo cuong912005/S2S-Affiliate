@@ -1,0 +1,116 @@
+using System.Data;
+using S2S.Core.Model.Users;
+using S2S.Infrastructure.Database;
+using S2S.SharedKernel.Enums;
+
+namespace S2S.Core.DataAccess.Repositories;
+
+public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepository
+{
+    private readonly IDbExecutor _dbExecutor;
+
+    public UserRepository(IDbExecutor dbExecutor)
+        : base(dbExecutor)
+    {
+        _dbExecutor = dbExecutor;
+    }
+
+    public Task<UserEntity?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            select *
+            from users
+            where lower(email) = lower(@email)
+              and is_deleted = false
+            """;
+
+        return _dbExecutor.QuerySingleAsync<UserEntity>(sql, new { email }, cancellationToken: cancellationToken);
+    }
+
+    public Task<UserEntity?> GetByRefreshTokenHashAsync(string refreshTokenHash, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            select *
+            from users
+            where refresh_token_hash = @refreshTokenHash
+              and refresh_token_expires_at > @now
+              and is_deleted = false
+            """;
+
+        return _dbExecutor.QuerySingleAsync<UserEntity>(sql, new { refreshTokenHash, now = DateTime.UtcNow }, cancellationToken: cancellationToken);
+    }
+
+    public Task<int> RecordLoginSuccessAsync(
+        Guid userId,
+        string refreshTokenHash,
+        DateTime refreshTokenExpiresAt,
+        IDbTransaction? transaction = null,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            update users
+            set failed_login_count = 0,
+                locked_until = null,
+                refresh_token_hash = @refreshTokenHash,
+                refresh_token_expires_at = @refreshTokenExpiresAt,
+                last_login_at = @lastLoginAt,
+                updated_at = @lastLoginAt
+            where id = @userId
+            """;
+
+        return _dbExecutor.ExecuteCommandAsync(
+            sql,
+            new { userId, refreshTokenHash, refreshTokenExpiresAt, lastLoginAt = DateTime.UtcNow },
+            transaction,
+            cancellationToken);
+    }
+
+    public Task<int> RecordLoginFailureAsync(
+        Guid userId,
+        int failedLoginCount,
+        DateTime? lockedUntil,
+        IDbTransaction? transaction = null,
+        CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            update users
+            set failed_login_count = @failedLoginCount,
+                locked_until = @lockedUntil,
+                status = @status,
+                updated_at = @updatedAt
+            where id = @userId
+            """;
+
+        var status = lockedUntil.HasValue ? UserStatus.Locked : UserStatus.Active;
+        return _dbExecutor.ExecuteCommandAsync(
+            sql,
+            new { userId, failedLoginCount, lockedUntil, status, updatedAt = DateTime.UtcNow },
+            transaction,
+            cancellationToken);
+    }
+
+    public Task<int> ChangeRoleAsync(Guid userId, SystemRole role, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            update users
+            set role = @role,
+                updated_at = @updatedAt
+            where id = @userId
+            """;
+
+        return _dbExecutor.ExecuteCommandAsync(sql, new { userId, role, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
+    }
+
+    public Task<int> ChangeStatusAsync(Guid userId, UserStatus status, DateTime? lockedUntil, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            update users
+            set status = @status,
+                locked_until = @lockedUntil,
+                updated_at = @updatedAt
+            where id = @userId
+            """;
+
+        return _dbExecutor.ExecuteCommandAsync(sql, new { userId, status, lockedUntil, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
+    }
+}

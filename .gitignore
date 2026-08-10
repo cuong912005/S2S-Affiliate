@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.vscode/
+TestResults/
+coverage/
+*.user
+*.suo
+*.log
+.env
+.env.*
+!deploy/docker/.env.example
+docker-data/
+artifacts/

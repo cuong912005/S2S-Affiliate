@@ -1,0 +1,6 @@
+services:
+  kafka:
+    image: bitnamilegacy/kafka:3.7
+
+  kafka-init:
+    image: bitnamilegacy/kafka:3.7

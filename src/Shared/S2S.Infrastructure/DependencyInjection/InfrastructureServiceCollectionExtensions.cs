@@ -1,0 +1,61 @@
+using Confluent.Kafka;
+using Dapper;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using S2S.Infrastructure.Database;
+using S2S.Infrastructure.Health;
+using S2S.Infrastructure.Kafka;
+using S2S.Infrastructure.Options;
+using S2S.Infrastructure.Redis;
+using StackExchange.Redis;
+
+namespace S2S.Infrastructure.DependencyInjection;
+
+public static class InfrastructureServiceCollectionExtensions
+{
+    public static IServiceCollection AddS2SInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        DefaultTypeMap.MatchNamesWithUnderscores = true;
+
+        var options = new InfrastructureOptions
+        {
+            CoreDatabaseConnectionString = configuration.GetConnectionString("CoreDatabase"),
+            RedisConnectionString = configuration.GetConnectionString("Redis"),
+            KafkaBootstrapServers = configuration["Kafka:BootstrapServers"]
+        };
+
+        services.AddSingleton(options);
+
+        if (!string.IsNullOrWhiteSpace(options.CoreDatabaseConnectionString))
+        {
+            services.AddSingleton<IDbConnectionFactory>(_ => new NpgsqlConnectionFactory(options.CoreDatabaseConnectionString));
+            services.AddScoped<IDbExecutor, DapperDbExecutor>();
+            services.AddScoped<IUnitOfWorkFactory, UnitOfWorkFactory>();
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.RedisConnectionString))
+        {
+            services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(options.RedisConnectionString));
+            services.AddSingleton<IRedisCacheService, RedisCacheService>();
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.KafkaBootstrapServers))
+        {
+            services.AddSingleton<IProducer<string, string>>(_ =>
+            {
+                var producerConfig = new ProducerConfig
+                {
+                    BootstrapServers = options.KafkaBootstrapServers,
+                    Acks = Acks.All
+                };
+
+                return new ProducerBuilder<string, string>(producerConfig).Build();
+            });
+
+            services.AddSingleton<IEventPublisher, KafkaEventPublisher>();
+        }
+
+        services.AddS2SHealthChecks();
+        return services;
+    }
+}

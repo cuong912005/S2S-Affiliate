@@ -1,0 +1,291 @@
+using System.Security.Cryptography;
+using S2S.Contracts.Events;
+using S2S.Contracts.Tracking;
+using S2S.Core.Business.Auditing;
+using S2S.Core.Business.Contexts;
+using S2S.Core.Business.Interfaces;
+using S2S.Core.Business.Tracking;
+using S2S.Core.DataAccess.Repositories;
+using S2S.Core.Model.Audit;
+using S2S.Core.Model.Campaigns;
+using S2S.Core.Model.Tracking;
+using S2S.Infrastructure.Database;
+using S2S.Infrastructure.Kafka;
+using S2S.Infrastructure.Redis;
+using S2S.SharedKernel.Enums;
+using S2S.SharedKernel.Events;
+using S2S.SharedKernel.Exceptions;
+using Microsoft.Extensions.Options;
+
+namespace S2S.Core.Business.Services;
+
+public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, CreateTrackingLinkRequest, UpdateTrackingLinkRequest, TrackingLinkView>, ITrackingBusiness
+{
+    private readonly ITrackingLinkRepository _trackingLinkRepository;
+    private readonly IClickRepository _clickRepository;
+    private readonly ICampaignRepository _campaignRepository;
+    private readonly IUnitOfWorkFactory _unitOfWorkFactory;
+    private readonly IUserContext _userContext;
+    private readonly IEventPublisher? _eventPublisher;
+    private readonly IRedisCacheService? _redisCacheService;
+    private readonly TrackingOptions _trackingOptions;
+
+    public TrackingBusiness(
+        ITrackingLinkRepository trackingLinkRepository,
+        IClickRepository clickRepository,
+        ICampaignRepository campaignRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWorkFactory unitOfWorkFactory,
+        IUserContext userContext,
+        IEnumerable<IEventPublisher> eventPublishers,
+        IEnumerable<IRedisCacheService> redisCacheServices,
+        IOptions<TrackingOptions> trackingOptions)
+        : base(trackingLinkRepository, auditLogRepository, unitOfWorkFactory, userContext)
+    {
+        _trackingLinkRepository = trackingLinkRepository;
+        _clickRepository = clickRepository;
+        _campaignRepository = campaignRepository;
+        _unitOfWorkFactory = unitOfWorkFactory;
+        _userContext = userContext;
+        _eventPublisher = eventPublishers.FirstOrDefault();
+        _redisCacheService = redisCacheServices.FirstOrDefault();
+        _trackingOptions = trackingOptions.Value;
+    }
+
+    protected override TrackingLinkEntity CreateEntity(CreateTrackingLinkRequest dto)
+    {
+        return new TrackingLinkEntity
+        {
+            Id = Guid.NewGuid(),
+            CampaignId = dto.CampaignId,
+            PublisherId = _userContext.UserId ?? throw new DomainException("unauthorized", "Nguoi dung chua dang nhap."),
+            TrackingCode = CreateShortCode("tl"),
+            Source = dto.Source,
+            SubId = dto.SubId,
+            Status = TrackingLinkStatus.Active
+        };
+    }
+
+    protected override void ApplyUpdate(TrackingLinkEntity entity, UpdateTrackingLinkRequest dto)
+    {
+        entity.Source = dto.Source;
+        entity.SubId = dto.SubId;
+        entity.Status = dto.Status;
+    }
+
+    protected override TrackingLinkView ToViewDto(TrackingLinkEntity entity)
+    {
+        return new TrackingLinkView(
+            entity.Id,
+            entity.CampaignId,
+            entity.PublisherId,
+            entity.TrackingCode,
+            BuildTrackingUrl(entity.TrackingCode),
+            entity.Source,
+            entity.Status,
+            entity.CreatedAt);
+    }
+
+    protected override async Task ValidateCreateAsync(CreateTrackingLinkRequest dto, CancellationToken cancellationToken)
+    {
+        var campaign = await _campaignRepository.GetByIdAsync(dto.CampaignId, cancellationToken)
+            ?? throw new DomainException("campaign_not_found", "Khong tim thay chien dich.");
+
+        if (campaign.Status != CampaignStatus.Active)
+        {
+            throw new DomainException("campaign_not_active", "Chi tao duoc tracking link cho chien dich dang hoat dong.");
+        }
+    }
+
+    public override async Task<Guid> CreateAsync(CreateTrackingLinkRequest dto, CancellationToken cancellationToken = default)
+    {
+        await ValidateCreateAsync(dto, cancellationToken);
+        await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+
+        try
+        {
+            var entity = CreateEntity(dto);
+            entity.TrackingCode = await CreateUniqueTrackingCodeAsync(cancellationToken);
+            entity.CreatedAt = DateTime.UtcNow;
+            entity.CreatedBy = _userContext.UserId;
+            var id = await _trackingLinkRepository.InsertAsync(entity, unitOfWork.Transaction, cancellationToken);
+            entity.Id = id;
+
+            await WriteAuditAsync(
+                new AuditContext(AuditActions.Create, nameof(TrackingLinkEntity), id.ToString(), null, ToViewDto(entity)),
+                unitOfWork.Transaction,
+                cancellationToken);
+
+            await unitOfWork.CommitAsync(cancellationToken);
+            return id;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<ClickRedirectResult> TrackClickAsync(string trackingCode, ClickRequestContext context, CancellationToken cancellationToken = default)
+    {
+        var trackingLink = await GetTrackingLinkForClickAsync(trackingCode, cancellationToken);
+        var campaign = await _campaignRepository.GetByIdAsync(trackingLink.CampaignId, cancellationToken)
+            ?? throw new DomainException("campaign_not_found", "Khong tim thay chien dich.");
+
+        ValidateClickTarget(trackingLink, campaign);
+        var click = new ClickEntity
+        {
+            Id = Guid.NewGuid(),
+            TrackingLinkId = trackingLink.Id,
+            CampaignId = trackingLink.CampaignId,
+            PublisherId = trackingLink.PublisherId,
+            ClickCode = await CreateUniqueClickCodeAsync(cancellationToken),
+            IpAddress = context.IpAddress,
+            UserAgent = context.UserAgent,
+            Referrer = context.Referrer,
+            Status = ClickStatus.Received,
+            ClickedAt = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        await _clickRepository.InsertAsync(click, cancellationToken: cancellationToken);
+        await PublishClickReceivedAsync(click, context.CorrelationId, cancellationToken);
+        var redirectUrl = AppendClickCode(campaign.LandingUrl, click.ClickCode);
+        return new ClickRedirectResult(click.Id, click.ClickCode, redirectUrl);
+    }
+
+    public async Task DisableAsync(Guid trackingLinkId, CancellationToken cancellationToken = default)
+    {
+        await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+
+        try
+        {
+            var trackingLink = await _trackingLinkRepository.GetByIdAsync(trackingLinkId, cancellationToken)
+                ?? throw new DomainException("tracking_link_not_found", "Khong tim thay tracking link.");
+            var before = ToViewDto(trackingLink);
+            await _trackingLinkRepository.ChangeStatusAsync(trackingLinkId, TrackingLinkStatus.Disabled, unitOfWork.Transaction, cancellationToken);
+            trackingLink.Status = TrackingLinkStatus.Disabled;
+
+            await WriteAuditAsync(
+                new AuditContext(AuditActions.Pause, nameof(TrackingLinkEntity), trackingLinkId.ToString(), before, ToViewDto(trackingLink)),
+                unitOfWork.Transaction,
+                cancellationToken);
+
+            await unitOfWork.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    private async Task<TrackingLinkEntity> GetTrackingLinkForClickAsync(string trackingCode, CancellationToken cancellationToken)
+    {
+        if (_redisCacheService is not null)
+        {
+            var cached = await _redisCacheService.GetAsync<TrackingLinkEntity>($"tracking:code:{trackingCode}", cancellationToken);
+
+            if (cached is not null)
+            {
+                return cached;
+            }
+        }
+
+        var trackingLink = await _trackingLinkRepository.GetByTrackingCodeAsync(trackingCode, cancellationToken)
+            ?? throw new DomainException("tracking_link_not_found", "Tracking link khong hop le.");
+
+        if (_redisCacheService is not null)
+        {
+            await _redisCacheService.SetAsync($"tracking:code:{trackingCode}", trackingLink, TimeSpan.FromMinutes(5), cancellationToken);
+        }
+
+        return trackingLink;
+    }
+
+    private async Task PublishClickReceivedAsync(ClickEntity click, string correlationId, CancellationToken cancellationToken)
+    {
+        if (_eventPublisher is null)
+        {
+            return;
+        }
+
+        var message = new ClickReceivedEvent(
+            click.Id,
+            click.TrackingLinkId,
+            click.CampaignId,
+            click.PublisherId,
+            click.IpAddress,
+            click.UserAgent,
+            click.ClickedAt)
+        {
+            CorrelationId = correlationId
+        };
+
+        await _eventPublisher.PublishAsync(KafkaTopics.ClickReceived, message, click.Id.ToString(), cancellationToken);
+    }
+
+    private static void ValidateClickTarget(TrackingLinkEntity trackingLink, CampaignEntity campaign)
+    {
+        if (trackingLink.Status != TrackingLinkStatus.Active)
+        {
+            throw new DomainException("tracking_link_disabled", "Tracking link da bi tat.");
+        }
+
+        if (campaign.Status != CampaignStatus.Active)
+        {
+            throw new DomainException("campaign_not_active", "Chien dich khong o trang thai hoat dong.");
+        }
+
+        if (campaign.EndDate.HasValue && campaign.EndDate.Value < DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            throw new DomainException("campaign_expired", "Chien dich da het han.");
+        }
+    }
+
+    private async Task<string> CreateUniqueTrackingCodeAsync(CancellationToken cancellationToken)
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            var code = CreateShortCode("tl");
+
+            if (!await _trackingLinkRepository.TrackingCodeExistsAsync(code, cancellationToken))
+            {
+                return code;
+            }
+        }
+
+        throw new DomainException("tracking_code_conflict", "Khong tao duoc ma tracking duy nhat.");
+    }
+
+    private async Task<string> CreateUniqueClickCodeAsync(CancellationToken cancellationToken)
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            var code = CreateShortCode("clk");
+
+            if (!await _clickRepository.ClickCodeExistsAsync(code, cancellationToken))
+            {
+                return code;
+            }
+        }
+
+        throw new DomainException("click_code_conflict", "Khong tao duoc click id duy nhat.");
+    }
+
+    private static string CreateShortCode(string prefix)
+    {
+        return $"{prefix}_{Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant()}";
+    }
+
+    private string BuildTrackingUrl(string trackingCode)
+    {
+        return $"{_trackingOptions.BaseUrl.TrimEnd('/')}/{trackingCode}";
+    }
+
+    private static string AppendClickCode(string landingUrl, string clickCode)
+    {
+        var separator = landingUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+        return $"{landingUrl}{separator}click_id={Uri.EscapeDataString(clickCode)}";
+    }
+}

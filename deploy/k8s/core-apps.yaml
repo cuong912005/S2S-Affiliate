@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-management-api
+  namespace: s2s-affiliate
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: core-management-api
+  template:
+    metadata:
+      labels:
+        app: core-management-api
+    spec:
+      containers:
+        - name: api
+          image: registry.example.com/s2s/core-management-api:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core-management-api
+  namespace: s2s-affiliate
+spec:
+  selector:
+    app: core-management-api
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-tracking-api
+  namespace: s2s-affiliate
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: core-tracking-api
+  template:
+    metadata:
+      labels:
+        app: core-tracking-api
+    spec:
+      containers:
+        - name: api
+          image: registry.example.com/s2s/core-tracking-api:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core-tracking-api
+  namespace: s2s-affiliate
+spec:
+  selector:
+    app: core-tracking-api
+  ports:
+    - port: 80
+      targetPort: 8080

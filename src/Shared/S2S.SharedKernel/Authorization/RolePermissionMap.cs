@@ -1,0 +1,73 @@
+using S2S.SharedKernel.Enums;
+
+namespace S2S.SharedKernel.Authorization;
+
+public static class RolePermissionMap
+{
+    public static IReadOnlySet<string> ForRole(SystemRole role) => role switch
+    {
+        SystemRole.Admin => AdminPermissions,
+        SystemRole.Advertiser => AdvertiserPermissions,
+        SystemRole.Publisher => PublisherPermissions,
+        _ => new HashSet<string>()
+    };
+
+    public static readonly IReadOnlySet<string> AdminPermissions = new HashSet<string>
+    {
+        Permissions.Users.Read,
+        Permissions.Users.Create,
+        Permissions.Users.Update,
+        Permissions.Users.Lock,
+        Permissions.Users.ChangeRole,
+        Permissions.Campaigns.Read,
+        Permissions.Campaigns.ChangeStatus,
+        Permissions.Conversions.Read,
+        Permissions.Conversions.Approve,
+        Permissions.Conversions.Reject,
+        Permissions.Conversions.MarkFraud,
+        Permissions.Reconciliations.Read,
+        Permissions.Reconciliations.Create,
+        Permissions.Reconciliations.Apply,
+        Permissions.Invoices.Read,
+        Permissions.Invoices.Generate,
+        Permissions.Invoices.Issue,
+        Permissions.Invoices.MarkPaid,
+        Permissions.Invoices.Cancel,
+        Permissions.Reports.Admin,
+        Permissions.Reports.Export,
+        Permissions.FraudRules.Read,
+        Permissions.FraudRules.Create,
+        Permissions.FraudRules.Update,
+        Permissions.FraudRules.Test,
+        Permissions.FraudRules.ChangeStatus,
+        Permissions.AuditLogs.Read
+    };
+
+    public static readonly IReadOnlySet<string> AdvertiserPermissions = new HashSet<string>
+    {
+        Permissions.Campaigns.Read,
+        Permissions.Campaigns.Create,
+        Permissions.Campaigns.Update,
+        Permissions.Campaigns.ChangeStatus,
+        Permissions.Campaigns.ConfigureCommission,
+        Permissions.Conversions.Read,
+        Permissions.Conversions.Approve,
+        Permissions.Conversions.Reject,
+        Permissions.Reconciliations.Read,
+        Permissions.Reconciliations.Create,
+        Permissions.Reconciliations.Apply,
+        Permissions.Reports.Advertiser,
+        Permissions.Reports.Export
+    };
+
+    public static readonly IReadOnlySet<string> PublisherPermissions = new HashSet<string>
+    {
+        Permissions.Campaigns.Read,
+        Permissions.TrackingLinks.Read,
+        Permissions.TrackingLinks.Create,
+        Permissions.TrackingLinks.Disable,
+        Permissions.Invoices.Read,
+        Permissions.Reports.Publisher,
+        Permissions.Reports.Export
+    };
+}

@@ -1,0 +1,69 @@
+{{- $registry := .Values.imageRegistry -}}
+{{- $tag := .Values.imageTag -}}
+{{- $ns := .Values.namespace -}}
+{{- range $app := list "core-tracking-api" "core-postback-api" "core-management-api" "core-dashboard-api" "fraud-api" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $app }}
+  namespace: {{ $ns }}
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: {{ $app }}
+  template:
+    metadata:
+      labels:
+        app: {{ $app }}
+    spec:
+      containers:
+        - name: app
+          image: {{ $registry }}/s2s/{{ $app }}:{{ $tag }}
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $app }}
+  namespace: {{ $ns }}
+spec:
+  selector:
+    app: {{ $app }}
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+{{- end }}
+{{- range $worker := list "core-report-worker" "fraud-worker" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $worker }}
+  namespace: {{ $ns }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ $worker }}
+  template:
+    metadata:
+      labels:
+        app: {{ $worker }}
+    spec:
+      containers:
+        - name: worker
+          image: {{ $registry }}/s2s/{{ $worker }}:{{ $tag }}
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+---
+{{- end }}

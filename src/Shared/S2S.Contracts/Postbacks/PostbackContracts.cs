@@ -1,0 +1,22 @@
+namespace S2S.Contracts.Postbacks;
+
+public sealed record PostbackConversionRequest(
+    string ClickId,
+    string OrderId,
+    decimal OrderAmount,
+    string Currency,
+    string Status,
+    DateTime ConvertedAt,
+    string Signature,
+    long Timestamp,
+    string? MetadataJson);
+
+public sealed record PostbackConversionResponse(
+    bool Accepted,
+    Guid? ConversionId,
+    string Code,
+    string Message);
+
+public sealed record TestPostbackRequest(
+    Guid CampaignId,
+    PostbackConversionRequest Payload);

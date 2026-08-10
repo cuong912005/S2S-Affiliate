@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-report-worker
+  namespace: s2s-affiliate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: core-report-worker
+  template:
+    metadata:
+      labels:
+        app: core-report-worker
+    spec:
+      containers:
+        - name: worker
+          image: registry.example.com/s2s/core-report-worker:latest
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fraud-worker
+  namespace: s2s-affiliate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fraud-worker
+  template:
+    metadata:
+      labels:
+        app: fraud-worker
+    spec:
+      containers:
+        - name: worker
+          image: registry.example.com/s2s/fraud-worker:latest
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: s2s-config
+                  key: Kafka__BootstrapServers
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: s2s-secret
+                  key: DATABASE_URL

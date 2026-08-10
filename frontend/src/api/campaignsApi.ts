@@ -1,0 +1,105 @@
+import type { ApiResponse, PagedResult, QueryFilter } from '../shared/types/api'
+import { unwrapApiResponse } from './apiResponse'
+import { managementHttpClient } from './httpClient'
+
+export type CampaignStatus = 'Draft' | 'Active' | 'Paused' | 'Ended'
+export type CommissionType = 'Percent' | 'FixedAmount'
+
+export type CreateCampaignRequest = {
+  name: string
+  landingUrl: string
+  startDate: string
+  endDate?: string | null
+  commissionType: CommissionType
+  commissionValue: number
+}
+
+export type UpdateCampaignRequest = {
+  name: string
+  landingUrl: string
+  startDate: string
+  endDate?: string | null
+}
+
+export type UpdateCommissionRequest = {
+  commissionType: CommissionType
+  commissionValue: number
+}
+
+export type CampaignView = {
+  id: string
+  advertiserId: string
+  campaignCode: string
+  name: string
+  landingUrl: string
+  status: CampaignStatus
+  commissionType: CommissionType
+  commissionValue: number
+  startDate: string
+  endDate?: string | null
+}
+
+export type CommissionView = {
+  campaignId: string
+  commissionType: CommissionType
+  commissionValue: number
+  updatedAt: string
+}
+
+export type RotatePostbackCredentialResponse = {
+  campaignId: string
+  campaignCode: string
+  apiKey: string
+  secret: string
+  rotatedAt: string
+}
+
+export const campaignsApi = {
+  async search(filter: QueryFilter) {
+    const response = await managementHttpClient.post<ApiResponse<PagedResult<CampaignView>>>(
+      '/api/v1/campaigns/search',
+      filter,
+    )
+    return unwrapApiResponse(response.data, 'Không thể tải danh sách chiến dịch.')
+  },
+
+  async create(request: CreateCampaignRequest) {
+    const response = await managementHttpClient.post<ApiResponse<{ id: string }>>('/api/v1/campaigns', request)
+    return unwrapApiResponse(response.data, 'Không thể tạo chiến dịch.')
+  },
+
+  async update(id: string, request: UpdateCampaignRequest) {
+    const response = await managementHttpClient.put<ApiResponse<null>>(`/api/v1/campaigns/${id}`, request)
+    return unwrapApiResponse(response.data, 'Không thể cập nhật chiến dịch.')
+  },
+
+  async activate(id: string) {
+    const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/campaigns/${id}/activate`)
+    return unwrapApiResponse(response.data, 'Không thể kích hoạt chiến dịch.')
+  },
+
+  async pause(id: string) {
+    const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/campaigns/${id}/pause`)
+    return unwrapApiResponse(response.data, 'Không thể tạm dừng chiến dịch.')
+  },
+
+  async end(id: string) {
+    const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/campaigns/${id}/end`)
+    return unwrapApiResponse(response.data, 'Không thể kết thúc chiến dịch.')
+  },
+
+  async updateCommission(id: string, request: UpdateCommissionRequest) {
+    const response = await managementHttpClient.put<ApiResponse<CommissionView>>(
+      `/api/v1/campaigns/${id}/commission`,
+      request,
+    )
+    return unwrapApiResponse(response.data, 'Không thể cập nhật hoa hồng.')
+  },
+
+  async rotatePostbackCredential(id: string) {
+    const response = await managementHttpClient.post<ApiResponse<RotatePostbackCredentialResponse>>(
+      `/api/v1/campaigns/${id}/postback-credential/rotate`,
+    )
+    return unwrapApiResponse(response.data, 'Không thể tạo lại thông tin postback.')
+  },
+}

@@ -1,0 +1,317 @@
+name: s2s-affiliate
+
+services:
+  postgres-core:
+    image: postgres:16-alpine
+    container_name: s2s-postgres-core
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-s2s}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-s2s_dev_password}
+      POSTGRES_DB: ${POSTGRES_CORE_DB:-s2s_core}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_core_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-s2s}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-core-init:
+    image: postgres:16-alpine
+    container_name: s2s-postgres-core-init
+    depends_on:
+      postgres-core:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-s2s_dev_password}
+    volumes:
+      - ../database:/database:ro
+    command: >
+      sh -c "for file in /database/00[1-7]_*.sql; do
+        echo applying $$file;
+        psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f $$file;
+      done;
+      echo applying /database/009_core_seed_demo_data.sql;
+      psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f /database/009_core_seed_demo_data.sql"
+
+  postgres-fraud:
+    image: postgres:16-alpine
+    container_name: s2s-postgres-fraud
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-s2s}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-s2s_dev_password}
+      POSTGRES_DB: ${POSTGRES_FRAUD_DB:-s2s_fraud}
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_fraud_data:/var/lib/postgresql/data
+
+  postgres-fraud-init:
+    image: postgres:16-alpine
+    container_name: s2s-postgres-fraud-init
+    depends_on:
+      - postgres-fraud
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-s2s_dev_password}
+    volumes:
+      - ../database:/database:ro
+    command: >
+      sh -c "until pg_isready -h postgres-fraud -U ${POSTGRES_USER:-s2s}; do sleep 2; done;
+      psql -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/008_fraud_detection.sql;
+      psql -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/010_fraud_seed_demo_data.sql"
+
+  kafka-init:
+    image: bitnami/kafka:3.7
+    container_name: s2s-kafka-init
+    depends_on:
+      - kafka
+    command: >
+      sh -c "for topic in click.received conversion.created fraud.evaluated reconciliation.requested invoice.generate.requested report.export.requested; do
+        kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1;
+      done"
+
+  core-tracking-api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Core/Core.Tracking.Api/Core.Tracking.Api.csproj
+        ENTRY_DLL: Core.Tracking.Api.dll
+    container_name: s2s-core-tracking-api
+    depends_on:
+      - postgres-core-init
+      - redis
+      - kafka-init
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+      Tracking__BaseUrl: http://localhost:8081/click
+    ports:
+      - "8081:8080"
+
+  core-postback-api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Core/Core.Postback.Api/Core.Postback.Api.csproj
+        ENTRY_DLL: Core.Postback.Api.dll
+    container_name: s2s-core-postback-api
+    depends_on:
+      - postgres-core-init
+      - redis
+      - kafka-init
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+    ports:
+      - "8082:8080"
+
+  core-management-api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Core/Core.Management.Api/Core.Management.Api.csproj
+        ENTRY_DLL: Core.Management.Api.dll
+    container_name: s2s-core-management-api
+    depends_on:
+      - postgres-core-init
+      - redis
+      - kafka-init
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+      Tracking__BaseUrl: http://localhost:8081/click
+      Jwt__Issuer: s2s-affiliate
+      Jwt__Audience: s2s-affiliate
+      Jwt__Secret: change-this-development-secret-at-least-32-characters
+    ports:
+      - "8083:8080"
+
+  core-dashboard-api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Core/Core.Dashboard.Api/Core.Dashboard.Api.csproj
+        ENTRY_DLL: Core.Dashboard.Api.dll
+    container_name: s2s-core-dashboard-api
+    depends_on:
+      - postgres-core-init
+      - redis
+      - kafka-init
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+      Jwt__Issuer: s2s-affiliate
+      Jwt__Audience: s2s-affiliate
+      Jwt__Secret: change-this-development-secret-at-least-32-characters
+    ports:
+      - "8084:8080"
+
+  core-report-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Core/Core.Report.Worker/Core.Report.Worker.csproj
+        ENTRY_DLL: Core.Report.Worker.dll
+    container_name: s2s-core-report-worker
+    depends_on:
+      - postgres-core-init
+      - redis
+      - kafka-init
+      - minio
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+
+  fraud-api:
+    build:
+      context: ../..
+      dockerfile: src/Services/FraudPython/fraud-api/Dockerfile
+    container_name: s2s-fraud-api
+    depends_on:
+      - postgres-fraud
+      - kafka
+    environment:
+      DATABASE_URL: postgresql://s2s:s2s_dev_password@postgres-fraud:5432/s2s_fraud
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      LLM_ENABLED: ${LLM_ENABLED:-true}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports:
+      - "8088:8080"
+
+  fraud-worker:
+    build:
+      context: ../..
+      dockerfile: src/Services/FraudPython/fraud-worker/Dockerfile
+    container_name: s2s-fraud-worker
+    depends_on:
+      - kafka
+      - postgres-fraud
+    environment:
+      DATABASE_URL: postgresql://s2s:s2s_dev_password@postgres-fraud:5432/s2s_fraud
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      CLICK_TOPIC: click.received
+      CONVERSION_TOPIC: conversion.created
+      FRAUD_TOPIC: fraud.evaluated
+      LLM_ENABLED: ${LLM_ENABLED:-true}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+
+  redis:
+    image: redis:7-alpine
+    container_name: s2s-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+
+  kafka:
+    image: bitnami/kafka:3.7
+    container_name: s2s-kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: broker,controller
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    volumes:
+      - kafka_data:/bitnami/kafka
+
+  minio:
+    image: minio/minio:latest
+    container_name: s2s-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio_dev_password}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: s2s-elasticsearch
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: s2s-kibana
+    depends_on:
+      - elasticsearch
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+
+  apm-server:
+    image: docker.elastic.co/apm/apm-server:8.15.0
+    container_name: s2s-apm-server
+    depends_on:
+      - elasticsearch
+    command: >
+      apm-server -e
+        -E output.elasticsearch.hosts=["http://elasticsearch:9200"]
+        -E apm-server.host=0.0.0.0:8200
+    ports:
+      - "8200:8200"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: s2s-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: s2s-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  postgres_core_data:
+  postgres_fraud_data:
+  redis_data:
+  kafka_data:
+  minio_data:
+  elasticsearch_data:
+  grafana_data:

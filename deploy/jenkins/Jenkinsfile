@@ -1,0 +1,60 @@
+pipeline {
+  agent any
+
+  environment {
+    REGISTRY = credentials('container-registry-url')
+    REGISTRY_CREDENTIALS = 'container-registry-credentials'
+    VERSION = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+  }
+
+  stages {
+    stage('Restore') {
+      steps {
+        sh 'dotnet restore S2S.Affiliate.slnx'
+      }
+    }
+
+    stage('Build') {
+      steps {
+        sh 'dotnet build S2S.Affiliate.slnx -c Release --no-restore'
+      }
+    }
+
+    stage('Test') {
+      steps {
+        sh 'dotnet test S2S.Affiliate.slnx -c Release --no-build'
+        sh 'python -m compileall src/Services/FraudPython'
+      }
+    }
+
+    stage('Docker Build') {
+      steps {
+        sh '''
+          docker build -f deploy/docker/api/Dockerfile --build-arg PROJECT_PATH=src/Services/Core/Core.Tracking.Api/Core.Tracking.Api.csproj --build-arg ENTRY_DLL=Core.Tracking.Api.dll -t $REGISTRY/s2s/core-tracking-api:$VERSION .
+          docker build -f deploy/docker/api/Dockerfile --build-arg PROJECT_PATH=src/Services/Core/Core.Postback.Api/Core.Postback.Api.csproj --build-arg ENTRY_DLL=Core.Postback.Api.dll -t $REGISTRY/s2s/core-postback-api:$VERSION .
+          docker build -f deploy/docker/api/Dockerfile --build-arg PROJECT_PATH=src/Services/Core/Core.Management.Api/Core.Management.Api.csproj --build-arg ENTRY_DLL=Core.Management.Api.dll -t $REGISTRY/s2s/core-management-api:$VERSION .
+          docker build -f deploy/docker/api/Dockerfile --build-arg PROJECT_PATH=src/Services/Core/Core.Dashboard.Api/Core.Dashboard.Api.csproj --build-arg ENTRY_DLL=Core.Dashboard.Api.dll -t $REGISTRY/s2s/core-dashboard-api:$VERSION .
+          docker build -f deploy/docker/worker/Dockerfile --build-arg PROJECT_PATH=src/Services/Core/Core.Report.Worker/Core.Report.Worker.csproj --build-arg ENTRY_DLL=Core.Report.Worker.dll -t $REGISTRY/s2s/core-report-worker:$VERSION .
+          docker build -f src/Services/FraudPython/fraud-api/Dockerfile -t $REGISTRY/s2s/fraud-api:$VERSION .
+          docker build -f src/Services/FraudPython/fraud-worker/Dockerfile -t $REGISTRY/s2s/fraud-worker:$VERSION .
+        '''
+      }
+    }
+
+    stage('Docker Push') {
+      steps {
+        withDockerRegistry(credentialsId: "${REGISTRY_CREDENTIALS}", url: "https://${REGISTRY}") {
+          sh '''
+            docker push $REGISTRY/s2s/core-tracking-api:$VERSION
+            docker push $REGISTRY/s2s/core-postback-api:$VERSION
+            docker push $REGISTRY/s2s/core-management-api:$VERSION
+            docker push $REGISTRY/s2s/core-dashboard-api:$VERSION
+            docker push $REGISTRY/s2s/core-report-worker:$VERSION
+            docker push $REGISTRY/s2s/fraud-api:$VERSION
+            docker push $REGISTRY/s2s/fraud-worker:$VERSION
+          '''
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <Company>S2S Affiliate</Company>
+    <Product>S2S Affiliate Tracking Engine</Product>
+    <Authors>Nguyen Thac Cuong</Authors>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

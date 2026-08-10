@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Core/">
+    <Project Path="src/Services/Core/Core.Business/Core.Business.csproj" />
+    <Project Path="src/Services/Core/Core.Dashboard.Api/Core.Dashboard.Api.csproj" />
+    <Project Path="src/Services/Core/Core.DataAccess/Core.DataAccess.csproj" />
+    <Project Path="src/Services/Core/Core.Management.Api/Core.Management.Api.csproj" />
+    <Project Path="src/Services/Core/Core.Model/Core.Model.csproj" />
+    <Project Path="src/Services/Core/Core.Postback.Api/Core.Postback.Api.csproj" />
+    <Project Path="src/Services/Core/Core.Report.Worker/Core.Report.Worker.csproj" />
+    <Project Path="src/Services/Core/Core.Tracking.Api/Core.Tracking.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Fraud/">
+    <Project Path="src/Services/Fraud/Fraud.Client/Fraud.Client.csproj" />
+    <Project Path="src/Services/Fraud/Fraud.Contracts/Fraud.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/S2S.Contracts/S2S.Contracts.csproj" />
+    <Project Path="src/Shared/S2S.Infrastructure/S2S.Infrastructure.csproj" />
+    <Project Path="src/Shared/S2S.Security/S2S.Security.csproj" />
+    <Project Path="src/Shared/S2S.SharedKernel/S2S.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ContractTests/ContractTests.csproj" />
+    <Project Path="tests/Core.IntegrationTests/Core.IntegrationTests.csproj" />
+    <Project Path="tests/Core.UnitTests/Core.UnitTests.csproj" />
+    <Project Path="tests/Fraud.UnitTests/Fraud.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,15 @@
+imageRegistry: registry.example.com
+imageTag: latest
+namespace: s2s-affiliate
+
+config:
+  kafkaBootstrapServers: kafka:9092
+  redisConnectionString: redis:6379
+  trackingBaseUrl: https://tracking.example.com/click
+  jwtIssuer: s2s-affiliate
+  jwtAudience: s2s-affiliate
+
+secret:
+  coreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=change-me
+  jwtSecret: change-this-production-secret-at-least-32-characters
+  fraudDatabaseUrl: postgresql://s2s:change-me@postgres-fraud:5432/s2s_fraud

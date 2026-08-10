@@ -1,0 +1,75 @@
+namespace S2S.SharedKernel.Authorization;
+
+public static class Permissions
+{
+    public static class Users
+    {
+        public const string Read = "users.read";
+        public const string Create = "users.create";
+        public const string Update = "users.update";
+        public const string Lock = "users.lock";
+        public const string ChangeRole = "users.change-role";
+    }
+
+    public static class Campaigns
+    {
+        public const string Read = "campaigns.read";
+        public const string Create = "campaigns.create";
+        public const string Update = "campaigns.update";
+        public const string ChangeStatus = "campaigns.change-status";
+        public const string ConfigureCommission = "campaigns.configure-commission";
+    }
+
+    public static class TrackingLinks
+    {
+        public const string Read = "tracking-links.read";
+        public const string Create = "tracking-links.create";
+        public const string Disable = "tracking-links.disable";
+    }
+
+    public static class Conversions
+    {
+        public const string Read = "conversions.read";
+        public const string Approve = "conversions.approve";
+        public const string Reject = "conversions.reject";
+        public const string MarkFraud = "conversions.mark-fraud";
+    }
+
+    public static class Reconciliations
+    {
+        public const string Read = "reconciliations.read";
+        public const string Create = "reconciliations.create";
+        public const string Apply = "reconciliations.apply";
+    }
+
+    public static class Reports
+    {
+        public const string Admin = "reports.admin";
+        public const string Advertiser = "reports.advertiser";
+        public const string Publisher = "reports.publisher";
+        public const string Export = "reports.export";
+    }
+
+    public static class Invoices
+    {
+        public const string Read = "invoices.read";
+        public const string Generate = "invoices.generate";
+        public const string Issue = "invoices.issue";
+        public const string MarkPaid = "invoices.mark-paid";
+        public const string Cancel = "invoices.cancel";
+    }
+
+    public static class FraudRules
+    {
+        public const string Read = "fraud-rules.read";
+        public const string Create = "fraud-rules.create";
+        public const string Update = "fraud-rules.update";
+        public const string Test = "fraud-rules.test";
+        public const string ChangeStatus = "fraud-rules.change-status";
+    }
+
+    public static class AuditLogs
+    {
+        public const string Read = "audit-logs.read";
+    }
+}

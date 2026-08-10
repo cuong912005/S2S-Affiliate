@@ -1,0 +1,29 @@
+using System.Data;
+using S2S.Core.Model.Users;
+
+namespace S2S.Core.DataAccess.Repositories;
+
+public interface IUserRepository : IBaseRepository<UserEntity, Guid>
+{
+    Task<UserEntity?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
+
+    Task<UserEntity?> GetByRefreshTokenHashAsync(string refreshTokenHash, CancellationToken cancellationToken = default);
+
+    Task<int> RecordLoginSuccessAsync(
+        Guid userId,
+        string refreshTokenHash,
+        DateTime refreshTokenExpiresAt,
+        IDbTransaction? transaction = null,
+        CancellationToken cancellationToken = default);
+
+    Task<int> RecordLoginFailureAsync(
+        Guid userId,
+        int failedLoginCount,
+        DateTime? lockedUntil,
+        IDbTransaction? transaction = null,
+        CancellationToken cancellationToken = default);
+
+    Task<int> ChangeRoleAsync(Guid userId, S2S.SharedKernel.Enums.SystemRole role, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
+
+    Task<int> ChangeStatusAsync(Guid userId, S2S.SharedKernel.Enums.UserStatus status, DateTime? lockedUntil, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
+}

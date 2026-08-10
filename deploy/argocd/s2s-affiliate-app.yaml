@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: s2s-affiliate
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://git.example.com/s2s/s2s-affiliate.git
+    targetRevision: main
+    path: deploy/helm/s2s-affiliate
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: s2s-affiliate
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
