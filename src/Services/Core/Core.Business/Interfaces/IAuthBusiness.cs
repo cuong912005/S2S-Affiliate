@@ -8,5 +8,7 @@ public interface IAuthBusiness
 
     Task<LoginResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken = default);
 
+    Task LogoutAsync(CancellationToken cancellationToken = default);
+
     Task<CurrentUserResponse> GetCurrentUserAsync(CancellationToken cancellationToken = default);
 }

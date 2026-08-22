@@ -19,3 +19,5 @@ public sealed record CurrentUserResponse(
     string Email,
     SystemRole Role,
     IReadOnlySet<string> Permissions);
+
+public sealed record LogoutResponse(bool Revoked);

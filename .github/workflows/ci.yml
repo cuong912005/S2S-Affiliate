@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  fast-tests:
+    name: Build and fast tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Restore
+        run: dotnet restore S2S.Affiliate.slnx
+      - name: Build
+        run: dotnet build S2S.Affiliate.slnx --configuration Release --no-restore
+      - name: Run .NET unit, contract and workflow tests
+        run: >-
+          dotnet test S2S.Affiliate.slnx --configuration Release --no-build
+          --filter "Category!=Integration"
+          --collect:"XPlat Code Coverage"
+          --results-directory TestResults/dotnet
+      - name: Install Fraud test dependencies
+        run: pip install -r tests/fraud_python/requirements.txt
+      - name: Run Fraud rule E2E tests
+        run: pytest tests/fraud_python -q
+      - name: Publish coverage artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-coverage
+          path: TestResults/dotnet/**/coverage.cobertura.xml
+          if-no-files-found: error
+
+  integration-tests:
+    name: Infrastructure integration tests
+    runs-on: ubuntu-latest
+    needs: fast-tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Start isolated integration environment
+        run: docker compose -f deploy/docker/docker-compose.integration.yml up -d --wait
+      - name: Run integration tests
+        run: dotnet test tests/Core.IntegrationTests/Core.IntegrationTests.csproj --configuration Release
+      - name: Capture service logs on failure
+        if: failure()
+        run: docker compose -f deploy/docker/docker-compose.integration.yml logs
+      - name: Stop integration environment
+        if: always()
+        run: docker compose -f deploy/docker/docker-compose.integration.yml down -v

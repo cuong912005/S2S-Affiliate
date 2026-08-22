@@ -48,7 +48,7 @@ public sealed class AuthBusiness(
         }
 
         var permissions = RolePermissionMap.ForRole(user.Role);
-        var token = jwtTokenService.CreateToken(user.Id, user.Email, user.Role, permissions);
+        var token = jwtTokenService.CreateToken(user.Id, user.Email, user.Role, user.TokenVersion, permissions);
         var refreshTokenHash = HashToken(token.RefreshToken);
         await userRepository.RecordLoginSuccessAsync(
             user.Id,
@@ -72,7 +72,7 @@ public sealed class AuthBusiness(
         }
 
         var permissions = RolePermissionMap.ForRole(user.Role);
-        var token = jwtTokenService.CreateToken(user.Id, user.Email, user.Role, permissions);
+        var token = jwtTokenService.CreateToken(user.Id, user.Email, user.Role, user.TokenVersion, permissions);
         await userRepository.RecordLoginSuccessAsync(
             user.Id,
             HashToken(token.RefreshToken),
@@ -92,6 +92,19 @@ public sealed class AuthBusiness(
 
         var permissions = userContext.Permissions.Count > 0 ? userContext.Permissions : RolePermissionMap.ForRole(role);
         return Task.FromResult(new CurrentUserResponse(userContext.UserId.Value, userContext.Email ?? string.Empty, role, permissions));
+    }
+
+    public async Task LogoutAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = userContext.UserId
+            ?? throw new DomainException("unauthorized", "Nguoi dung chua dang nhap.", 401);
+
+        await userRepository.RevokeTokensAsync(userId, cancellationToken: cancellationToken);
+
+        if (_redisCacheService is not null)
+        {
+            await _redisCacheService.RemoveAsync($"auth:permission:{userId}", cancellationToken);
+        }
     }
 
     private async Task CachePermissionsAsync(Guid userId, IReadOnlySet<string> permissions, CancellationToken cancellationToken)

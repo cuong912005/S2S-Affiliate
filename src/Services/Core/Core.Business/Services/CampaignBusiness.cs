@@ -37,7 +37,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
 
     protected override CampaignEntity CreateEntity(CreateCampaignRequest dto)
     {
-        return new CampaignEntity
+        var campaign = new CampaignEntity
         {
             Id = Guid.NewGuid(),
             AdvertiserId = _userContext.UserId ?? throw new DomainException("unauthorized", "Nguoi dung chua dang nhap."),
@@ -46,10 +46,10 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
             LandingUrl = dto.LandingUrl.Trim(),
             StartDate = dto.StartDate,
             EndDate = dto.EndDate,
-            CommissionType = dto.CommissionType,
-            CommissionValue = dto.CommissionValue,
             Status = CampaignStatus.Draft
         };
+        campaign.ConfigureCommission(dto.CommissionType, dto.CommissionValue);
+        return campaign;
     }
 
     protected override void ApplyUpdate(CampaignEntity entity, UpdateCampaignRequest dto)
@@ -78,7 +78,6 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
     protected override Task ValidateCreateAsync(CreateCampaignRequest dto, CancellationToken cancellationToken)
     {
         ValidateCampaignInfo(dto.Name, dto.LandingUrl, dto.StartDate, dto.EndDate);
-        ValidateCommission(dto.CommissionType, dto.CommissionValue);
         return Task.CompletedTask;
     }
 
@@ -120,24 +119,22 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
 
     public async Task<CommissionView> UpdateCommissionAsync(Guid campaignId, UpdateCommissionRequest request, CancellationToken cancellationToken = default)
     {
-        ValidateCommission(request.CommissionType, request.CommissionValue);
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
 
         try
         {
             var campaign = await _campaignRepository.GetByIdAsync(campaignId, cancellationToken)
-                ?? throw new DomainException("campaign_not_found", "Khong tim thay chien dich.");
+                ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
             var before = ToViewDto(campaign);
+            campaign.ConfigureCommission(request.CommissionType, request.CommissionValue);
 
             await _campaignRepository.UpdateCommissionAsync(
                 campaignId,
-                request.CommissionType,
-                request.CommissionValue,
+                campaign.CommissionType,
+                campaign.CommissionValue,
                 unitOfWork.Transaction,
                 cancellationToken);
 
-            campaign.CommissionType = request.CommissionType;
-            campaign.CommissionValue = request.CommissionValue;
             campaign.UpdatedAt = DateTime.UtcNow;
 
             await WriteAuditAsync(
@@ -147,7 +144,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
 
             await RemoveCampaignCacheAsync(campaignId, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
-            return new CommissionView(campaignId, request.CommissionType, request.CommissionValue, campaign.UpdatedAt.Value);
+            return new CommissionView(campaignId, campaign.CommissionType, campaign.CommissionValue, campaign.UpdatedAt.Value);
         }
         catch
         {
@@ -163,7 +160,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         try
         {
             var campaign = await _campaignRepository.GetByIdAsync(campaignId, cancellationToken)
-                ?? throw new DomainException("campaign_not_found", "Khong tim thay chien dich.");
+                ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
             var before = ToViewDto(campaign);
             var apiKey = CreateSecret("ak", 24);
             var secret = CreateSecret("sk", 32);
@@ -206,12 +203,12 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         try
         {
             var campaign = await _campaignRepository.GetByIdAsync(campaignId, cancellationToken)
-                ?? throw new DomainException("campaign_not_found", "Khong tim thay chien dich.");
-            ValidateStatusChange(campaign, status);
+                ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
             var before = ToViewDto(campaign);
 
+            campaign.TransitionTo(status, DateOnly.FromDateTime(DateTime.UtcNow));
+
             await _campaignRepository.ChangeStatusAsync(campaignId, status, unitOfWork.Transaction, cancellationToken);
-            campaign.Status = status;
             campaign.UpdatedAt = DateTime.UtcNow;
 
             await WriteAuditAsync(
@@ -244,32 +241,6 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         if (endDate.HasValue && endDate.Value < startDate)
         {
             throw new DomainException("invalid_campaign_date", "Ngay ket thuc phai lon hon hoac bang ngay bat dau.");
-        }
-    }
-
-    private static void ValidateCommission(CommissionType commissionType, decimal commissionValue)
-    {
-        if (commissionValue <= 0)
-        {
-            throw new DomainException("invalid_commission", "Hoa hong phai lon hon 0.");
-        }
-
-        if (commissionType == CommissionType.Percent && commissionValue > 100)
-        {
-            throw new DomainException("invalid_commission_percent", "Hoa hong phan tram khong duoc vuot qua 100.");
-        }
-    }
-
-    private static void ValidateStatusChange(CampaignEntity campaign, CampaignStatus status)
-    {
-        if (campaign.Status == CampaignStatus.Ended && status != CampaignStatus.Ended)
-        {
-            throw new DomainException("campaign_ended", "Chien dich da ket thuc nen khong the mo lai.");
-        }
-
-        if (status == CampaignStatus.Active && campaign.EndDate.HasValue && campaign.EndDate.Value < DateOnly.FromDateTime(DateTime.UtcNow))
-        {
-            throw new DomainException("campaign_expired", "Chien dich da qua ngay ket thuc.");
         }
     }
 

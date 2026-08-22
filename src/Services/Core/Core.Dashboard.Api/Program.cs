@@ -1,11 +1,8 @@
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
 using S2S.Core.Business.DependencyInjection;
 using S2S.Infrastructure.DependencyInjection;
 using S2S.Infrastructure.Middleware;
+using S2S.Security.Authentication;
 using S2S.Security.DependencyInjection;
-using S2S.Security.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,22 +19,7 @@ builder.Services.AddS2SInfrastructure(builder.Configuration);
 builder.Services.AddS2SSecurity(builder.Configuration);
 builder.Services.AddCoreBusiness();
 
-var jwtOptions = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtOptions.Issuer,
-            ValidAudience = jwtOptions.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Secret))
-        };
-    });
+builder.Services.AddS2SJwtAuthentication(builder.Configuration);
 
 builder.Services.AddAuthorization();
 

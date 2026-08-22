@@ -35,4 +35,6 @@ public sealed class UserEntity : BaseEntity<Guid>
     public DateTime? RefreshTokenExpiresAt { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
+
+    public int TokenVersion { get; set; } = 1;
 }

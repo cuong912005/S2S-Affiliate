@@ -10,7 +10,7 @@ namespace S2S.Security.Tokens;
 
 public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenService
 {
-    public TokenResult CreateToken(Guid userId, string email, SystemRole role, IReadOnlySet<string> permissions)
+    public TokenResult CreateToken(Guid userId, string email, SystemRole role, int tokenVersion, IReadOnlySet<string> permissions)
     {
         var jwtOptions = options.Value;
         var expiresAt = DateTime.UtcNow.AddMinutes(jwtOptions.AccessTokenMinutes);
@@ -20,7 +20,8 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
             new(ClaimTypes.NameIdentifier, userId.ToString()),
             new(ClaimTypes.Email, email),
             new(ClaimTypes.Role, role.ToString()),
-            new("role", role.ToString())
+            new("role", role.ToString()),
+            new("token_version", tokenVersion.ToString(System.Globalization.CultureInfo.InvariantCulture))
         };
 
         claims.AddRange(permissions.Select(permission => new Claim("permission", permission)));

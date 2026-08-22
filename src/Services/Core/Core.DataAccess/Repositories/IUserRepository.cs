@@ -23,6 +23,8 @@ public interface IUserRepository : IBaseRepository<UserEntity, Guid>
         IDbTransaction? transaction = null,
         CancellationToken cancellationToken = default);
 
+    Task<int> RevokeTokensAsync(Guid userId, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
+
     Task<int> ChangeRoleAsync(Guid userId, S2S.SharedKernel.Enums.SystemRole role, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
 
     Task<int> ChangeStatusAsync(Guid userId, S2S.SharedKernel.Enums.UserStatus status, DateTime? lockedUntil, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);

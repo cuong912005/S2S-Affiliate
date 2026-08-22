@@ -1,7 +1,7 @@
 {{- $registry := .Values.imageRegistry -}}
 {{- $tag := .Values.imageTag -}}
 {{- $ns := .Values.namespace -}}
-{{- range $app := list "core-tracking-api" "core-postback-api" "core-management-api" "core-dashboard-api" "fraud-api" }}
+{{- range $app := list "gateway" "core-tracking-api" "core-postback-api" "core-management-api" "core-dashboard-api" "fraud-api" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

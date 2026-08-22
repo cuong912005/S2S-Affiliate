@@ -11,6 +11,11 @@ data:
   Tracking__BaseUrl: {{ .Values.config.trackingBaseUrl | quote }}
   Jwt__Issuer: {{ .Values.config.jwtIssuer | quote }}
   Jwt__Audience: {{ .Values.config.jwtAudience | quote }}
+  Gateway__ManagementUrl: "http://core-management-api"
+  Gateway__DashboardUrl: "http://core-dashboard-api"
+  Gateway__TrackingUrl: "http://core-tracking-api"
+  Gateway__PostbackUrl: "http://core-postback-api"
+  Gateway__FraudUrl: "http://fraud-api"
 ---
 apiVersion: v1
 kind: Secret

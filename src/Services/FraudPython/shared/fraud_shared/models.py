@@ -56,8 +56,10 @@ class FraudRuleSnapshot(BaseModel):
 
 class IntegrationEvent(BaseModel):
     event_id: UUID | None = Field(default=None, alias="eventId")
+    event_type: str | None = Field(default=None, alias="eventType")
     occurred_at: datetime | None = Field(default=None, alias="occurredAt")
     correlation_id: str | None = Field(default=None, alias="correlationId")
+    schema_version: int = Field(default=1, alias="schemaVersion")
 
     model_config = {"populate_by_name": True, "extra": "allow"}
 

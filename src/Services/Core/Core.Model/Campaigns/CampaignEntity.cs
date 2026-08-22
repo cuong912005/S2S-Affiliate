@@ -1,6 +1,7 @@
 using S2S.SharedKernel.Attributes;
 using S2S.SharedKernel.Entities;
 using S2S.SharedKernel.Enums;
+using S2S.SharedKernel.Exceptions;
 
 namespace S2S.Core.Model.Campaigns;
 
@@ -44,4 +45,47 @@ public sealed class CampaignEntity : BaseEntity<Guid>
 
     [MaxLengthField(500)]
     public string? PostbackSecret { get; set; }
+
+    public void ConfigureCommission(CommissionType commissionType, decimal commissionValue)
+    {
+        if (commissionValue <= 0)
+        {
+            throw new DomainException("invalid_commission", "Hoa hong phai lon hon 0.");
+        }
+
+        if (commissionType == CommissionType.Percent && commissionValue > 100)
+        {
+            throw new DomainException("invalid_commission_percent", "Hoa hong phan tram khong duoc vuot qua 100.");
+        }
+
+        CommissionType = commissionType;
+        CommissionValue = commissionValue;
+    }
+
+    public decimal CalculateCommission(decimal orderAmount)
+    {
+        if (orderAmount < 0)
+        {
+            throw new DomainException("invalid_order_amount", "Gia tri don hang khong duoc am.");
+        }
+
+        return CommissionType == CommissionType.Percent
+            ? Math.Round(orderAmount * CommissionValue / 100, 2, MidpointRounding.AwayFromZero)
+            : CommissionValue;
+    }
+
+    public void TransitionTo(CampaignStatus targetStatus, DateOnly today)
+    {
+        if (Status == CampaignStatus.Ended && targetStatus != CampaignStatus.Ended)
+        {
+            throw DomainException.Conflict("campaign_ended", "Chien dich da ket thuc nen khong the mo lai.");
+        }
+
+        if (targetStatus == CampaignStatus.Active && EndDate.HasValue && EndDate.Value < today)
+        {
+            throw new DomainException("campaign_expired", "Chien dich da qua ngay ket thuc.");
+        }
+
+        Status = targetStatus;
+    }
 }

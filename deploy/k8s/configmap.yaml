@@ -11,3 +11,8 @@ data:
   Tracking__BaseUrl: https://tracking.example.com/click
   Jwt__Issuer: s2s-affiliate
   Jwt__Audience: s2s-affiliate
+  Gateway__ManagementUrl: http://core-management-api
+  Gateway__DashboardUrl: http://core-dashboard-api
+  Gateway__TrackingUrl: http://core-tracking-api
+  Gateway__PostbackUrl: http://core-postback-api
+  Gateway__FraudUrl: http://fraud-api

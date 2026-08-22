@@ -89,11 +89,26 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             cancellationToken);
     }
 
+    public Task<int> RevokeTokensAsync(Guid userId, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            update users
+            set refresh_token_hash = null,
+                refresh_token_expires_at = null,
+                token_version = token_version + 1,
+                updated_at = @updatedAt
+            where id = @userId
+            """;
+
+        return _dbExecutor.ExecuteCommandAsync(sql, new { userId, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
+    }
+
     public Task<int> ChangeRoleAsync(Guid userId, SystemRole role, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
             update users
             set role = @role,
+                token_version = token_version + 1,
                 updated_at = @updatedAt
             where id = @userId
             """;
@@ -107,6 +122,7 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             update users
             set status = @status,
                 locked_until = @lockedUntil,
+                token_version = token_version + 1,
                 updated_at = @updatedAt
             where id = @userId
             """;

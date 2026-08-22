@@ -138,7 +138,7 @@ public sealed class PostbackBusiness(
             OrderId = request.OrderId.Trim(),
             OrderAmount = request.OrderAmount,
             Currency = request.Currency.Trim().ToUpperInvariant(),
-            CommissionAmount = CalculateCommission(campaign, request.OrderAmount),
+            CommissionAmount = campaign.CalculateCommission(request.OrderAmount),
             FraudScore = 0,
             Status = ConversionStatus.Pending,
             ConvertedAt = request.ConvertedAt,
@@ -180,13 +180,6 @@ public sealed class PostbackBusiness(
             request.Currency.ToUpperInvariant(),
             request.Status.ToLowerInvariant(),
             request.Timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture));
-    }
-
-    private static decimal CalculateCommission(CampaignEntity campaign, decimal orderAmount)
-    {
-        return campaign.CommissionType == CommissionType.Percent
-            ? Math.Round(orderAmount * campaign.CommissionValue / 100, 2)
-            : campaign.CommissionValue;
     }
 
     private static bool IsSuccessStatus(string status)

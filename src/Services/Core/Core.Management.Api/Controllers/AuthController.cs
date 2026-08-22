@@ -31,6 +31,14 @@ public sealed class AuthController(IAuthBusiness authBusiness) : ControllerBase
     }
 
     [Authorize]
+    [HttpPost("logout")]
+    public async Task<ActionResult<ApiResponse<LogoutResponse>>> LogoutAsync(CancellationToken cancellationToken)
+    {
+        await authBusiness.LogoutAsync(cancellationToken);
+        return Ok(ApiResponse<LogoutResponse>.Ok(new LogoutResponse(true), "Da dang xuat va thu hoi phien dang nhap."));
+    }
+
+    [Authorize]
     [HttpGet("me")]
     public async Task<ActionResult<ApiResponse<CurrentUserResponse>>> GetCurrentUserAsync(CancellationToken cancellationToken)
     {

@@ -29,7 +29,7 @@ services:
     volumes:
       - ../database:/database:ro
     command: >
-      sh -c "for file in /database/00[1-7]_*.sql; do
+      sh -c "for file in /database/00[1-7]_*.sql /database/011_user_token_version.sql; do
         echo applying $$file;
         psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f $$file;
       done;
@@ -159,6 +159,35 @@ services:
       Jwt__Secret: change-this-development-secret-at-least-32-characters
     ports:
       - "8084:8080"
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Gateway/S2S.Gateway/S2S.Gateway.csproj
+        ENTRY_DLL: S2S.Gateway.dll
+    container_name: s2s-gateway
+    depends_on:
+      - core-management-api
+      - core-dashboard-api
+      - core-tracking-api
+      - core-postback-api
+      - fraud-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Gateway__ManagementUrl: http://core-management-api:8080
+      Gateway__DashboardUrl: http://core-dashboard-api:8080
+      Gateway__TrackingUrl: http://core-tracking-api:8080
+      Gateway__PostbackUrl: http://core-postback-api:8080
+      Gateway__FraudUrl: http://fraud-api:8080
+      Jwt__Issuer: s2s-affiliate
+      Jwt__Audience: s2s-affiliate
+      Jwt__Secret: change-this-development-secret-at-least-32-characters
+    ports:
+      - "8080:8080"
 
   core-report-worker:
     build:

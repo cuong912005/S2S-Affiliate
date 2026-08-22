@@ -12,3 +12,15 @@ coverage/
 !deploy/docker/.env.example
 docker-data/
 artifacts/
+
+# Documentation files, including Codex-generated journals
+docs/
+*.md
+*.mdx
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.xls
+*.xlsx

@@ -18,7 +18,7 @@ public sealed class ExceptionHandlingMiddleware(
         catch (DomainException ex)
         {
             logger.LogWarning(ex, "Business error {Code}.", ex.Code);
-            await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Code, ex.Message);
+            await WriteErrorAsync(context, ex.StatusCode, ex.Code, ex.Message);
         }
         catch (Exception ex)
         {
@@ -32,7 +32,10 @@ public sealed class ExceptionHandlingMiddleware(
         context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
 
-        var response = ApiResponse<object>.Fail(code, message);
+        var correlationId = context.Items.TryGetValue(CorrelationIdMiddleware.ItemName, out var value)
+            ? value?.ToString()
+            : null;
+        var response = ApiResponse<object>.Fail(code, message, correlationId);
         await context.Response.WriteAsJsonAsync(response);
     }
 }

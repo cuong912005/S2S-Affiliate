@@ -4,5 +4,5 @@ namespace S2S.Security.Tokens;
 
 public interface IJwtTokenService
 {
-    TokenResult CreateToken(Guid userId, string email, SystemRole role, IReadOnlySet<string> permissions);
+    TokenResult CreateToken(Guid userId, string email, SystemRole role, int tokenVersion, IReadOnlySet<string> permissions);
 }
