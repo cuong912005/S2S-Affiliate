@@ -63,6 +63,18 @@ public sealed class ReportBusiness(
         return reportRepository.GetPublisherBreakdownAsync(ApplyRoleScope(request), cancellationToken);
     }
 
+    public Task<IReadOnlyList<ProductPerformanceView>> GetProductPerformanceAsync(ReportRangeRequest request, CancellationToken cancellationToken = default)
+    {
+        ValidateRange(request);
+        return reportRepository.GetProductPerformanceAsync(ApplyRoleScope(request), cancellationToken);
+    }
+
+    public Task<IReadOnlyList<ProductCategoryPerformanceView>> GetProductCategoryPerformanceAsync(ReportRangeRequest request, CancellationToken cancellationToken = default)
+    {
+        ValidateRange(request);
+        return reportRepository.GetProductCategoryPerformanceAsync(ApplyRoleScope(request), cancellationToken);
+    }
+
     public async Task<ExportTaskView> CreateExportTaskAsync(ExportReportRequest request, CancellationToken cancellationToken = default)
     {
         ValidateRange(request.Range);
@@ -111,9 +123,19 @@ public sealed class ReportBusiness(
 
     private ReportRangeRequest ApplyRoleScope(ReportRangeRequest request)
     {
-        if (Enum.TryParse<SystemRole>(userContext.Role, out var role) && role == SystemRole.Publisher && userContext.UserId.HasValue)
+        if (!Enum.TryParse<SystemRole>(userContext.Role, true, out var role) || !userContext.UserId.HasValue)
+        {
+            return request;
+        }
+
+        if (role == SystemRole.Publisher)
         {
             return request with { PublisherId = userContext.UserId.Value };
+        }
+
+        if (role == SystemRole.Advertiser)
+        {
+            return request with { AdvertiserId = userContext.UserId.Value };
         }
 
         return request;
@@ -129,7 +151,7 @@ public sealed class ReportBusiness(
 
     private static string BuildMetricCacheKey(string scope, ReportRangeRequest request)
     {
-        return $"report:summary:{scope}:{request.CampaignId}:{request.PublisherId}:{request.FromDate:yyyyMMdd}:{request.ToDate:yyyyMMdd}";
+        return $"report:summary:{scope}:{request.CampaignId}:{request.PublisherId}:{request.AdvertiserId}:{request.ProductId}:{request.ProductCategory}:{request.FromDate:yyyyMMdd}:{request.ToDate:yyyyMMdd}";
     }
 
     private static ExportTaskView ToExportTaskView(AsyncTaskEntity task, string reportType)

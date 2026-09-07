@@ -3,7 +3,11 @@ from .models import FraudDecision, FraudEvaluationRequest, FraudEvaluationRespon
 
 class RuleEngine:
     def __init__(self, rules: list[FraudRuleSnapshot] | None = None) -> None:
-        self._rules = sorted(rules or default_rules(), key=lambda rule: rule.priority)
+        source_rules = default_rules() if rules is None else rules
+        self._rules = sorted(
+            (rule for rule in source_rules if rule.status.value == "Active"),
+            key=lambda rule: rule.priority,
+        )
 
     def evaluate(self, request: FraudEvaluationRequest) -> FraudEvaluationResponse:
         matched: list[str] = []
@@ -14,7 +18,7 @@ class RuleEngine:
                 matched.append(rule.name)
                 risk_score += rule.risk_score
 
-        risk_score = min(risk_score, 100.0)
+        risk_score = max(0.0, min(risk_score, 100.0))
         decision = FraudDecision.suspicious if risk_score >= 60 else FraudDecision.valid
         reason = ", ".join(matched) if matched else None
         return FraudEvaluationResponse(
@@ -27,19 +31,26 @@ class RuleEngine:
 
 def _matches(condition: str, request: FraudEvaluationRequest) -> bool:
     condition = condition.strip().lower()
+    object_type = request.object_type.strip().lower()
 
     if condition == "missing_ip":
-        return not request.ip_address
+        return object_type == "click" and not request.ip_address
 
     if condition == "missing_user_agent":
-        return not request.user_agent
+        return object_type == "click" and not request.user_agent
 
     if condition.startswith("amount_gt:"):
-        threshold = float(condition.split(":", 1)[1])
-        return request.order_amount is not None and request.order_amount > threshold
+        try:
+            threshold = float(condition.split(":", 1)[1])
+        except ValueError:
+            return False
+        return object_type == "conversion" and request.order_amount is not None and request.order_amount > threshold
 
     if condition.startswith("metadata_equals:"):
-        _, key, value = condition.split(":", 2)
+        parts = condition.split(":", 2)
+        if len(parts) != 3:
+            return False
+        _, key, value = parts
         return (request.metadata or {}).get(key) == value
 
     return False
@@ -68,9 +79,9 @@ def default_rules() -> list[FraudRuleSnapshot]:
         FraudRuleSnapshot(
             ruleId="33333333-3333-3333-3333-333333333333",
             name="High Order Amount",
-            conditionExpression="amount_gt:50000000",
+            conditionExpression="amount_gt:3000000",
             action="flag",
-            riskScore=60,
+            riskScore=70,
             status="Active",
             priority=30,
         ),

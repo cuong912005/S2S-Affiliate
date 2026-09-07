@@ -6,7 +6,10 @@ public sealed record ReportRangeRequest(
     DateOnly FromDate,
     DateOnly ToDate,
     Guid? CampaignId = null,
-    Guid? PublisherId = null);
+    Guid? PublisherId = null,
+    Guid? AdvertiserId = null,
+    Guid? ProductId = null,
+    string? ProductCategory = null);
 
 public sealed record ReportMetricView(
     long Clicks,
@@ -14,7 +17,10 @@ public sealed record ReportMetricView(
     decimal ConversionRate,
     decimal Revenue,
     decimal Commission,
-    long SuspiciousCount);
+    long SuspiciousCount,
+    long UnitsSold,
+    decimal ProductRevenue,
+    long UniqueProducts);
 
 public sealed record ReportBreakdownView(
     Guid? CampaignId,
@@ -22,7 +28,34 @@ public sealed record ReportBreakdownView(
     long Clicks,
     long Conversions,
     decimal Revenue,
-    decimal Commission);
+    decimal Commission,
+    long UnitsSold,
+    decimal ProductRevenue,
+    long UniqueProducts);
+
+public sealed record ProductPerformanceView(
+    Guid? ProductId,
+    string Sku,
+    string ProductName,
+    string? Category,
+    string Currency,
+    long Conversions,
+    long UnitsSold,
+    decimal GrossRevenue,
+    decimal DiscountAmount,
+    decimal NetRevenue,
+    decimal AverageUnitPrice);
+
+public sealed record ProductCategoryPerformanceView(
+    string Category,
+    string Currency,
+    long UniqueProducts,
+    long Conversions,
+    long UnitsSold,
+    decimal GrossRevenue,
+    decimal DiscountAmount,
+    decimal NetRevenue,
+    decimal RevenueShare);
 
 public sealed record ExportReportRequest(
     string ReportType,

@@ -19,7 +19,7 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
     {
         const string sql = """
             select *
-            from campaigns
+            from vw_core_campaigns
             where advertiser_id = @advertiserId
               and status = @status
               and is_deleted = false
@@ -32,11 +32,23 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
             cancellationToken: cancellationToken);
     }
 
+    public Task<IReadOnlyList<CampaignEntity>> GetByAdvertiserAsync(Guid advertiserId, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            select *
+            from vw_core_campaigns
+            where advertiser_id = @advertiserId
+              and is_deleted = false
+            order by start_date desc
+            """;
+        return _dbExecutor.QueryAsync<CampaignEntity>(sql, new { advertiserId }, cancellationToken: cancellationToken);
+    }
+
     public Task<CampaignEntity?> GetByCampaignCodeAsync(string campaignCode, CancellationToken cancellationToken = default)
     {
         const string sql = """
             select *
-            from campaigns
+            from vw_core_campaigns
             where campaign_code = @campaignCode
               and is_deleted = false
             """;

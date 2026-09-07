@@ -10,5 +10,6 @@ export const appRoutes = {
   fraud: '/fraud',
   users: '/users',
   auditLogs: '/audit-logs',
+  profile: '/profile',
   forbidden: '/403',
 } as const

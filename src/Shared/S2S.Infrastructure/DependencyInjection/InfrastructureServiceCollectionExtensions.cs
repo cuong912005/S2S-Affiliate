@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using S2S.Infrastructure.Database;
 using S2S.Infrastructure.Health;
 using S2S.Infrastructure.Kafka;
+using S2S.Infrastructure.Logging;
 using S2S.Infrastructure.Options;
 using S2S.Infrastructure.Redis;
 using StackExchange.Redis;
@@ -56,6 +57,7 @@ public static class InfrastructureServiceCollectionExtensions
         }
 
         services.AddS2SHealthChecks();
+        services.AddS2SLogService();
         return services;
     }
 }

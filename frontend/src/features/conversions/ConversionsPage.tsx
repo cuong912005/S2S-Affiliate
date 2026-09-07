@@ -218,6 +218,14 @@ export function ConversionsPage() {
       width: 260,
     },
     {
+      title: 'Hàng hóa',
+      key: 'products',
+      width: 220,
+      render: (_value, row) => row.items?.length
+        ? `${row.items[0].productName}${row.items.length > 1 ? ` +${row.items.length - 1}` : ''}`
+        : row.productName ?? 'Không có',
+    },
+    {
       title: 'Giá trị đơn',
       dataIndex: 'orderAmount',
       align: 'right',
@@ -416,6 +424,26 @@ export function ConversionsPage() {
             <Descriptions.Item label="Giá trị đơn hàng">{moneyFormatter.format(detailConversion.orderAmount)}</Descriptions.Item>
             <Descriptions.Item label="Hoa hồng">
               {moneyFormatter.format(detailConversion.commissionAmount)}
+            </Descriptions.Item>
+            <Descriptions.Item label="Hàng hóa">
+              {detailConversion.items?.length ? (
+                <Table
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  dataSource={detailConversion.items}
+                  columns={[
+                    { title: 'SKU', dataIndex: 'sku' },
+                    { title: 'Sản phẩm', dataIndex: 'productName' },
+                    { title: 'SL', dataIndex: 'quantity', align: 'right' },
+                    { title: 'Đơn giá', dataIndex: 'unitPrice', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+                    { title: 'Giảm giá', dataIndex: 'discountAmount', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+                    { title: 'Thành tiền', dataIndex: 'lineAmount', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+                  ]}
+                />
+              ) : detailConversion.productName ? (
+                `${detailConversion.productName} (${detailConversion.productSku ?? '-'})`
+              ) : 'Không có'}
             </Descriptions.Item>
             <Descriptions.Item label="Điểm gian lận">
               <Space>

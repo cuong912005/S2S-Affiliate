@@ -6,6 +6,7 @@ import {
   FileSearchOutlined,
   LinkOutlined,
   SecurityScanOutlined,
+  SettingOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
   TeamOutlined,
@@ -55,6 +56,7 @@ const menuItems = [
   },
   { key: appRoutes.users, icon: <TeamOutlined />, label: 'Người dùng', permissions: ['users.read'] },
   { key: appRoutes.auditLogs, icon: <AuditOutlined />, label: 'Nhật ký thao tác', permissions: ['audit-logs.read'] },
+  { key: appRoutes.profile, icon: <SettingOutlined />, label: 'Hồ sơ & cài đặt', permissions: [] },
 ]
 
 export function DashboardLayout() {

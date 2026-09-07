@@ -10,7 +10,7 @@ public sealed class SqlQueryBuilder(EntityMap map)
     public SqlQuery BuildSelect(QueryFilter filter, bool includePaging = true)
     {
         var parameters = new DynamicParameters();
-        var sql = new StringBuilder($"select * from {map.TableName}");
+        var sql = new StringBuilder($"select * from {map.ReadSourceName}");
         AppendWhere(sql, parameters, filter);
         AppendSort(sql, filter);
 
@@ -29,7 +29,7 @@ public sealed class SqlQueryBuilder(EntityMap map)
     public SqlQuery BuildCount(QueryFilter filter)
     {
         var parameters = new DynamicParameters();
-        var sql = new StringBuilder($"select count(1) from {map.TableName}");
+        var sql = new StringBuilder($"select count(1) from {map.ReadSourceName}");
         AppendWhere(sql, parameters, filter);
         return new SqlQuery(sql.ToString(), parameters);
     }

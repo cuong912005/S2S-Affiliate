@@ -11,15 +11,18 @@ import {
   type ReportBreakdownView,
   type ReportMetricView,
   type ReportRangeRequest,
+  type ProductPerformanceView,
+  type ProductCategoryPerformanceView,
 } from '../../api/reportsApi'
+import { campaignsApi } from '../../api/campaignsApi'
 import { useAuth } from '../../auth/useAuth'
 import { displayLabel, taskStatusLabels } from '../../shared/constants/displayLabels'
 
 type ReportMode = {
   label: string
   value: string
-  type: 'metric' | 'breakdown'
-  load: (range: ReportRangeRequest) => Promise<ReportMetricView | ReportBreakdownView[]>
+  type: 'metric' | 'breakdown' | 'products' | 'categories'
+  load: (range: ReportRangeRequest) => Promise<ReportMetricView | ReportBreakdownView[] | ProductPerformanceView[] | ProductCategoryPerformanceView[]>
 }
 
 const moneyFormatter = new Intl.NumberFormat('vi-VN', {
@@ -66,6 +69,18 @@ function getReportModes(role: string | undefined): ReportMode[] {
         load: reportsApi.getAdvertiserConversions,
       },
       {
+        label: 'Hiệu quả hàng hóa',
+        value: 'advertiser:products',
+        type: 'products',
+        load: reportsApi.getAdvertiserProductPerformance,
+      },
+      {
+        label: 'Hiệu quả danh mục hàng hóa',
+        value: 'advertiser:product-categories',
+        type: 'categories',
+        load: reportsApi.getAdvertiserProductCategoryPerformance,
+      },
+      {
         label: 'Đối soát của nhà quảng cáo',
         value: 'advertiser:reconciliation',
         type: 'metric',
@@ -80,7 +95,7 @@ function getReportModes(role: string | undefined): ReportMode[] {
   ]
 }
 
-function isMetric(data: ReportMetricView | ReportBreakdownView[] | undefined): data is ReportMetricView {
+function isMetric(data: ReportMetricView | ReportBreakdownView[] | ProductPerformanceView[] | ProductCategoryPerformanceView[] | undefined): data is ReportMetricView {
   return Boolean(data && !Array.isArray(data))
 }
 
@@ -90,15 +105,22 @@ export function ReportsPage() {
   const reportModes = useMemo(() => getReportModes(currentUser?.role), [currentUser?.role])
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(29, 'day'), dayjs()])
   const [reportType, setReportType] = useState(reportModes[0]?.value)
+  const [campaignId, setCampaignId] = useState<string | undefined>()
   const [format, setFormat] = useState('xlsx')
   const [exportTask, setExportTask] = useState<ExportTaskView | null>(null)
-  const range = useMemo(() => buildRange(dateRange), [dateRange])
+  const range = useMemo(() => ({ ...buildRange(dateRange), campaignId }), [campaignId, dateRange])
   const currentMode = reportModes.find((mode) => mode.value === reportType) ?? reportModes[0]
 
   const reportQuery = useQuery({
-    queryKey: ['report-page', currentUser?.role, reportType, range.fromDate, range.toDate],
+    queryKey: ['report-page', currentUser?.role, reportType, range.fromDate, range.toDate, campaignId],
     queryFn: () => currentMode.load(range),
     enabled: Boolean(currentMode),
+  })
+
+  const campaignsQuery = useQuery({
+    queryKey: ['report-campaign-options'],
+    queryFn: () => campaignsApi.search({ pageIndex: 1, pageSize: 100, sorts: [{ field: 'name', direction: 'Asc' }] }),
+    enabled: currentUser?.role === 'Advertiser',
   })
 
   const taskQuery = useQuery({
@@ -120,8 +142,14 @@ export function ReportsPage() {
     onError: (error) => message.error(error instanceof Error ? error.message : 'Xuất báo cáo thất bại.'),
   })
 
-  const breakdownRows = Array.isArray(reportQuery.data)
-    ? reportQuery.data.map((item, index) => ({ ...item, key: `${item.campaignId ?? item.publisherId ?? 'row'}-${index}` }))
+  const breakdownRows = currentMode.type === 'breakdown' && Array.isArray(reportQuery.data)
+    ? (reportQuery.data as ReportBreakdownView[]).map((item, index) => ({ ...item, key: `${item.campaignId ?? item.publisherId ?? 'row'}-${index}` }))
+    : []
+  const productRows = currentMode.type === 'products' && Array.isArray(reportQuery.data)
+    ? (reportQuery.data as ProductPerformanceView[]).map((item, index) => ({ ...item, key: `${item.productId ?? item.sku}-${index}` }))
+    : []
+  const categoryRows = currentMode.type === 'categories' && Array.isArray(reportQuery.data)
+    ? (reportQuery.data as ProductCategoryPerformanceView[]).map((item, index) => ({ ...item, key: `${item.category}-${item.currency}-${index}` }))
     : []
   const metric = isMetric(reportQuery.data) ? reportQuery.data : undefined
   const latestTask = taskQuery.data ?? exportTask
@@ -146,6 +174,32 @@ export function ReportsPage() {
       align: 'right',
       render: (value: number) => moneyFormatter.format(value),
     },
+    { title: 'SL hàng', dataIndex: 'unitsSold', align: 'right' },
+    { title: 'SKU', dataIndex: 'uniqueProducts', align: 'right' },
+    { title: 'DT hàng hóa', dataIndex: 'productRevenue', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+  ]
+
+  const productColumns: ColumnsType<ProductPerformanceView & { key: string }> = [
+    { title: 'SKU', dataIndex: 'sku' },
+    { title: 'Sản phẩm', dataIndex: 'productName' },
+    { title: 'Danh mục', dataIndex: 'category', render: (value?: string | null) => value ?? '-' },
+    { title: 'Đơn hàng', dataIndex: 'conversions', align: 'right' },
+    { title: 'Số lượng', dataIndex: 'unitsSold', align: 'right' },
+    { title: 'Giảm giá', dataIndex: 'discountAmount', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+    { title: 'Doanh thu thuần', dataIndex: 'netRevenue', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+    { title: 'Giá bình quân', dataIndex: 'averageUnitPrice', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+  ]
+
+  const categoryColumns: ColumnsType<ProductCategoryPerformanceView & { key: string }> = [
+    { title: 'Danh mục', dataIndex: 'category' },
+    { title: 'Tiền tệ', dataIndex: 'currency' },
+    { title: 'SKU', dataIndex: 'uniqueProducts', align: 'right' },
+    { title: 'Đơn hàng', dataIndex: 'conversions', align: 'right' },
+    { title: 'Số lượng', dataIndex: 'unitsSold', align: 'right' },
+    { title: 'Doanh thu gộp', dataIndex: 'grossRevenue', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+    { title: 'Giảm giá', dataIndex: 'discountAmount', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+    { title: 'Doanh thu thuần', dataIndex: 'netRevenue', align: 'right', render: (value: number) => moneyFormatter.format(value) },
+    { title: 'Tỷ trọng', dataIndex: 'revenueShare', align: 'right', render: (value: number) => `${value.toFixed(2)}%` },
   ]
 
   return (
@@ -179,6 +233,19 @@ export function ReportsPage() {
             style={{ width: 280 }}
             onChange={setReportType}
           />
+          {currentUser?.role === 'Advertiser' ? (
+            <Select
+              allowClear
+              showSearch
+              placeholder="Tất cả chiến dịch"
+              value={campaignId}
+              loading={campaignsQuery.isLoading}
+              options={campaignsQuery.data?.items.map((campaign) => ({ label: campaign.name, value: campaign.id })) ?? []}
+              optionFilterProp="label"
+              style={{ width: 260 }}
+              onChange={setCampaignId}
+            />
+          ) : null}
           <Select
             value={format}
             options={[
@@ -208,7 +275,18 @@ export function ReportsPage() {
           <Card><Statistic title="Doanh thu" value={metric.revenue} formatter={(value) => moneyFormatter.format(Number(value))} /></Card>
           <Card><Statistic title="Hoa hồng" value={metric.commission} formatter={(value) => moneyFormatter.format(Number(value))} /></Card>
           <Card><Statistic title="Nghi vấn" value={metric.suspiciousCount} /></Card>
+          <Card><Statistic title="Sản phẩm đã bán" value={metric.unitsSold} /></Card>
+          <Card><Statistic title="Doanh thu hàng hóa" value={metric.productRevenue} formatter={(value) => moneyFormatter.format(Number(value))} /></Card>
+          <Card><Statistic title="SKU phát sinh" value={metric.uniqueProducts} /></Card>
         </div>
+      ) : currentMode.type === 'products' ? (
+        <Card title="Hiệu quả hàng hóa" style={{ marginTop: 16 }}>
+          <Table columns={productColumns} dataSource={productRows} loading={reportQuery.isLoading} pagination={false} />
+        </Card>
+      ) : currentMode.type === 'categories' ? (
+        <Card title="Hiệu quả danh mục hàng hóa" style={{ marginTop: 16 }}>
+          <Table columns={categoryColumns} dataSource={categoryRows} loading={reportQuery.isLoading} pagination={false} />
+        </Card>
       ) : (
         <Card title="Bảng chi tiết" style={{ marginTop: 16 }}>
           <Table columns={breakdownColumns} dataSource={breakdownRows} loading={reportQuery.isLoading} pagination={false} />

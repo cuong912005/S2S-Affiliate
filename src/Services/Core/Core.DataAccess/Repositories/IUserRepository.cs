@@ -28,4 +28,8 @@ public interface IUserRepository : IBaseRepository<UserEntity, Guid>
     Task<int> ChangeRoleAsync(Guid userId, S2S.SharedKernel.Enums.SystemRole role, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
 
     Task<int> ChangeStatusAsync(Guid userId, S2S.SharedKernel.Enums.UserStatus status, DateTime? lockedUntil, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
+
+    Task<int> UpdateProfileAsync(Guid userId, string? displayName, string? phoneNumber, string? companyName, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
+
+    Task<int> ChangePasswordAsync(Guid userId, string passwordHash, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
 }

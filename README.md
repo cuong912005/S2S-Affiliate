@@ -133,6 +133,13 @@ secret: sk_demo_summer_2026
 - Da co `ReconciliationEntity`, `ReconciliationItemEntity` va script `deploy/database/005_conversion_approval_reconciliation.sql`.
 - `Core.Business` da co `IConversionBusiness`, `ConversionBusiness`, `IReconciliationBusiness`, `ReconciliationBusiness`.
 - `Core.Management.Api` da co `/api/v1/conversions` va `/api/v1/reconciliations`.
+- Logic danh muc duoc tach sang project `Core.Dictionary`; Advertiser quan ly san pham tai `/api/v1/dictionaries/products` va loai chuyen doi tai `/api/v1/dictionaries/conversion-types`.
+- Conversion/postback ho tro them `conversionTypeId`, `productId`, snapshot SKU/ten san pham, so luong va don gia; cac truong mo rong la tuy chon de giu tuong thich client cu.
+- Postback ho tro `items` cho don hang nhieu san pham (toi da 100 dong), gom product/SKU/ten/danh muc/so luong/don gia/giam gia/tien te; chu ky mo rong noi cac dong theo dung thu tu payload.
+- Bao cao hang hoa tai `/api/v1/reports/advertiser/products`, co bo loc campaign/product/category va cac chi so so luong ban, doanh thu gop, giam gia, doanh thu thuan, gia binh quan.
+- Bao cao danh muc tai `/api/v1/reports/advertiser/product-categories` gom SKU, don hang, so luong, doanh thu gop/thuan, giam gia va ty trong doanh thu; breakdown campaign/publisher cung co KPI hang hoa.
+- Luong doc bao cao chi truy van `vw_report_clicks`, `vw_report_conversions`, `vw_report_conversion_items`; join va soft-delete duoc dong goi trong migration 015 de repository khong phu thuoc schema table vat ly.
+- Luong doc model chinh va danh muc dung `vw_core_campaigns`, `vw_core_conversions`, `vw_core_conversion_items`, `vw_dictionary_products`, `vw_dictionary_conversion_types`; entity khai bao read view rieng, con insert/update/delete van ghi vao bang vat ly (migration 016).
 - Tao doi soat se luu request pending va publish event `reconciliation.requested` de worker xu ly nen.
 
 ## Trang thai giai doan 10

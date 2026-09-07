@@ -114,7 +114,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
                 ?? throw NotFound(id);
             var before = CloneForAudit(entity);
 
-            await repository.SoftDeleteAsync(id, unitOfWork.Transaction, cancellationToken);
+            await repository.SoftDeleteAsync(entity, unitOfWork.Transaction, cancellationToken);
 
             await WriteAuditAsync(
                 new AuditContext(AuditActions.Delete, typeof(TEntity).Name, id?.ToString() ?? string.Empty, before, null),

@@ -61,6 +61,9 @@ function emptyMetric(): ReportMetricView {
     revenue: 0,
     commission: 0,
     suspiciousCount: 0,
+    unitsSold: 0,
+    productRevenue: 0,
+    uniqueProducts: 0,
   }
 }
 
@@ -135,6 +138,9 @@ function toBreakdownRow(label: string, metric: ReportMetricView): ReportBreakdow
     conversions: metric.conversions,
     revenue: metric.revenue,
     commission: metric.commission,
+    unitsSold: metric.unitsSold,
+    productRevenue: metric.productRevenue,
+    uniqueProducts: metric.uniqueProducts,
   }
 }
 
@@ -145,14 +151,20 @@ function sumBreakdown(items: ReportBreakdownView[]): ReportMetricView {
       conversions: sum.conversions + item.conversions,
       revenue: sum.revenue + item.revenue,
       commission: sum.commission + item.commission,
+      unitsSold: sum.unitsSold + item.unitsSold,
+      productRevenue: sum.productRevenue + item.productRevenue,
+      uniqueProducts: sum.uniqueProducts + item.uniqueProducts,
     }),
-    { clicks: 0, conversions: 0, revenue: 0, commission: 0 },
+    { clicks: 0, conversions: 0, revenue: 0, commission: 0, unitsSold: 0, productRevenue: 0, uniqueProducts: 0 },
   )
 
   return {
     ...total,
     conversionRate: total.clicks > 0 ? (total.conversions / total.clicks) * 100 : 0,
     suspiciousCount: 0,
+    unitsSold: total.unitsSold,
+    productRevenue: total.productRevenue,
+    uniqueProducts: total.uniqueProducts,
   }
 }
 

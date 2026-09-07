@@ -23,3 +23,33 @@ public sealed record UserView(
     int FailedLoginCount,
     DateTime? LockedUntil,
     DateTime CreatedAt);
+
+public sealed record UserProfileView(
+    Guid Id,
+    string Email,
+    string? DisplayName,
+    string? PhoneNumber,
+    string? CompanyName,
+    SystemRole Role,
+    DateTime? LastLoginAt);
+
+public sealed record UpdateUserProfileRequest(
+    string? DisplayName,
+    string? PhoneNumber,
+    string? CompanyName);
+
+public sealed record UserSettingsView(
+    string Locale,
+    string Timezone,
+    bool EmailNotificationsEnabled,
+    bool WeeklyReportEnabled,
+    bool ProductUpdatesEnabled);
+
+public sealed record UpdateUserSettingsRequest(
+    string Locale,
+    string Timezone,
+    bool EmailNotificationsEnabled,
+    bool WeeklyReportEnabled,
+    bool ProductUpdatesEnabled);
+
+public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);

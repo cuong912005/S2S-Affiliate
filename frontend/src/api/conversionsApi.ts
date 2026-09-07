@@ -4,16 +4,43 @@ import { managementHttpClient } from './httpClient'
 
 export type ConversionStatus = 'Pending' | 'Approved' | 'Rejected' | 'Fraud' | 'Paid'
 
+export type ConversionItemView = {
+  id: string
+  productId?: string | null
+  sku: string
+  productName: string
+  category?: string | null
+  quantity: number
+  unitPrice: number
+  discountAmount: number
+  lineAmount: number
+  currency: string
+}
+
 export type ConversionView = {
   id: string
   clickId?: string | null
   campaignId: string
+  publisherId?: string | null
+  conversionTypeId?: string | null
+  productId?: string | null
   orderId: string
+  productSku?: string | null
+  productName?: string | null
+  quantity: number
+  unitPrice?: number | null
   orderAmount: number
+  currency: string
   commissionAmount: number
   fraudScore: number
   status: ConversionStatus
   convertedAt: string
+  metadataJson?: string | null
+  approvalNote?: string | null
+  rejectionReason?: string | null
+  reviewedBy?: string | null
+  reviewedAt?: string | null
+  items?: ConversionItemView[] | null
 }
 
 export type ApproveConversionRequest = {

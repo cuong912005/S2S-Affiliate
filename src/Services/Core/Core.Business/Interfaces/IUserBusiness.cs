@@ -10,4 +10,14 @@ public interface IUserBusiness : IBaseBusiness<UserEntity, Guid, CreateUserReque
     Task LockAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task UnlockAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task<UserProfileView> GetMyProfileAsync(CancellationToken cancellationToken = default);
+
+    Task UpdateMyProfileAsync(UpdateUserProfileRequest request, CancellationToken cancellationToken = default);
+
+    Task<UserSettingsView> GetMySettingsAsync(CancellationToken cancellationToken = default);
+
+    Task UpdateMySettingsAsync(UpdateUserSettingsRequest request, CancellationToken cancellationToken = default);
+
+    Task ChangeMyPasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken = default);
 }

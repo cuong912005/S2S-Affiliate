@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Core.Business\Core.Business.csproj" />
+    <ProjectReference Include="..\Core.Dictionary\Core.Dictionary.csproj" />
     <ProjectReference Include="..\..\..\Shared\S2S.Infrastructure\S2S.Infrastructure.csproj" />
   </ItemGroup>
 

@@ -1,5 +1,15 @@
 namespace S2S.Contracts.Postbacks;
 
+public sealed record PostbackProductItemRequest(
+    Guid? ProductId,
+    string? Sku,
+    string? Name,
+    string? Category,
+    int Quantity,
+    decimal UnitPrice,
+    decimal DiscountAmount = 0,
+    string? Currency = null);
+
 public sealed record PostbackConversionRequest(
     string ClickId,
     string OrderId,
@@ -9,13 +19,21 @@ public sealed record PostbackConversionRequest(
     DateTime ConvertedAt,
     string Signature,
     long Timestamp,
-    string? MetadataJson);
+    string? MetadataJson,
+    Guid? ConversionTypeId = null,
+    Guid? ProductId = null,
+    string? ProductSku = null,
+    string? ProductName = null,
+    int Quantity = 1,
+    decimal? UnitPrice = null,
+    IReadOnlyList<PostbackProductItemRequest>? Items = null);
 
 public sealed record PostbackConversionResponse(
     bool Accepted,
     Guid? ConversionId,
     string Code,
-    string Message);
+    string Message,
+    int ItemCount = 0);
 
 public sealed record TestPostbackRequest(
     Guid CampaignId,

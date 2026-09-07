@@ -81,6 +81,36 @@ public sealed class ReportsController(IReportBusiness reportBusiness) : Controll
         return MetricAsync("advertiser:conversions", new ReportRangeRequest(fromDate, toDate, campaignId), cancellationToken);
     }
 
+    [HttpGet("advertiser/products")]
+    [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
+    [AuthorizePermission(Permissions.Reports.Advertiser)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ProductPerformanceView>>>> GetAdvertiserProductsAsync(
+        [FromQuery] DateOnly fromDate,
+        [FromQuery] DateOnly toDate,
+        [FromQuery] Guid? campaignId,
+        [FromQuery] Guid? productId,
+        [FromQuery] string? category,
+        CancellationToken cancellationToken)
+    {
+        var range = new ReportRangeRequest(fromDate, toDate, campaignId, ProductId: productId, ProductCategory: category);
+        var result = await reportBusiness.GetProductPerformanceAsync(range, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<ProductPerformanceView>>.Ok(result));
+    }
+
+    [HttpGet("advertiser/product-categories")]
+    [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
+    [AuthorizePermission(Permissions.Reports.Advertiser)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ProductCategoryPerformanceView>>>> GetAdvertiserProductCategoriesAsync(
+        [FromQuery] DateOnly fromDate,
+        [FromQuery] DateOnly toDate,
+        [FromQuery] Guid? campaignId,
+        CancellationToken cancellationToken)
+    {
+        var result = await reportBusiness.GetProductCategoryPerformanceAsync(
+            new ReportRangeRequest(fromDate, toDate, campaignId), cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<ProductCategoryPerformanceView>>.Ok(result));
+    }
+
     [HttpGet("advertiser/reconciliation")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
     [AuthorizePermission(Permissions.Reports.Advertiser)]

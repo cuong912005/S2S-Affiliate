@@ -15,6 +15,8 @@ namespace S2S.Core.Business.Services;
 
 public sealed class ConversionBusiness(
     IConversionRepository conversionRepository,
+    IConversionItemRepository conversionItemRepository,
+    ICampaignRepository campaignRepository,
     IAuditLogRepository auditLogRepository,
     IUnitOfWorkFactory unitOfWorkFactory,
     IUserContext userContext) : IConversionBusiness
@@ -22,14 +24,27 @@ public sealed class ConversionBusiness(
     public async Task<ConversionView?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var conversion = await conversionRepository.GetByIdAsync(id, cancellationToken);
-        return conversion is null ? null : ToView(conversion);
+        if (conversion is not null)
+        {
+            await EnsureCanAccessAsync(conversion, cancellationToken);
+        }
+
+        if (conversion is null)
+        {
+            return null;
+        }
+
+        var items = await conversionItemRepository.GetByConversionIdsAsync([conversion.Id], cancellationToken);
+        return ToView(conversion, items);
     }
 
     public async Task<PagedResult<ConversionView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
-        var result = await conversionRepository.GetPagedAsync(filter, cancellationToken);
+        var result = await conversionRepository.GetPagedAsync(await ScopeFilterAsync(filter, cancellationToken), cancellationToken);
+        var items = await conversionItemRepository.GetByConversionIdsAsync(result.Items.Select(item => item.Id).ToArray(), cancellationToken);
+        var itemsByConversion = items.ToLookup(item => item.ConversionId);
         return new PagedResult<ConversionView>(
-            result.Items.Select(ToView).ToArray(),
+            result.Items.Select(item => ToView(item, itemsByConversion[item.Id])).ToArray(),
             result.PageIndex,
             result.PageSize,
             result.TotalItems);
@@ -58,6 +73,7 @@ public sealed class ConversionBusiness(
         }
 
         var conversions = await conversionRepository.GetByIdsAsync(request.ConversionIds, cancellationToken);
+        await EnsureCanAccessAsync(conversions, cancellationToken);
         var missingIds = request.ConversionIds.Except(conversions.Select(item => item.Id)).ToArray();
 
         if (missingIds.Length > 0)
@@ -112,6 +128,7 @@ public sealed class ConversionBusiness(
         {
             var conversion = await conversionRepository.GetByIdAsync(id, cancellationToken)
                 ?? throw new DomainException("conversion_not_found", "Khong tim thay conversion.");
+            await EnsureCanAccessAsync(conversion, cancellationToken);
             EnsurePending(conversion);
             var before = ToView(conversion);
 
@@ -175,17 +192,97 @@ public sealed class ConversionBusiness(
         }
     }
 
-    private static ConversionView ToView(ConversionEntity entity)
+    private async Task<QueryFilter> ScopeFilterAsync(QueryFilter filter, CancellationToken cancellationToken)
+    {
+        if (IsAdmin())
+        {
+            return filter;
+        }
+
+        var campaigns = await campaignRepository.GetByAdvertiserAsync(RequireUserId(), cancellationToken);
+        var campaignIds = campaigns.Select(item => item.Id).ToArray();
+        if (campaignIds.Length == 0)
+        {
+            campaignIds = [Guid.Empty];
+        }
+
+        return filter with
+        {
+            Conditions = filter.Conditions.Concat([
+                new FilterCondition(nameof(ConversionEntity.CampaignId), FilterOperator.In, campaignIds)
+            ]).ToArray()
+        };
+    }
+
+    private async Task EnsureCanAccessAsync(ConversionEntity conversion, CancellationToken cancellationToken)
+    {
+        if (IsAdmin())
+        {
+            return;
+        }
+
+        var campaign = await campaignRepository.GetByIdAsync(conversion.CampaignId, cancellationToken);
+        if (campaign is null || campaign.AdvertiserId != RequireUserId())
+        {
+            throw DomainException.NotFound("conversion_not_found", "Khong tim thay conversion.");
+        }
+    }
+
+    private async Task EnsureCanAccessAsync(IReadOnlyList<ConversionEntity> conversions, CancellationToken cancellationToken)
+    {
+        if (IsAdmin())
+        {
+            return;
+        }
+
+        var campaigns = await campaignRepository.GetByAdvertiserAsync(RequireUserId(), cancellationToken);
+        var campaignIds = campaigns.Select(item => item.Id).ToHashSet();
+        if (conversions.Any(item => !campaignIds.Contains(item.CampaignId)))
+        {
+            throw DomainException.NotFound("conversion_not_found", "Co conversion khong ton tai.");
+        }
+    }
+
+    private bool IsAdmin() => Enum.TryParse<SystemRole>(userContext.Role, true, out var role) && role == SystemRole.Admin;
+    private Guid RequireUserId() => userContext.UserId ?? throw new DomainException("unauthorized", "Nguoi dung chua dang nhap.");
+
+    private static ConversionView ToView(ConversionEntity entity, IEnumerable<ConversionItemEntity>? items = null)
     {
         return new ConversionView(
             entity.Id,
             entity.ClickId,
             entity.CampaignId,
+            entity.PublisherId,
+            entity.ConversionTypeId,
+            entity.ProductId,
             entity.OrderId,
+            entity.ProductSku,
+            entity.ProductName,
+            entity.Quantity,
+            entity.UnitPrice,
             entity.OrderAmount,
+            entity.Currency,
             entity.CommissionAmount,
             entity.FraudScore,
             entity.Status,
-            entity.ConvertedAt);
+            entity.ConvertedAt,
+            entity.MetadataJson,
+            entity.ApprovalNote,
+            entity.RejectionReason,
+            entity.ReviewedBy,
+            entity.ReviewedAt,
+            items?.Select(ToItemView).ToArray());
     }
+
+    private static ConversionItemView ToItemView(ConversionItemEntity item) => new(
+        item.Id,
+        item.ProductId,
+        item.Sku,
+        item.ProductName,
+        item.Category,
+        item.Quantity,
+        item.UnitPrice,
+        item.DiscountAmount,
+        item.LineAmount,
+        item.Currency);
 }

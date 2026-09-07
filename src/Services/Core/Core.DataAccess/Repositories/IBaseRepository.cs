@@ -18,7 +18,7 @@ public interface IBaseRepository<TEntity, TKey>
 
     Task<int> UpdateAsync(TEntity entity, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
 
-    Task<int> SoftDeleteAsync(TKey id, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
+    Task<int> SoftDeleteAsync(TEntity entity, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);
 
     Task<bool> ExistsAsync(string fieldName, object value, CancellationToken cancellationToken = default);
 }

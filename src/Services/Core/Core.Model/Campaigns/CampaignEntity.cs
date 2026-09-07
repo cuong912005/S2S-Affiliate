@@ -6,6 +6,7 @@ using S2S.SharedKernel.Exceptions;
 namespace S2S.Core.Model.Campaigns;
 
 [TableName("campaigns")]
+[ReadViewName("vw_core_campaigns")]
 public sealed class CampaignEntity : BaseEntity<Guid>
 {
     [RequiredField]

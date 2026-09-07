@@ -1,0 +1,34 @@
+{
+  "index_patterns": ["s2s-logs-*"],
+  "priority": 200,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "dynamic": true,
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "service": {
+          "properties": {
+            "name": { "type": "keyword" },
+            "environment": { "type": "keyword" }
+          }
+        },
+        "level": { "type": "keyword" },
+        "logger": { "type": "keyword" },
+        "logType": { "type": "keyword" },
+        "type": { "type": "keyword" },
+        "id": { "type": "keyword" },
+        "action": { "type": "keyword" },
+        "success": { "type": "boolean" },
+        "duration": { "type": "long" },
+        "traceId": { "type": "keyword" },
+        "spanId": { "type": "keyword" },
+        "message": { "type": "text" },
+        "exception": { "type": "text" }
+      }
+    }
+  }
+}

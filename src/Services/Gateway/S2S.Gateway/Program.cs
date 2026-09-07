@@ -6,12 +6,14 @@ using S2S.Gateway;
 using S2S.Gateway.Monitoring;
 using S2S.Gateway.Resilience;
 using S2S.Infrastructure.DependencyInjection;
+using S2S.Infrastructure.Logging;
 using S2S.Infrastructure.Middleware;
 using S2S.Security.Authentication;
 using S2S.Security.DependencyInjection;
 using Yarp.ReverseProxy.Forwarder;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddS2SNLog(builder.Configuration, builder.Environment.EnvironmentName);
 builder.Services.Configure<GatewayOptions>(builder.Configuration.GetSection("Gateway"));
 var gatewayOptions = builder.Configuration.GetSection("Gateway").Get<GatewayOptions>() ?? new GatewayOptions();
 

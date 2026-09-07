@@ -35,6 +35,22 @@ public static class Permissions
         public const string MarkFraud = "conversions.mark-fraud";
     }
 
+    public static class Products
+    {
+        public const string Read = "products.read";
+        public const string Create = "products.create";
+        public const string Update = "products.update";
+        public const string Delete = "products.delete";
+    }
+
+    public static class ConversionTypes
+    {
+        public const string Read = "conversion-types.read";
+        public const string Create = "conversion-types.create";
+        public const string Update = "conversion-types.update";
+        public const string Delete = "conversion-types.delete";
+    }
+
     public static class Reconciliations
     {
         public const string Read = "reconciliations.read";

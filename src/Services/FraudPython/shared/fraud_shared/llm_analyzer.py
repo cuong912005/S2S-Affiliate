@@ -20,7 +20,7 @@ class LlmFraudAnalyzer:
         self._base_url = (base_url or os.getenv("LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
         self._model = model or os.getenv("LLM_MODEL") or "gpt-4o-mini"
         self._timeout_seconds = timeout_seconds or float(os.getenv("LLM_TIMEOUT_SECONDS", "20"))
-        self._enabled = os.getenv("LLM_ENABLED", "true").lower() in {"1", "true", "yes", "on"}
+        self._enabled = os.getenv("LLM_ENABLED", "false").lower() in {"1", "true", "yes", "on"}
         self._strict_mode = os.getenv("LLM_STRICT_MODE", "false").lower() in {"1", "true", "yes", "on"}
 
     @property

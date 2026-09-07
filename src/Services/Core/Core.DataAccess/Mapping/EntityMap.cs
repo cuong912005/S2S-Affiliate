@@ -8,15 +8,18 @@ public sealed class EntityMap
 {
     private readonly Dictionary<string, string> _columnsByProperty;
 
-    private EntityMap(string tableName, IReadOnlyList<PropertyInfo> properties, PropertyInfo primaryKey)
+    private EntityMap(string tableName, string readSourceName, IReadOnlyList<PropertyInfo> properties, PropertyInfo primaryKey)
     {
         TableName = tableName;
+        ReadSourceName = readSourceName;
         Properties = properties;
         PrimaryKey = primaryKey;
         _columnsByProperty = properties.ToDictionary(property => property.Name, ToSnakeCase, StringComparer.OrdinalIgnoreCase);
     }
 
     public string TableName { get; }
+
+    public string ReadSourceName { get; }
 
     public IReadOnlyList<PropertyInfo> Properties { get; }
 
@@ -28,6 +31,7 @@ public sealed class EntityMap
     {
         var entityType = typeof(TEntity);
         var tableName = entityType.GetCustomAttribute<TableNameAttribute>()?.Name ?? ToSnakeCase(entityType.Name);
+        var readSourceName = entityType.GetCustomAttribute<ReadViewNameAttribute>()?.Name ?? tableName;
         var properties = entityType.GetProperties(BindingFlags.Instance | BindingFlags.Public)
             .Where(property => property.CanRead && property.CanWrite)
             .ToArray();
@@ -36,7 +40,7 @@ public sealed class EntityMap
             ?? properties.FirstOrDefault(property => string.Equals(property.Name, "Id", StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Entity {entityType.Name} does not define a primary key.");
 
-        return new EntityMap(tableName, properties, primaryKey);
+        return new EntityMap(tableName, readSourceName, properties, primaryKey);
     }
 
     public string GetColumnName(string propertyName)

@@ -17,7 +17,7 @@ create table if not exists users
     updated_by uuid,
     is_deleted boolean not null default false,
     row_version bytea
-);
+);  
 
 create index if not exists idx_users_status on users(status);
 create index if not exists idx_users_role on users(role);

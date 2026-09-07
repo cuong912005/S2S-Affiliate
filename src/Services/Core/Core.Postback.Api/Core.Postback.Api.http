@@ -1,6 +1,32 @@
 @Core.Postback.Api_HostAddress = http://localhost:5167
 
-GET {{Core.Postback.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+POST {{Core.Postback.Api_HostAddress}}/api/v1/postbacks/{{campaignCode}}
+Content-Type: application/json
+X-Api-Key: {{apiKey}}
+
+{
+  "clickId": "clk_example",
+  "orderId": "ORDER-10001",
+  "orderAmount": 540000,
+  "currency": "VND",
+  "status": "success",
+  "convertedAt": "2026-08-29T08:00:00Z",
+  "signature": "{{signature}}",
+  "timestamp": 1787990400,
+  "metadataJson": "{\"shippingAmount\":50000}",
+  "conversionTypeId": null,
+  "items": [
+    {
+      "productId": null,
+      "sku": "SKU-001",
+      "name": "San pham A",
+      "category": "Thoi trang",
+      "quantity": 2,
+      "unitPrice": 250000,
+      "discountAmount": 10000,
+      "currency": "VND"
+    }
+  ]
+}
 
 ###

@@ -129,4 +129,33 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
 
         return _dbExecutor.ExecuteCommandAsync(sql, new { userId, status, lockedUntil, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
     }
+
+    public Task<int> UpdateProfileAsync(Guid userId, string? displayName, string? phoneNumber, string? companyName, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            update users
+            set display_name = @displayName,
+                phone_number = @phoneNumber,
+                company_name = @companyName,
+                updated_at = @updatedAt
+            where id = @userId and is_deleted = false
+            """;
+
+        return _dbExecutor.ExecuteCommandAsync(sql, new { userId, displayName, phoneNumber, companyName, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
+    }
+
+    public Task<int> ChangePasswordAsync(Guid userId, string passwordHash, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+    {
+        const string sql = """
+            update users
+            set password_hash = @passwordHash,
+                refresh_token_hash = null,
+                refresh_token_expires_at = null,
+                token_version = token_version + 1,
+                updated_at = @updatedAt
+            where id = @userId and is_deleted = false
+            """;
+
+        return _dbExecutor.ExecuteCommandAsync(sql, new { userId, passwordHash, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
+    }
 }

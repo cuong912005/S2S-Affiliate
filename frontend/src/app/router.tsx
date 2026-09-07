@@ -15,6 +15,7 @@ import { FraudPage } from '../features/fraud/FraudPage'
 import { ForbiddenPage } from '../features/system/ForbiddenPage'
 import { TrackingLinksPage } from '../features/tracking-links/TrackingLinksPage'
 import { UsersPage } from '../features/users/UsersPage'
+import { ProfilePage } from '../features/profile/ProfilePage'
 import { appRoutes } from '../shared/constants/routes'
 
 export const router = createBrowserRouter([
@@ -101,6 +102,10 @@ export const router = createBrowserRouter([
             <UsersPage />
           </RequirePermission>
         ),
+      },
+      {
+        path: 'profile',
+        element: <ProfilePage />,
       },
       {
         path: 'audit-logs',

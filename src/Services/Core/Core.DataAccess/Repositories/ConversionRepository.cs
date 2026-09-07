@@ -19,7 +19,7 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
     {
         const string sql = """
             select *
-            from conversions
+            from vw_core_conversions
             where campaign_id = @campaignId
               and order_id = @orderId
               and is_deleted = false
@@ -32,7 +32,7 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
     {
         const string sql = """
             select *
-            from conversions
+            from vw_core_conversions
             where id = any(@ids)
               and is_deleted = false
             """;
@@ -48,18 +48,13 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
     {
         const string sql = """
             select c.*
-            from conversions c
+            from vw_core_conversions c
             where c.publisher_id = @publisherId
               and c.status = @status
               and c.converted_at >= @fromDate
               and c.converted_at < @toDateExclusive
               and c.is_deleted = false
-              and not exists (
-                  select 1
-                  from invoice_lines il
-                  where il.conversion_id = c.id
-                    and il.is_deleted = false
-              )
+              and c.is_invoiced = false
             order by c.converted_at asc
             """;
 

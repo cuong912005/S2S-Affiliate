@@ -10,10 +10,14 @@ public static class DataAccessServiceCollectionExtensions
     {
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUserSettingsRepository, UserSettingsRepository>();
         services.AddScoped<ICampaignRepository, CampaignRepository>();
         services.AddScoped<ITrackingLinkRepository, TrackingLinkRepository>();
         services.AddScoped<IClickRepository, ClickRepository>();
         services.AddScoped<IConversionRepository, ConversionRepository>();
+        services.AddScoped<IConversionItemRepository, ConversionItemRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IConversionTypeRepository, ConversionTypeRepository>();
         services.AddScoped<IReconciliationRepository, ReconciliationRepository>();
         services.AddScoped<IReconciliationItemRepository, ReconciliationItemRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();

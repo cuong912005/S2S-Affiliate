@@ -19,6 +19,12 @@ public sealed class UserEntity : BaseEntity<Guid>
     [MaxLengthField(200)]
     public string? DisplayName { get; set; }
 
+    [MaxLengthField(30)]
+    public string? PhoneNumber { get; set; }
+
+    [MaxLengthField(200)]
+    public string? CompanyName { get; set; }
+
     [RequiredField]
     public SystemRole Role { get; set; }
 

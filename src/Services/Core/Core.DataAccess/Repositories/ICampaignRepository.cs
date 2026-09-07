@@ -8,6 +8,8 @@ public interface ICampaignRepository : IBaseRepository<CampaignEntity, Guid>
 {
     Task<IReadOnlyList<CampaignEntity>> GetActiveByAdvertiserAsync(Guid advertiserId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<CampaignEntity>> GetByAdvertiserAsync(Guid advertiserId, CancellationToken cancellationToken = default);
+
     Task<CampaignEntity?> GetByCampaignCodeAsync(string campaignCode, CancellationToken cancellationToken = default);
 
     Task<int> ChangeStatusAsync(Guid campaignId, CampaignStatus status, IDbTransaction? transaction = null, CancellationToken cancellationToken = default);

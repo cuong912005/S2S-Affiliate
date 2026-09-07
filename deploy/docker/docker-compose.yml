@@ -29,9 +29,9 @@ services:
     volumes:
       - ../database:/database:ro
     command: >
-      sh -c "for file in /database/00[1-7]_*.sql /database/011_user_token_version.sql; do
-        echo applying $$file;
-        psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f $$file;
+      sh -c "for file in /database/00[1-7]_*.sql /database/01[1-6]_*.sql; do
+      echo applying $$file;
+      psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f $$file;
       done;
       echo applying /database/009_core_seed_demo_data.sql;
       psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f /database/009_core_seed_demo_data.sql"
@@ -68,7 +68,7 @@ services:
     depends_on:
       - kafka
     command: >
-      sh -c "for topic in click.received conversion.created fraud.evaluated reconciliation.requested invoice.generate.requested report.export.requested; do
+      sh -c "for topic in click.received conversion.created fraud.evaluated fraud.dead-letter reconciliation.requested invoice.generate.requested report.export.requested; do
         kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1;
       done"
 
@@ -86,6 +86,8 @@ services:
       - kafka-init
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      SERVICE_NAME: core-tracking-api
+      ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379
       Kafka__BootstrapServers: kafka:9092
@@ -107,6 +109,8 @@ services:
       - kafka-init
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      SERVICE_NAME: core-postback-api
+      ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379
       Kafka__BootstrapServers: kafka:9092
@@ -127,6 +131,8 @@ services:
       - kafka-init
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      SERVICE_NAME: core-management-api
+      ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379
       Kafka__BootstrapServers: kafka:9092
@@ -151,6 +157,8 @@ services:
       - kafka-init
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      SERVICE_NAME: core-dashboard-api
+      ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379
       Kafka__BootstrapServers: kafka:9092
@@ -176,6 +184,8 @@ services:
       - fraud-api
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      SERVICE_NAME: gateway
+      ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379
       Gateway__ManagementUrl: http://core-management-api:8080
@@ -204,6 +214,8 @@ services:
       - minio
     environment:
       DOTNET_ENVIRONMENT: Development
+      SERVICE_NAME: core-report-worker
+      ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379
       Kafka__BootstrapServers: kafka:9092
@@ -219,7 +231,7 @@ services:
     environment:
       DATABASE_URL: postgresql://s2s:s2s_dev_password@postgres-fraud:5432/s2s_fraud
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      LLM_ENABLED: ${LLM_ENABLED:-true}
+      LLM_ENABLED: ${LLM_ENABLED:-false}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -240,7 +252,8 @@ services:
       CLICK_TOPIC: click.received
       CONVERSION_TOPIC: conversion.created
       FRAUD_TOPIC: fraud.evaluated
-      LLM_ENABLED: ${LLM_ENABLED:-true}
+      FRAUD_DEAD_LETTER_TOPIC: fraud.dead-letter
+      LLM_ENABLED: ${LLM_ENABLED:-false}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -297,16 +310,68 @@ services:
       - "9200:9200"
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health?wait_for_status=yellow || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  elasticsearch-init:
+    image: curlimages/curl:8.10.1
+    container_name: s2s-elasticsearch-init
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    volumes:
+      - ./elk/index-template.json:/config/index-template.json:ro
+    command: ["-fsS", "-X", "PUT", "http://elasticsearch:9200/_index_template/s2s-logs", "-H", "Content-Type: application/json", "--data-binary", "@/config/index-template.json"]
+    restart: "no"
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.0
+    container_name: s2s-logstash
+    depends_on:
+      elasticsearch-init:
+        condition: service_completed_successfully
+    environment:
+      xpack.monitoring.enabled: "false"
+      LS_JAVA_OPTS: "-Xms256m -Xmx256m"
+    volumes:
+      - ./elk/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+    ports:
+      - "5000:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9600/_node/pipelines/main >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
 
   kibana:
     image: docker.elastic.co/kibana/kibana:8.15.0
     container_name: s2s-kibana
     depends_on:
-      - elasticsearch
+      elasticsearch:
+        condition: service_healthy
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     ports:
       - "5601:5601"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5601/api/status >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  kibana-init:
+    image: curlimages/curl:8.10.1
+    container_name: s2s-kibana-init
+    depends_on:
+      kibana:
+        condition: service_healthy
+    volumes:
+      - ./elk/kibana-objects.ndjson:/config/kibana-objects.ndjson:ro
+    command: ["-fsS", "-X", "POST", "http://kibana:5601/api/saved_objects/_import?overwrite=true", "-H", "kbn-xsrf: true", "-F", "file=@/config/kibana-objects.ndjson"]
+    restart: "no"
 
   apm-server:
     image: docker.elastic.co/apm/apm-server:8.15.0

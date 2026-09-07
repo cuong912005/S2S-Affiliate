@@ -1,0 +1,46 @@
+import type { ApiResponse } from '../shared/types/api'
+import { unwrapApiResponse } from './apiResponse'
+import { managementHttpClient } from './httpClient'
+
+export type UserProfile = {
+  id: string
+  email: string
+  displayName?: string | null
+  phoneNumber?: string | null
+  companyName?: string | null
+  role: string
+  lastLoginAt?: string | null
+}
+
+export type UpdateUserProfileRequest = Pick<UserProfile, 'displayName' | 'phoneNumber' | 'companyName'>
+
+export type UserSettings = {
+  locale: 'vi-VN' | 'en-US'
+  timezone: string
+  emailNotificationsEnabled: boolean
+  weeklyReportEnabled: boolean
+  productUpdatesEnabled: boolean
+}
+
+export const profileApi = {
+  async getProfile() {
+    const response = await managementHttpClient.get<ApiResponse<UserProfile>>('/api/v1/profile')
+    return unwrapApiResponse(response.data, 'Không thể tải hồ sơ.')
+  },
+  async updateProfile(request: UpdateUserProfileRequest) {
+    const response = await managementHttpClient.put<ApiResponse<null>>('/api/v1/profile', request)
+    return unwrapApiResponse(response.data, 'Không thể cập nhật hồ sơ.')
+  },
+  async getSettings() {
+    const response = await managementHttpClient.get<ApiResponse<UserSettings>>('/api/v1/profile/settings')
+    return unwrapApiResponse(response.data, 'Không thể tải cài đặt.')
+  },
+  async updateSettings(request: UserSettings) {
+    const response = await managementHttpClient.put<ApiResponse<null>>('/api/v1/profile/settings', request)
+    return unwrapApiResponse(response.data, 'Không thể cập nhật cài đặt.')
+  },
+  async changePassword(currentPassword: string, newPassword: string) {
+    const response = await managementHttpClient.post<ApiResponse<null>>('/api/v1/profile/change-password', { currentPassword, newPassword })
+    return unwrapApiResponse(response.data, 'Không thể đổi mật khẩu.')
+  },
+}

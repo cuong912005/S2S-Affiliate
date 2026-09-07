@@ -16,6 +16,9 @@ export type ReportMetricView = {
   revenue: number
   commission: number
   suspiciousCount: number
+  unitsSold: number
+  productRevenue: number
+  uniqueProducts: number
 }
 
 export type ReportBreakdownView = {
@@ -25,6 +28,35 @@ export type ReportBreakdownView = {
   conversions: number
   revenue: number
   commission: number
+  unitsSold: number
+  productRevenue: number
+  uniqueProducts: number
+}
+
+export type ProductPerformanceView = {
+  productId?: string | null
+  sku: string
+  productName: string
+  category?: string | null
+  currency: string
+  conversions: number
+  unitsSold: number
+  grossRevenue: number
+  discountAmount: number
+  netRevenue: number
+  averageUnitPrice: number
+}
+
+export type ProductCategoryPerformanceView = {
+  category: string
+  currency: string
+  uniqueProducts: number
+  conversions: number
+  unitsSold: number
+  grossRevenue: number
+  discountAmount: number
+  netRevenue: number
+  revenueShare: number
 }
 
 export type ExportReportRequest = {
@@ -89,6 +121,24 @@ export const reportsApi = {
       {
         params: toQueryParams(range),
       },
+    )
+
+    return unwrapApiResponse(response.data)
+  },
+
+  async getAdvertiserProductPerformance(range: ReportRangeRequest) {
+    const response = await dashboardHttpClient.get<ApiResponse<ProductPerformanceView[]>>(
+      '/api/v1/reports/advertiser/products',
+      { params: toQueryParams(range) },
+    )
+
+    return unwrapApiResponse(response.data)
+  },
+
+  async getAdvertiserProductCategoryPerformance(range: ReportRangeRequest) {
+    const response = await dashboardHttpClient.get<ApiResponse<ProductCategoryPerformanceView[]>>(
+      '/api/v1/reports/advertiser/product-categories',
+      { params: toQueryParams(range) },
     )
 
     return unwrapApiResponse(response.data)

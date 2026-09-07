@@ -1,11 +1,14 @@
 using S2S.Core.Business.DependencyInjection;
 using S2S.Core.Business.Tracking;
+using S2S.Core.Dictionary.DependencyInjection;
 using S2S.Infrastructure.DependencyInjection;
+using S2S.Infrastructure.Logging;
 using S2S.Infrastructure.Middleware;
 using S2S.Security.Authentication;
 using S2S.Security.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddS2SNLog(builder.Configuration, builder.Environment.EnvironmentName);
 
 builder.Services.AddControllers();
 builder.Services.AddCors(options =>
@@ -20,6 +23,7 @@ builder.Services.AddS2SInfrastructure(builder.Configuration);
 builder.Services.AddS2SSecurity(builder.Configuration);
 builder.Services.Configure<TrackingOptions>(builder.Configuration.GetSection("Tracking"));
 builder.Services.AddCoreBusiness();
+builder.Services.AddCoreDictionary();
 
 builder.Services.AddS2SJwtAuthentication(builder.Configuration);
 
