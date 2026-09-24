@@ -1,19 +1,29 @@
 <Solution>
   <Folder Name="/src/" />
-  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Api/">
+    <Project Path="src/Services/Api/Core.Dashboard.Api/Core.Dashboard.Api.csproj" />
+    <Project Path="src/Services/Api/Core.Management.Api/Core.Management.Api.csproj" />
+    <Project Path="src/Services/Api/Core.Postback.Api/Core.Postback.Api.csproj" />
+    <Project Path="src/Services/Api/Core.Tracking.Api/Core.Tracking.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Worker/">
+    <Project Path="src/Services/Worker/Core.Report.Worker/Core.Report.Worker.csproj" />
+    <Project Path="src/Services/Worker/Core.Reconciliation.Worker/Core.Reconciliation.Worker.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Database/">
+    <Project Path="src/Services/Database/Core.Database.Migrator/Core.Database.Migrator.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Gateway/">
     <Project Path="src/Services/Gateway/S2S.Gateway/S2S.Gateway.csproj" />
   </Folder>
-  <Folder Name="/src/Services/Core/">
-    <Project Path="src/Services/Core/Core.Business/Core.Business.csproj" />
-    <Project Path="src/Services/Core/Core.Dictionary/Core.Dictionary.csproj" />
-    <Project Path="src/Services/Core/Core.Dashboard.Api/Core.Dashboard.Api.csproj" />
-    <Project Path="src/Services/Core/Core.DataAccess/Core.DataAccess.csproj" />
-    <Project Path="src/Services/Core/Core.Management.Api/Core.Management.Api.csproj" />
-    <Project Path="src/Services/Core/Core.Model/Core.Model.csproj" />
-    <Project Path="src/Services/Core/Core.Postback.Api/Core.Postback.Api.csproj" />
-    <Project Path="src/Services/Core/Core.Report.Worker/Core.Report.Worker.csproj" />
-    <Project Path="src/Services/Core/Core.Tracking.Api/Core.Tracking.Api.csproj" />
+  <Folder Name="/src/Services/Notification/">
+    <Project Path="src/Services/Notification/S2S.Notification.Api/S2S.Notification.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/Core.Business/Core.Business.csproj" />
+    <Project Path="src/Core/Core.DataAccess/Core.DataAccess.csproj" />
+    <Project Path="src/Core/Core.Dictionary/Core.Dictionary.csproj" />
+    <Project Path="src/Core/Core.Model/Core.Model.csproj" />
   </Folder>
   <Folder Name="/src/Services/Fraud/">
     <Project Path="src/Services/Fraud/Fraud.Client/Fraud.Client.csproj" />
@@ -31,5 +41,6 @@
     <Project Path="tests/Core.EndToEndTests/Core.EndToEndTests.csproj" />
     <Project Path="tests/Core.UnitTests/Core.UnitTests.csproj" />
     <Project Path="tests/Fraud.UnitTests/Fraud.UnitTests.csproj" />
+    <Project Path="tests/Notification.UnitTests/Notification.UnitTests.csproj" />
   </Folder>
 </Solution>

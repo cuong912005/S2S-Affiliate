@@ -4,8 +4,31 @@ public static class KafkaTopics
 {
     public const string ClickReceived = "click.received";
     public const string ConversionCreated = "conversion.created";
+    public const string ConversionApproved = "conversion.approved";
+    public const string ConversionRejected = "conversion.rejected";
+    public const string ConversionFraud = "conversion.fraud";
+    public const string ConversionCancelled = "conversion.cancelled";
+    public const string ConversionRefunded = "conversion.refunded";
+    public const string ConversionAdjusted = "conversion.adjusted";
     public const string FraudEvaluated = "fraud.evaluated";
-    public const string ReconciliationRequested = "reconciliation.requested";
+    public const string ReconciliationReadRequested = "reconciliation.read.requested";
+    public const string ReconciliationReadCompleted = "reconciliation.read.completed";
+    public const string ReconciliationCompareRequested = "reconciliation.compare.requested";
+    public const string ReconciliationCompleted = "reconciliation.completed";
+    public const string ReconciliationFailed = "reconciliation.failed";
+    public const string ReconciliationDeadLetter = "reconciliation.dead-letter";
     public const string InvoiceGenerateRequested = "invoice.generate.requested";
     public const string ReportExportRequested = "report.export.requested";
+    public const string NotificationRequested = "notification.requested";
+    public const string NotificationDeadLetter = "notification.dead-letter";
+
+    public static readonly IReadOnlyList<string> ConversionChanged =
+    [
+        ConversionApproved,
+        ConversionRejected,
+        ConversionFraud,
+        ConversionCancelled,
+        ConversionRefunded,
+        ConversionAdjusted
+    ];
 }

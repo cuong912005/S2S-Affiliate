@@ -1,9 +1,16 @@
 bin/
 obj/
+.dotnet-cli-home/
+**/*.egg-info/
 .vs/
 .vscode/
 TestResults/
 coverage/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest-*/
+.venv*/
 *.user
 *.suo
 *.log
@@ -12,11 +19,13 @@ coverage/
 !deploy/docker/.env.example
 docker-data/
 artifacts/
+tests/fraud_python/data/external/
 
 # Documentation files, including Codex-generated journals
 docs/
 *.md
 *.mdx
+!deploy/MIGRATIONS.md
 *.pdf
 *.doc
 *.docx

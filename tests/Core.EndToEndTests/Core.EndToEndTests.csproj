@@ -18,6 +18,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Services\Core\Core.Model\Core.Model.csproj" />
+    <ProjectReference Include="..\..\src\Core\Core.Model\Core.Model.csproj" />
   </ItemGroup>
 </Project>

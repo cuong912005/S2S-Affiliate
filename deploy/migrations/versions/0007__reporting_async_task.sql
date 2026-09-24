@@ -1,0 +1,1 @@
+-- @include ../../database/007_reporting_async_task.sql

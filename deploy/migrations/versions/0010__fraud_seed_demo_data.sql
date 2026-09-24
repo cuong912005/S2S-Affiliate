@@ -1,0 +1,2 @@
+-- Demo seed data is intentionally excluded from the production migrator.
+-- deploy/docker/docker-compose.yml applies it explicitly for local development.

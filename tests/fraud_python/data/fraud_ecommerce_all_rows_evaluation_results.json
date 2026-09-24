@@ -1,0 +1,80 @@
+{
+  "sourceDataset": "Fraud Ecommerce (Kaggle: vbinh002/fraud-ecommerce)",
+  "sourceUrl": "https://www.kaggle.com/datasets/vbinh002/fraud-ecommerce",
+  "sourceLicenseCaveat": "The source does not declare a license; do not redistribute the raw dataset.",
+  "inputSha256": "467b1144f3fe03f094816f04aee70434c51389c1ef1999b9d1927bb6bce72c74",
+  "evaluationMode": "FraudEvaluator default rules, LLM disabled",
+  "split": "all cleaned rows",
+  "testFraction": 1.0,
+  "amountScale": 25000.0,
+  "amountScaleCaveat": "Source currency is not documented; 25,000 is an explicit test assumption, not a learned value.",
+  "browserMappingCaveat": "The source browser category is used as a non-empty user-agent proxy.",
+  "cleaning": {
+    "inputRows": 151112,
+    "droppedInvalidRows": 0,
+    "removedDuplicateRows": 0,
+    "validRows": 151112
+  },
+  "developmentRows": 0,
+  "testRows": 151112,
+  "testDateRange": {
+    "from": "2015-01-01T00:00:44",
+    "to": "2015-12-16T02:56:05"
+  },
+  "testClassDistribution": {
+    "normal": 136961,
+    "fraud": 14151
+  },
+  "amountSummary": {
+    "serviceThreshold": 3000000,
+    "thresholdInSourceUnits": 120.0,
+    "byClass": {
+      "normal": {
+        "count": 136961,
+        "min": 9.0,
+        "median": 35.0,
+        "p95": 71.0,
+        "max": 154.0,
+        "aboveThreshold": 16
+      },
+      "fraud": {
+        "count": 14151,
+        "min": 9.0,
+        "median": 35.0,
+        "p95": 70.0,
+        "max": 111.0,
+        "aboveThreshold": 0
+      }
+    }
+  },
+  "confusionMatrix": {
+    "TP": 0,
+    "FP": 16,
+    "TN": 136945,
+    "FN": 14151
+  },
+  "metrics": {
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "accuracy": 0.906248,
+    "falsePositiveRate": 0.000117
+  },
+  "breakdownBySource": {
+    "Ads": {
+      "fn": 5513,
+      "tn": 54362,
+      "fp": 6
+    },
+    "Direct": {
+      "fn": 3226,
+      "tn": 27389,
+      "fp": 1
+    },
+    "SEO": {
+      "fn": 5412,
+      "tn": 55194,
+      "fp": 9
+    }
+  }
+}

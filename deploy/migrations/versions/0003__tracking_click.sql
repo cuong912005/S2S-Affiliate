@@ -1,0 +1,1 @@
+-- @include ../../database/003_tracking_click.sql

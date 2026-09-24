@@ -1,0 +1,93 @@
+# Database migrations và GitOps
+
+## Luồng triển khai
+
+```text
+developer push
+  -> GitHub Actions: restore/build/test
+  -> build immutable images (commit SHA)
+  -> push registry
+  -> commit imageTags vào GitOps repo
+  -> Argo CD Image Updater phát hiện tag
+  -> Argo CD sync
+  -> PreSync Job: business-migration
+  -> PostgreSQL migrations
+  -> Deployment/worker
+```
+
+`deploy/helm/s2s-affiliate/templates/migration-job.yaml` là Argo CD `PreSync` hook,
+được chạy trước các Deployment. Job dùng image riêng
+`registry/.../s2s/business-migration:<commit-sha>` và chỉ thành công khi toàn bộ
+migration hoàn tất.
+
+ConfigMap và Secret của chart cũng là PreSync resources ở wave `-20`, còn Job ở
+wave `-10`; nhờ vậy connection string đã tồn tại trước khi migrator chạy ngay cả
+ở lần cài Application đầu tiên. Trong production nên thay Secret mẫu bằng Secret
+được quản lý bên ngoài (External Secrets/Vault) và không commit mật khẩu thật.
+
+## Layout và thứ tự version
+
+Các file trong `deploy/migrations/versions` được sort theo tên tăng dần:
+
+- `0000__schema_toolkit.sql`: cài bộ helper strict và bảng audit.
+- `0001` đến `0017`: baseline các schema SQL hiện hữu. Các dòng `@include` được
+  migrator mở rộng trong container, không dùng lệnh `psql` meta-command.
+- `0009` và `0010` cố ý không seed dữ liệu demo; seed chỉ dành cho Docker Compose
+  local.
+- `0018`: ví dụ contract strict kiểm tra lại các cột conversion bằng
+  `schema.add_column`; nếu database drift, Job dừng ngay.
+- `0021`: tạo các bảng `notifications`, `notification_rules` và
+  `notification_consumer_inbox` trong Core Database dùng chung.
+
+`schema.migration_history` lưu checksum SHA-256. Một version đã apply mà bị sửa
+nội dung sẽ làm Job fail ngay; hãy tạo version mới thay vì sửa migration cũ.
+Mỗi migration chạy trong transaction riêng và dùng `pg_advisory_xact_lock`, vì vậy
+hai Job chạy đồng thời không thể cùng thay đổi schema.
+
+## Bộ helper PostgreSQL
+
+`0000__schema_toolkit.sql` cung cấp:
+
+```sql
+schema.add_column(schema, table, column, type, nullable, default)
+schema.alter_column_type(schema, table, column, expected_type, new_type, using)
+schema.set_column_nullable(schema, table, column, expected_nullable, nullable)
+schema.set_column_default(schema, table, column, expected_default, default)
+schema.drop_column(schema, table, column, expected_type)
+schema.create_index(schema, table, index, columns, unique, concurrently)
+schema.drop_index(schema, index, expected_table)
+schema.add_primary_key(schema, table, constraint, columns)
+schema.add_unique_constraint(schema, table, constraint, columns)
+schema.add_foreign_key_not_valid(schema, table, constraint, columns, target_schema, target_table, target_columns)
+schema.validate_constraint(schema, table, constraint)
+schema.add_check_constraint(schema, table, constraint, expression)
+schema.drop_constraint(schema, table, constraint, expected_type)
+```
+
+Mọi helper đều thực hiện cùng một chuỗi:
+
+```text
+validate identifier/expression
+  -> inspect pg_catalog
+  -> compare current schema với contract
+  -> check safety (null rows, table kind, explicit USING)
+  -> pg_advisory_xact_lock
+  -> execute DDL
+  -> verify pg_catalog
+  -> write schema.ddl_audit
+```
+
+Không có chế độ “sửa cho đúng desired state”. Ví dụ `amount` đang là
+`varchar(100)` nhưng migration khai báo `bigint` sẽ bị từ chối. Muốn đổi type,
+developer phải khai báo đúng type hiện tại và một `USING` expression tường minh;
+nếu contract không khớp thì migration fail-fast để điều tra.
+
+## Chạy local
+
+```powershell
+$env:MIGRATOR_CONNECTION_STRING = 'Host=localhost;Port=5433;Database=s2s_core;Username=s2s;Password=s2s_dev_password'
+dotnet run --project src/Services/Database/Core.Database.Migrator/Core.Database.Migrator.csproj
+```
+
+Docker production dùng `deploy/docker/migration/Dockerfile`; Kubernetes truyền
+`ConnectionStrings__CoreDatabase` từ Secret `s2s-secret`.

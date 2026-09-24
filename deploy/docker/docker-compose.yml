@@ -4,6 +4,7 @@ services:
   postgres-core:
     image: postgres:16-alpine
     container_name: s2s-postgres-core
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_wal_senders=4", "-c", "max_replication_slots=4"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-s2s}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-s2s_dev_password}
@@ -29,7 +30,7 @@ services:
     volumes:
       - ../database:/database:ro
     command: >
-      sh -c "for file in /database/00[1-7]_*.sql /database/01[1-6]_*.sql; do
+      sh -c "for file in /database/00[1-7]_*.sql /database/01[1-9]_*.sql /database/02[0-9]_*.sql; do
       echo applying $$file;
       psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f $$file;
       done;
@@ -60,7 +61,11 @@ services:
     command: >
       sh -c "until pg_isready -h postgres-fraud -U ${POSTGRES_USER:-s2s}; do sleep 2; done;
       psql -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/008_fraud_detection.sql;
-      psql -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/010_fraud_seed_demo_data.sql"
+      psql -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/010_fraud_seed_demo_data.sql;
+      for file in /database/fraud/*.sql; do
+      echo applying $$file;
+      psql -v ON_ERROR_STOP=1 -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f $$file;
+      done"
 
   kafka-init:
     image: bitnami/kafka:3.7
@@ -68,16 +73,70 @@ services:
     depends_on:
       - kafka
     command: >
-      sh -c "for topic in click.received conversion.created fraud.evaluated fraud.dead-letter reconciliation.requested invoice.generate.requested report.export.requested; do
+      sh -c "for topic in click.received conversion.created conversion.approved conversion.rejected conversion.fraud conversion.cancelled conversion.refunded conversion.adjusted fraud.evaluated fraud.rule.published fraud.model.activated fraud.policy.activated fraud.retry fraud.dead-letter reconciliation.read.requested reconciliation.read.completed reconciliation.compare.requested reconciliation.completed reconciliation.failed reconciliation.dead-letter invoice.generate.requested report.export.requested notification.requested notification.dead-letter; do
         kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1;
       done"
+
+  debezium-connect:
+    image: quay.io/debezium/connect:3.6.2.Final
+    container_name: s2s-debezium-connect
+    depends_on:
+      postgres-core-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_started
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: s2s-debezium-connect
+      CONFIG_STORAGE_TOPIC: s2s.connect.configs
+      OFFSET_STORAGE_TOPIC: s2s.connect.offsets
+      STATUS_STORAGE_TOPIC: s2s.connect.status
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_PARTITIONS: 1
+      CONNECT_STATUS_STORAGE_PARTITIONS: 1
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      CORE_DATABASE_HOST: postgres-core
+      CORE_DATABASE_PORT: 5432
+      CORE_DATABASE_USER: ${POSTGRES_USER:-s2s}
+      CORE_DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-s2s_dev_password}
+      CORE_DATABASE_NAME: ${POSTGRES_CORE_DB:-s2s_core}
+    ports:
+      - "8085:8083"
+
+  debezium-init:
+    image: curlimages/curl:8.10.1
+    container_name: s2s-debezium-init
+    depends_on:
+      - debezium-connect
+    volumes:
+      - ./debezium:/config:ro
+    command:
+      - --fail
+      - --silent
+      - --show-error
+      - --retry
+      - "60"
+      - --retry-connrefused
+      - --retry-delay
+      - "2"
+      - -X
+      - PUT
+      - http://debezium-connect:8083/connectors/core-outbox/config
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@/config/core-outbox-connector.json"
+    restart: "no"
 
   core-tracking-api:
     build:
       context: ../..
       dockerfile: deploy/docker/api/Dockerfile
       args:
-        PROJECT_PATH: src/Services/Core/Core.Tracking.Api/Core.Tracking.Api.csproj
+        PROJECT_PATH: src/Services/Api/Core.Tracking.Api/Core.Tracking.Api.csproj
         ENTRY_DLL: Core.Tracking.Api.dll
     container_name: s2s-core-tracking-api
     depends_on:
@@ -100,7 +159,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/api/Dockerfile
       args:
-        PROJECT_PATH: src/Services/Core/Core.Postback.Api/Core.Postback.Api.csproj
+        PROJECT_PATH: src/Services/Api/Core.Postback.Api/Core.Postback.Api.csproj
         ENTRY_DLL: Core.Postback.Api.dll
     container_name: s2s-core-postback-api
     depends_on:
@@ -122,7 +181,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/api/Dockerfile
       args:
-        PROJECT_PATH: src/Services/Core/Core.Management.Api/Core.Management.Api.csproj
+        PROJECT_PATH: src/Services/Api/Core.Management.Api/Core.Management.Api.csproj
         ENTRY_DLL: Core.Management.Api.dll
     container_name: s2s-core-management-api
     depends_on:
@@ -140,6 +199,9 @@ services:
       Jwt__Issuer: s2s-affiliate
       Jwt__Audience: s2s-affiliate
       Jwt__Secret: change-this-development-secret-at-least-32-characters
+      ObjectStorage__Root: /data/reconciliation-objects
+    volumes:
+      - reconciliation_objects:/data/reconciliation-objects
     ports:
       - "8083:8080"
 
@@ -148,7 +210,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/api/Dockerfile
       args:
-        PROJECT_PATH: src/Services/Core/Core.Dashboard.Api/Core.Dashboard.Api.csproj
+        PROJECT_PATH: src/Services/Api/Core.Dashboard.Api/Core.Dashboard.Api.csproj
         ENTRY_DLL: Core.Dashboard.Api.dll
     container_name: s2s-core-dashboard-api
     depends_on:
@@ -168,6 +230,35 @@ services:
     ports:
       - "8084:8080"
 
+  notification-api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Notification/S2S.Notification.Api/S2S.Notification.Api.csproj
+        ENTRY_DLL: S2S.Notification.Api.dll
+    container_name: s2s-notification-api
+    depends_on:
+      postgres-core-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      SERVICE_NAME: notification-api
+      ELK_LOG_URL: http://logstash:8080
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+      Jwt__Issuer: s2s-affiliate
+      Jwt__Audience: s2s-affiliate
+      Jwt__Secret: change-this-development-secret-at-least-32-characters
+      Cors__AllowedOrigins__0: http://localhost:5173
+    ports:
+      - "8089:8080"
+
   gateway:
     build:
       context: ../..
@@ -182,6 +273,7 @@ services:
       - core-tracking-api
       - core-postback-api
       - fraud-api
+      - notification-api
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       SERVICE_NAME: gateway
@@ -193,6 +285,7 @@ services:
       Gateway__TrackingUrl: http://core-tracking-api:8080
       Gateway__PostbackUrl: http://core-postback-api:8080
       Gateway__FraudUrl: http://fraud-api:8080
+      Gateway__NotificationUrl: http://notification-api:8080
       Jwt__Issuer: s2s-affiliate
       Jwt__Audience: s2s-affiliate
       Jwt__Secret: change-this-development-secret-at-least-32-characters
@@ -204,7 +297,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/worker/Dockerfile
       args:
-        PROJECT_PATH: src/Services/Core/Core.Report.Worker/Core.Report.Worker.csproj
+        PROJECT_PATH: src/Services/Worker/Core.Report.Worker/Core.Report.Worker.csproj
         ENTRY_DLL: Core.Report.Worker.dll
     container_name: s2s-core-report-worker
     depends_on:
@@ -220,17 +313,52 @@ services:
       ConnectionStrings__Redis: redis:6379
       Kafka__BootstrapServers: kafka:9092
 
+  core-reconciliation-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Worker/Core.Reconciliation.Worker/Core.Reconciliation.Worker.csproj
+        ENTRY_DLL: Core.Reconciliation.Worker.dll
+    container_name: s2s-core-reconciliation-worker
+    depends_on:
+      - postgres-core-init
+      - kafka-init
+      - minio
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      SERVICE_NAME: core-reconciliation-worker
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      Kafka__BootstrapServers: kafka:9092
+      ObjectStorage__Root: /data/reconciliation-objects
+      Metrics__Url: http://+:9091/
+      Reconciliation__RetentionDays: ${RECONCILIATION_RETENTION_DAYS:-90}
+      Reconciliation__LeaseTimeoutMinutes: ${RECONCILIATION_LEASE_TIMEOUT_MINUTES:-30}
+    volumes:
+      - reconciliation_objects:/data/reconciliation-objects
+
   fraud-api:
     build:
       context: ../..
       dockerfile: src/Services/FraudPython/fraud-api/Dockerfile
     container_name: s2s-fraud-api
     depends_on:
-      - postgres-fraud
-      - kafka
+      postgres-fraud-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_started
+      minio:
+        condition: service_started
     environment:
       DATABASE_URL: postgresql://s2s:s2s_dev_password@postgres-fraud:5432/s2s_fraud
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      FRAUD_RULE_TOPIC: fraud.rule.published
+      FRAUD_MODEL_TOPIC: fraud.model.activated
+      FRAUD_POLICY_TOPIC: fraud.policy.activated
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minio}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minio_dev_password}
+      MINIO_SECURE: "false"
       LLM_ENABLED: ${LLM_ENABLED:-false}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
@@ -244,19 +372,46 @@ services:
       dockerfile: src/Services/FraudPython/fraud-worker/Dockerfile
     container_name: s2s-fraud-worker
     depends_on:
-      - kafka
-      - postgres-fraud
+      kafka:
+        condition: service_started
+      postgres-fraud-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_started
+      redis:
+        condition: service_started
     environment:
       DATABASE_URL: postgresql://s2s:s2s_dev_password@postgres-fraud:5432/s2s_fraud
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       CLICK_TOPIC: click.received
       CONVERSION_TOPIC: conversion.created
       FRAUD_TOPIC: fraud.evaluated
+      FRAUD_RULE_TOPIC: fraud.rule.published
+      FRAUD_MODEL_TOPIC: fraud.model.activated
+      FRAUD_POLICY_TOPIC: fraud.policy.activated
+      FRAUD_RETRY_TOPIC: fraud.retry
       FRAUD_DEAD_LETTER_TOPIC: fraud.dead-letter
+      FRAUD_HASH_SALT: ${FRAUD_HASH_SALT:-local-development-salt}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minio}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minio_dev_password}
+      MINIO_SECURE: "false"
+      FRAUD_RAW_BUCKET: fraud-raw
+      METRICS_PORT: 9091
+      REDIS_URL: redis://redis:6379/1
       LLM_ENABLED: ${LLM_ENABLED:-false}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_API_KEY: ${LLM_API_KEY:-}
+
+  fraud-training:
+    profiles: ["tools"]
+    build:
+      context: ../..
+      dockerfile: src/Services/FraudPython/training/Dockerfile
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace
 
   redis:
     image: redis:7-alpine
@@ -392,6 +547,7 @@ services:
       - "9090:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./fraud-alerts.yml:/etc/prometheus/fraud-alerts.yml:ro
 
   grafana:
     image: grafana/grafana:latest
@@ -400,6 +556,8 @@ services:
       - "3000:3000"
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
 
 volumes:
   postgres_core_data:
@@ -407,5 +565,6 @@ volumes:
   redis_data:
   kafka_data:
   minio_data:
+  reconciliation_objects:
   elasticsearch_data:
   grafana_data:

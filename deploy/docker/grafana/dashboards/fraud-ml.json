@@ -1,0 +1,20 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {"type": "stat", "title": "Evaluations / 5m", "id": 1, "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0}, "targets": [{"expr": "sum(increase(fraud_events_total{source=~\"api|worker\"}[5m]))", "refId": "A"}]},
+    {"type": "stat", "title": "Consumer lag", "id": 2, "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0}, "targets": [{"expr": "max(fraud_consumer_lag)", "refId": "A"}]},
+    {"type": "stat", "title": "Rule-only fallbacks / 1h", "id": 3, "gridPos": {"h": 8, "w": 6, "x": 12, "y": 0}, "targets": [{"expr": "sum(increase(fraud_model_fallback_total[1h]))", "refId": "A"}]},
+    {"type": "stat", "title": "Avg inference (ms)", "id": 4, "gridPos": {"h": 8, "w": 6, "x": 18, "y": 0}, "targets": [{"expr": "sum(rate(fraud_model_inference_milliseconds_sum[5m])) / clamp_min(sum(rate(fraud_model_inference_milliseconds_count[5m])), 0.001)", "refId": "A"}]},
+    {"type": "timeseries", "title": "Model decisions", "id": 5, "gridPos": {"h": 9, "w": 12, "x": 0, "y": 8}, "targets": [{"expr": "sum by (version, mode, action) (rate(fraud_model_predictions_total[5m]))", "legendFormat": "{{version}} {{mode}} {{action}}", "refId": "A"}]},
+    {"type": "timeseries", "title": "Rule hits", "id": 6, "gridPos": {"h": 9, "w": 12, "x": 12, "y": 8}, "targets": [{"expr": "sum by (rule) (rate(fraud_rule_hits_total[5m]))", "legendFormat": "{{rule}}", "refId": "A"}]}
+  ],
+  "schemaVersion": 39,
+  "tags": ["fraud", "ml"],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "title": "Fraud ML Operations",
+  "uid": "fraud-ml-operations",
+  "version": 1
+}

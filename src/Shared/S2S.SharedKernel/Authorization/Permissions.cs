@@ -33,6 +33,9 @@ public static class Permissions
         public const string Approve = "conversions.approve";
         public const string Reject = "conversions.reject";
         public const string MarkFraud = "conversions.mark-fraud";
+        public const string Cancel = "conversions.cancel";
+        public const string Refund = "conversions.refund";
+        public const string Adjust = "conversions.adjust";
     }
 
     public static class Products
@@ -54,8 +57,17 @@ public static class Permissions
     public static class Reconciliations
     {
         public const string Read = "reconciliations.read";
-        public const string Create = "reconciliations.create";
-        public const string Apply = "reconciliations.apply";
+        public const string Upload = "reconciliations.upload";
+        public const string ReadFile = "reconciliations.read-file";
+        public const string Compare = "reconciliations.compare";
+        public const string Download = "reconciliations.download";
+        public const string Retry = "reconciliations.retry";
+        public const string Cancel = "reconciliations.cancel";
+    }
+
+    public static class ReconciliationProfiles
+    {
+        public const string Manage = "reconciliation-profiles.manage";
     }
 
     public static class Reports
@@ -82,6 +94,12 @@ public static class Permissions
         public const string Update = "fraud-rules.update";
         public const string Test = "fraud-rules.test";
         public const string ChangeStatus = "fraud-rules.change-status";
+    }
+
+    public static class FraudModels
+    {
+        public const string Read = "fraud-models.read";
+        public const string Manage = "fraud-models.manage";
     }
 
     public static class AuditLogs

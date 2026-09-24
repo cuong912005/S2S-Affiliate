@@ -1,0 +1,1 @@
+-- @include ../../database/021_fraud_result_projection.sql

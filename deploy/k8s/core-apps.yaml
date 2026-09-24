@@ -69,6 +69,13 @@ spec:
                 name: s2s-config
             - secretRef:
                 name: s2s-secret
+          volumeMounts:
+            - name: reconciliation-storage
+              mountPath: /data/reconciliation-objects
+      volumes:
+        - name: reconciliation-storage
+          persistentVolumeClaim:
+            claimName: reconciliation-storage
 ---
 apiVersion: v1
 kind: Service
@@ -116,6 +123,52 @@ metadata:
 spec:
   selector:
     app: core-tracking-api
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-api
+  namespace: s2s-affiliate
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: notification-api
+  template:
+    metadata:
+      labels:
+        app: notification-api
+    spec:
+      containers:
+        - name: api
+          image: registry.example.com/s2s/notification-api:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-api
+  namespace: s2s-affiliate
+spec:
+  selector:
+    app: notification-api
   ports:
     - port: 80
       targetPort: 8080

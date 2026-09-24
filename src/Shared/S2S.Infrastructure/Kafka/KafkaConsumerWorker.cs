@@ -13,7 +13,7 @@ public abstract class KafkaConsumerWorker<TEvent>(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    protected abstract string Topic { get; }
+    protected abstract IReadOnlyCollection<string> Topics { get; }
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -22,7 +22,7 @@ public abstract class KafkaConsumerWorker<TEvent>(
 
     private async Task ConsumeLoop(CancellationToken stoppingToken)
     {
-        consumer.Subscribe(Topic);
+        consumer.Subscribe(Topics);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -56,7 +56,7 @@ public abstract class KafkaConsumerWorker<TEvent>(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Cannot process Kafka topic {Topic}.", Topic);
+                logger.LogError(ex, "Cannot process Kafka topics {Topics}.", string.Join(",", Topics));
             }
         }
     }

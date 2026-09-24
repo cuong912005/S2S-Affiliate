@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace S2S.SharedKernel.Enums;
 
 public enum SystemRole
@@ -44,13 +46,17 @@ public enum ClickStatus
     Expired = 6
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ConversionStatus
 {
     Pending = 1,
     Approved = 2,
     Rejected = 3,
     Fraud = 4,
-    Paid = 5
+    Paid = 5,
+    Cancelled = 6,
+    Refunded = 7,
+    PartiallyRefunded = 8
 }
 
 public enum InvoiceStatus
@@ -70,12 +76,14 @@ public enum FraudRuleStatus
     Archived = 5
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum FraudDecision
 {
     Valid = 1,
     Suspicious = 2
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AsyncTaskStatus
 {
     Pending = 1,
@@ -83,6 +91,37 @@ public enum AsyncTaskStatus
     Completed = 3,
     Failed = 4,
     Cancelled = 5
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ReconciliationStage
+{
+    UploadPending = 1,
+    Uploaded = 2,
+    ReadQueued = 3,
+    Reading = 4,
+    Validating = 5,
+    Validated = 6,
+    CompareQueued = 7,
+    Comparing = 8,
+    Completed = 9,
+    Failed = 10,
+    Cancelled = 11
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ReconciliationOutcome
+{
+    Matched = 1,
+    AmountMismatch = 2,
+    StatusMismatch = 3,
+    CurrencyMismatch = 4,
+    DateOutOfRange = 5,
+    OnlyInSystem = 6,
+    OnlyInAdvertiser = 7,
+    DuplicateInFile = 8,
+    InvalidRow = 9,
+    MultipleDifferences = 10
 }
 
 public enum AuditAction

@@ -1,0 +1,2 @@
+-- Notification inbox and user delivery rules in the shared core database.
+-- @include ../../database/020_notification.sql

@@ -61,3 +61,131 @@ jobs:
       - name: Stop integration environment
         if: always()
         run: docker compose -f deploy/docker/docker-compose.integration.yml down -v
+
+  publish-images:
+    name: Build and publish immutable images
+    needs: integration-tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gateway
+            dockerfile: deploy/docker/api/Dockerfile
+            project: src/Services/Gateway/S2S.Gateway/S2S.Gateway.csproj
+            entry_dll: S2S.Gateway.dll
+          - name: core-tracking-api
+            dockerfile: deploy/docker/api/Dockerfile
+            project: src/Services/Api/Core.Tracking.Api/Core.Tracking.Api.csproj
+            entry_dll: Core.Tracking.Api.dll
+          - name: core-postback-api
+            dockerfile: deploy/docker/api/Dockerfile
+            project: src/Services/Api/Core.Postback.Api/Core.Postback.Api.csproj
+            entry_dll: Core.Postback.Api.dll
+          - name: core-management-api
+            dockerfile: deploy/docker/api/Dockerfile
+            project: src/Services/Api/Core.Management.Api/Core.Management.Api.csproj
+            entry_dll: Core.Management.Api.dll
+          - name: core-dashboard-api
+            dockerfile: deploy/docker/api/Dockerfile
+            project: src/Services/Api/Core.Dashboard.Api/Core.Dashboard.Api.csproj
+            entry_dll: Core.Dashboard.Api.dll
+          - name: notification-api
+            dockerfile: deploy/docker/api/Dockerfile
+            project: src/Services/Notification/S2S.Notification.Api/S2S.Notification.Api.csproj
+            entry_dll: S2S.Notification.Api.dll
+          - name: core-report-worker
+            dockerfile: deploy/docker/worker/Dockerfile
+            project: src/Services/Worker/Core.Report.Worker/Core.Report.Worker.csproj
+            entry_dll: Core.Report.Worker.dll
+          - name: core-reconciliation-worker
+            dockerfile: deploy/docker/worker/Dockerfile
+            project: src/Services/Worker/Core.Reconciliation.Worker/Core.Reconciliation.Worker.csproj
+            entry_dll: Core.Reconciliation.Worker.dll
+          - name: fraud-api
+            dockerfile: src/Services/FraudPython/fraud-api/Dockerfile
+          - name: fraud-worker
+            dockerfile: src/Services/FraudPython/fraud-worker/Dockerfile
+          - name: business-migration
+            dockerfile: deploy/docker/migration/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push image
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/s2s/${{ matrix.name }}:${{ github.sha }}
+        run: |
+          if [ -n "${{ matrix.project }}" ]; then
+            docker build \
+              --file "${{ matrix.dockerfile }}" \
+              --build-arg PROJECT_PATH="${{ matrix.project }}" \
+              --build-arg ENTRY_DLL="${{ matrix.entry_dll }}" \
+              --tag "$IMAGE" .
+          else
+            docker build --file "${{ matrix.dockerfile }}" --tag "$IMAGE" .
+          fi
+          docker push "$IMAGE"
+
+  update-gitops:
+    name: Commit image tags to GitOps repository
+    needs: publish-images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GITOPS_REPO != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GitOps repository
+        env:
+          GITOPS_REPO: ${{ vars.GITOPS_REPO }}
+          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+        run: git clone "https://x-access-token:${GITOPS_TOKEN}@github.com/${GITOPS_REPO}.git" gitops
+      - name: Update immutable image tags
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          VALUES_FILE: ${{ vars.GITOPS_VALUES_FILE || 'deploy/helm/s2s-affiliate/values.yaml' }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path('gitops') / os.environ['VALUES_FILE']
+          content = path.read_text(encoding='utf-8')
+          tag = os.environ['IMAGE_TAG']
+          names = [
+              'gateway', 'core-tracking-api', 'core-postback-api',
+              'core-management-api', 'core-dashboard-api', 'fraud-api',
+              'notification-api',
+              'core-report-worker', 'core-reconciliation-worker', 'fraud-worker',
+          ]
+          for name in names:
+              content, count = re.subn(
+                  rf'(?m)^  {re.escape(name)}:.*$',
+                  f'  {name}: {tag}',
+                  content,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit(f'Could not update imageTags.{name} in {path}')
+          content, count = re.subn(r'(?m)^  imageTag:.*$', f'  imageTag: {tag}', content, count=1)
+          if count != 1:
+              raise SystemExit(f'Could not update migration.imageTag in {path}')
+          path.write_text(content, encoding='utf-8')
+          PY
+      - name: Commit and push GitOps change
+        working-directory: gitops
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add "${{ vars.GITOPS_VALUES_FILE || 'deploy/helm/s2s-affiliate/values.yaml' }}"
+          git commit -m "chore(images): promote ${IMAGE_TAG}" || exit 0
+          git push origin "${{ vars.GITOPS_BRANCH || 'main' }}"

@@ -1,0 +1,1 @@
+-- @include ../../database/016_core_dictionary_read_views.sql

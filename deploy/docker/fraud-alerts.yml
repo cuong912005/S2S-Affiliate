@@ -1,0 +1,30 @@
+groups:
+  - name: fraud-ml
+    rules:
+      - alert: FraudServiceDown
+        expr: up{job=~"s2s-fraud-api|s2s-fraud-worker"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Fraud service target is unavailable"
+      - alert: FraudConsumerLagHigh
+        expr: max(fraud_consumer_lag) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Fraud Kafka consumer lag is above 1000"
+      - alert: FraudModelFallbackDetected
+        expr: increase(fraud_model_fallback_total[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Fraud scoring fell back to rule-only mode"
+      - alert: FraudInferenceLatencyHigh
+        expr: rate(fraud_model_inference_milliseconds_sum[5m]) / clamp_min(rate(fraud_model_inference_milliseconds_count[5m]), 0.001) > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Average fraud model inference is above 50 ms"

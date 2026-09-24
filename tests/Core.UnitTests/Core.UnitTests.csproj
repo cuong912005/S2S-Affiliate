@@ -19,8 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Services\Core\Core.DataAccess\Core.DataAccess.csproj" />
-    <ProjectReference Include="..\..\src\Services\Core\Core.Model\Core.Model.csproj" />
+    <ProjectReference Include="..\..\src\Core\Core.DataAccess\Core.DataAccess.csproj" />
+    <ProjectReference Include="..\..\src\Core\Core.Model\Core.Model.csproj" />
     <ProjectReference Include="..\..\src\Shared\S2S.Security\S2S.Security.csproj" />
     <ProjectReference Include="..\..\src\Shared\S2S.Infrastructure\S2S.Infrastructure.csproj" />
   </ItemGroup>

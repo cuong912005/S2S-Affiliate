@@ -1,7 +1,8 @@
 {{- $registry := .Values.imageRegistry -}}
 {{- $tag := .Values.imageTag -}}
+{{- $tags := .Values.imageTags | default dict -}}
 {{- $ns := .Values.namespace -}}
-{{- range $app := list "gateway" "core-tracking-api" "core-postback-api" "core-management-api" "core-dashboard-api" "fraud-api" }}
+{{- range $app := list "gateway" "core-tracking-api" "core-postback-api" "core-management-api" "core-dashboard-api" "notification-api" "fraud-api" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,9 +18,13 @@ spec:
       labels:
         app: {{ $app }}
     spec:
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: app
-          image: {{ $registry }}/s2s/{{ $app }}:{{ $tag }}
+          image: {{ $registry }}/s2s/{{ $app }}:{{ default $tag (index $tags $app) }}
           ports:
             - containerPort: 8080
           envFrom:
@@ -27,6 +32,17 @@ spec:
                 name: s2s-config
             - secretRef:
                 name: s2s-secret
+          {{- if eq $app "core-management-api" }}
+          volumeMounts:
+            - name: reconciliation-storage
+              mountPath: {{ $.Values.config.objectStorageRoot }}
+          {{- end }}
+      {{- if eq $app "core-management-api" }}
+      volumes:
+        - name: reconciliation-storage
+          persistentVolumeClaim:
+            claimName: reconciliation-storage
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -41,7 +57,7 @@ spec:
       targetPort: 8080
 ---
 {{- end }}
-{{- range $worker := list "core-report-worker" "fraud-worker" }}
+{{- range $worker := list "core-report-worker" "core-reconciliation-worker" "fraud-worker" }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -56,14 +72,52 @@ spec:
     metadata:
       labels:
         app: {{ $worker }}
+      {{- if eq $worker "core-reconciliation-worker" }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+        prometheus.io/path: "/metrics"
+      {{- end }}
     spec:
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: worker
-          image: {{ $registry }}/s2s/{{ $worker }}:{{ $tag }}
+          image: {{ $registry }}/s2s/{{ $worker }}:{{ default $tag (index $tags $worker) }}
+          {{- if eq $worker "core-reconciliation-worker" }}
+          ports:
+            - name: metrics
+              containerPort: 9091
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          {{- end }}
           envFrom:
             - configMapRef:
                 name: s2s-config
             - secretRef:
                 name: s2s-secret
+          {{- if eq $worker "core-reconciliation-worker" }}
+          volumeMounts:
+            - name: reconciliation-storage
+              mountPath: {{ $.Values.config.objectStorageRoot }}
+          {{- end }}
+      {{- if eq $worker "core-reconciliation-worker" }}
+      volumes:
+        - name: reconciliation-storage
+          persistentVolumeClaim:
+            claimName: reconciliation-storage
+      {{- end }}
 ---
 {{- end }}

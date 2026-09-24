@@ -22,8 +22,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Services\Core\Core.DataAccess\Core.DataAccess.csproj" />
-    <ProjectReference Include="..\..\src\Services\Core\Core.Business\Core.Business.csproj" />
+    <ProjectReference Include="..\..\src\Core\Core.DataAccess\Core.DataAccess.csproj" />
+    <ProjectReference Include="..\..\src\Core\Core.Business\Core.Business.csproj" />
   </ItemGroup>
 
 </Project>

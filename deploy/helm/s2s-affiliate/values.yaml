@@ -1,6 +1,25 @@
-imageRegistry: registry.example.com
+imageRegistry: ghcr.io/cuong912005
 imageTag: latest
+imageTags:
+  gateway: latest
+  core-tracking-api: latest
+  core-postback-api: latest
+  core-management-api: latest
+  core-dashboard-api: latest
+  notification-api: latest
+  fraud-api: latest
+  core-report-worker: latest
+  core-reconciliation-worker: latest
+  fraud-worker: latest
 namespace: s2s-affiliate
+imagePullSecrets: []
+
+migration:
+  enabled: true
+  imageRepository: s2s/business-migration
+  imageTag: latest
+  activeDeadlineSeconds: 900
+  backoffLimit: 0
 
 config:
   kafkaBootstrapServers: kafka:9092
@@ -8,6 +27,13 @@ config:
   trackingBaseUrl: https://tracking.example.com/click
   jwtIssuer: s2s-affiliate
   jwtAudience: s2s-affiliate
+  objectStorageRoot: /data/reconciliation-objects
+  reconciliationRetentionDays: 90
+  reconciliationLeaseTimeoutMinutes: 30
+
+reconciliationStorage:
+  size: 10Gi
+  storageClassName: ""
 
 secret:
   coreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=change-me

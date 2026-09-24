@@ -1,0 +1,1 @@
+-- @include ../../database/013_dictionary_catalog_conversion_details.sql

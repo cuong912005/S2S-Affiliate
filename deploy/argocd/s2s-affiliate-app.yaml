@@ -3,10 +3,55 @@ kind: Application
 metadata:
   name: s2s-affiliate
   namespace: argocd
+  annotations:
+    argocd-image-updater.argoproj.io/image-list: >-
+      gateway=ghcr.io/cuong912005/s2s/gateway:latest,
+      core-tracking-api=ghcr.io/cuong912005/s2s/core-tracking-api:latest,
+      core-postback-api=ghcr.io/cuong912005/s2s/core-postback-api:latest,
+      core-management-api=ghcr.io/cuong912005/s2s/core-management-api:latest,
+      core-dashboard-api=ghcr.io/cuong912005/s2s/core-dashboard-api:latest,
+      fraud-api=ghcr.io/cuong912005/s2s/fraud-api:latest,
+      core-report-worker=ghcr.io/cuong912005/s2s/core-report-worker:latest,
+      core-reconciliation-worker=ghcr.io/cuong912005/s2s/core-reconciliation-worker:latest,
+      fraud-worker=ghcr.io/cuong912005/s2s/fraud-worker:latest,
+      business-migration=ghcr.io/cuong912005/s2s/business-migration:latest
+    argocd-image-updater.argoproj.io/write-back-method: git
+    argocd-image-updater.argoproj.io/write-back-target: helmvalues:./values.yaml
+    argocd-image-updater.argoproj.io/git-branch: main
+    argocd-image-updater.argoproj.io/gateway.helm.image-tag: imageTags.gateway
+    argocd-image-updater.argoproj.io/gateway.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/gateway.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/core-tracking-api.helm.image-tag: imageTags.core-tracking-api
+    argocd-image-updater.argoproj.io/core-tracking-api.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/core-tracking-api.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/core-postback-api.helm.image-tag: imageTags.core-postback-api
+    argocd-image-updater.argoproj.io/core-postback-api.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/core-postback-api.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/core-management-api.helm.image-tag: imageTags.core-management-api
+    argocd-image-updater.argoproj.io/core-management-api.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/core-management-api.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/core-dashboard-api.helm.image-tag: imageTags.core-dashboard-api
+    argocd-image-updater.argoproj.io/core-dashboard-api.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/core-dashboard-api.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/fraud-api.helm.image-tag: imageTags.fraud-api
+    argocd-image-updater.argoproj.io/fraud-api.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/fraud-api.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/core-report-worker.helm.image-tag: imageTags.core-report-worker
+    argocd-image-updater.argoproj.io/core-report-worker.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/core-report-worker.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/core-reconciliation-worker.helm.image-tag: imageTags.core-reconciliation-worker
+    argocd-image-updater.argoproj.io/core-reconciliation-worker.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/core-reconciliation-worker.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/fraud-worker.helm.image-tag: imageTags.fraud-worker
+    argocd-image-updater.argoproj.io/fraud-worker.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/fraud-worker.allow-tags: regexp:^[0-9a-f]{40}$
+    argocd-image-updater.argoproj.io/business-migration.helm.image-tag: migration.imageTag
+    argocd-image-updater.argoproj.io/business-migration.update-strategy: newest-build
+    argocd-image-updater.argoproj.io/business-migration.allow-tags: regexp:^[0-9a-f]{40}$
 spec:
   project: default
   source:
-    repoURL: https://git.example.com/s2s/s2s-affiliate.git
+    repoURL: https://github.com/cuong912005/S2S-Affiliate.git
     targetRevision: main
     path: deploy/helm/s2s-affiliate
   destination:

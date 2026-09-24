@@ -3,19 +3,24 @@ import logging
 import os
 import signal
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from time import perf_counter, sleep
 from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from confluent_kafka import Consumer, Producer
+from confluent_kafka import Consumer, Producer, TopicPartition
 from pydantic import ValidationError
 
 from fraud_shared.evaluator import FraudEvaluator
-from fraud_shared.models import (
-    ClickReceivedEvent,
-    ConversionCreatedEvent,
-    FraudEvaluatedEvent,
-    FraudEvaluationRequest,
-)
+from fraud_shared.feature_engine import FEATURE_SCHEMA_VERSION, CompositeFeatureProvider, FeatureExtractor
+from fraud_shared.models import ClickReceivedEvent, ConversionCreatedEvent, FraudEvaluatedEvent, FraudEvaluationRequest
+from fraud_shared.monitoring import metrics
+from fraud_shared.ml.decision_policy import DecisionPolicyEngine
+from fraud_shared.ml.feature_schema import FEATURE_SCHEMA_VERSION as MODEL_FEATURE_SCHEMA_VERSION
+from fraud_shared.ml.model_loader import ModelScorer
+from fraud_shared.raw_archive import RawEventArchive
+from fraud_shared.redis_features import RedisBehaviorFeatureStore
 from fraud_shared.repository import CachedRuleProvider, FraudRepository
 
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
@@ -23,14 +28,29 @@ GROUP_ID = os.getenv("FRAUD_WORKER_GROUP_ID", "fraud-worker")
 CLICK_TOPIC = os.getenv("CLICK_TOPIC", "click.received")
 CONVERSION_TOPIC = os.getenv("CONVERSION_TOPIC", "conversion.created")
 FRAUD_TOPIC = os.getenv("FRAUD_TOPIC", "fraud.evaluated")
+RULE_TOPIC = os.getenv("FRAUD_RULE_TOPIC", "fraud.rule.published")
+MODEL_TOPIC = os.getenv("FRAUD_MODEL_TOPIC", "fraud.model.activated")
+POLICY_TOPIC = os.getenv("FRAUD_POLICY_TOPIC", "fraud.policy.activated")
+RETRY_TOPIC = os.getenv("FRAUD_RETRY_TOPIC", "fraud.retry")
 DEAD_LETTER_TOPIC = os.getenv("FRAUD_DEAD_LETTER_TOPIC", "fraud.dead-letter")
 PUBLISH_TIMEOUT_SECONDS = float(os.getenv("KAFKA_PUBLISH_TIMEOUT_SECONDS", "10"))
+RETRY_DELAY_SECONDS = float(os.getenv("FRAUD_RETRY_DELAY_SECONDS", "2"))
+MAX_RETRY_ATTEMPTS = int(os.getenv("FRAUD_MAX_RETRY_ATTEMPTS", "5"))
 
 running = True
 logger = logging.getLogger(__name__)
 repository = FraudRepository.from_environment()
 rule_provider = CachedRuleProvider(repository) if repository else None
-evaluator = FraudEvaluator(rule_provider=rule_provider)
+redis_feature_store = RedisBehaviorFeatureStore.from_environment()
+feature_providers = [provider for provider in (repository, redis_feature_store) if provider is not None]
+feature_extractor = FeatureExtractor(CompositeFeatureProvider(feature_providers) if feature_providers else None)
+model_scorer = ModelScorer(repository) if repository else None
+evaluator = FraudEvaluator(
+    rule_provider=rule_provider,
+    model_scorer=model_scorer,
+    policy_engine=DecisionPolicyEngine(repository),
+)
+raw_archive = RawEventArchive.from_environment()
 
 
 def stop_worker(signum: int, frame: object) -> None:
@@ -47,7 +67,7 @@ def build_consumer() -> Consumer:
             "enable.auto.commit": False,
         }
     )
-    consumer.subscribe([CLICK_TOPIC, CONVERSION_TOPIC])
+    consumer.subscribe([CLICK_TOPIC, CONVERSION_TOPIC, RULE_TOPIC, MODEL_TOPIC, POLICY_TOPIC, RETRY_TOPIC])
     return consumer
 
 
@@ -67,50 +87,98 @@ def to_evaluation_request(topic: str, payload: dict[str, Any]) -> FraudEvaluatio
             userAgent=event.user_agent,
             orderAmount=None,
             occurredAt=event.clicked_at,
-            metadata=None,
+            metadata=_string_metadata(payload.get("metadata")),
         )
 
     event = ConversionCreatedEvent.model_validate(payload)
+    metadata = _string_metadata(payload.get("metadata"))
+    metadata["orderId"] = event.order_id
+    if payload.get("deviceId"):
+        metadata["deviceId"] = str(payload["deviceId"])
+    if payload.get("clickTimestamp"):
+        metadata["clickTimestamp"] = str(payload["clickTimestamp"])
     return FraudEvaluationRequest(
         objectType="Conversion",
         objectId=event.conversion_id,
         campaignId=event.campaign_id,
         publisherId=event.publisher_id,
-        ipAddress=None,
-        userAgent=None,
+        ipAddress=payload.get("ipAddress"),
+        userAgent=payload.get("userAgent"),
         orderAmount=event.order_amount,
         occurredAt=event.converted_at,
-        metadata={"orderId": event.order_id},
+        metadata=metadata,
     )
 
 
-def process_message(topic: str, payload: dict[str, Any], producer: Producer) -> None:
+def process_message(
+    topic: str,
+    partition: int,
+    offset: int,
+    raw_payload: str,
+    payload: dict[str, Any],
+    producer: Producer,
+) -> bool:
+    started = perf_counter()
     request = to_evaluation_request(topic, payload)
-    response = evaluator.evaluate(request)
     result_id = _result_id(topic, payload, request)
+    schema_version = int(payload.get("schemaVersion", 1))
+
+    if repository:
+        status = repository.begin_event(result_id, topic, partition, offset, raw_payload, request, schema_version)
+        if status == "Published":
+            metrics.record_event("worker", "duplicate")
+            return False
+    if raw_archive:
+        raw_archive.put(result_id, topic, request.occurred_at, raw_payload)
+
+    enriched_request = feature_extractor.enrich(request)
+    response = evaluator.evaluate(enriched_request)
+    now = datetime.now(timezone.utc)
     result = FraudEvaluatedEvent(
         eventId=result_id,
+        evaluationId=result_id,
         eventType="FraudEvaluatedEvent",
-        objectType=request.object_type,
-        objectId=request.object_id,
+        objectType=enriched_request.object_type,
+        objectId=enriched_request.object_id,
         decision=response.decision,
         riskScore=response.risk_score,
         matchedRules=response.matched_rules,
-        occurredAt=datetime.now(timezone.utc),
+        reasonCodes=response.reason_codes,
+        ruleScore=response.rule_score,
+        modelScore=response.model_score,
+        ruleVersion=_rule_version(response.reason_codes),
+        modelVersion=response.model_version,
+        featureSchemaVersion=MODEL_FEATURE_SCHEMA_VERSION if response.model_version else FEATURE_SCHEMA_VERSION,
+        evaluatedAt=now,
+        occurredAt=now,
         correlationId=payload.get("correlationId"),
-        schemaVersion=1,
+        schemaVersion=2,
+        decisionAction=response.decision_action,
+        policyVersion=response.policy_version,
+        scoringMode=response.scoring_mode,
+        mlProbability=response.ml_probability,
     )
     if repository:
-        repository.save_result(result_id, request, response)
-    publish_and_wait(producer, FRAUD_TOPIC, str(request.object_id), result.model_dump_json(by_alias=True))
+        repository.save_result(result_id, enriched_request, response, payload.get("correlationId"))
+        repository.mark_event(result_id, "Processed")
+    publish_and_wait(producer, FRAUD_TOPIC, str(enriched_request.object_id), result.model_dump_json(by_alias=True))
+    if repository:
+        repository.mark_event(result_id, "Published")
+    if redis_feature_store:
+        redis_feature_store.record(enriched_request)
+    metrics.record_evaluation("worker", response.decision.value, perf_counter() - started, response.matched_rules)
+    metrics.record_model(
+        response.model_version, response.scoring_mode, response.decision_action.value, response.inference_ms,
+        "no-serving-model" if model_scorer and enriched_request.object_type == "Conversion" and response.model_version is None else None,
+    )
+    return True
 
 
 def _result_id(topic: str, payload: dict[str, Any], request: FraudEvaluationRequest) -> UUID:
     event_id = payload.get("eventId")
     if event_id:
         try:
-            source_event_id = UUID(str(event_id))
-            return uuid5(NAMESPACE_URL, f"fraud-evaluated:{source_event_id}")
+            return uuid5(NAMESPACE_URL, f"fraud-evaluated:{UUID(str(event_id))}")
         except ValueError:
             pass
     return uuid5(NAMESPACE_URL, f"{topic}:{request.object_type}:{request.object_id}")
@@ -130,17 +198,19 @@ def publish_and_wait(producer: Producer, topic: str, key: str, value: str) -> No
         raise RuntimeError(f"Kafka publish failed: {detail}")
 
 
-def publish_dead_letter(producer: Producer, topic: str, raw_payload: str, error: Exception) -> None:
+def publish_dead_letter(producer: Producer, topic: str, partition: int, offset: int, raw_payload: str, error: Exception) -> None:
     value = json.dumps(
         {
             "sourceTopic": topic,
+            "sourcePartition": partition,
+            "sourceOffset": offset,
             "payload": raw_payload,
             "errorType": type(error).__name__,
             "occurredAt": datetime.now(timezone.utc).isoformat(),
         },
         ensure_ascii=False,
     )
-    publish_and_wait(producer, DEAD_LETTER_TOPIC, topic, value)
+    publish_and_wait(producer, DEAD_LETTER_TOPIC, f"{topic}:{partition}:{offset}", value)
 
 
 def run() -> None:
@@ -148,29 +218,140 @@ def run() -> None:
     signal.signal(signal.SIGTERM, stop_worker)
     consumer = build_consumer()
     producer = build_producer()
+    metrics_server = _start_metrics_server()
 
     try:
         while running:
             message = consumer.poll(1.0)
-
             if message is None:
                 continue
-
             if message.error():
-                print(f"kafka error: {message.error()}", flush=True)
+                logger.error("Kafka error: %s", message.error())
                 continue
 
+            try:
+                _, high_watermark = consumer.get_watermark_offsets(
+                    TopicPartition(message.topic(), message.partition()),
+                    cached=True,
+                )
+                metrics.set_consumer_lag(message.topic(), message.partition(), high_watermark - message.offset() - 1)
+            except Exception:
+                logger.debug("Kafka lag watermark is not available", exc_info=True)
+
             raw_payload = "<invalid utf-8>"
+            source_topic = message.topic()
+            source_payload: dict[str, Any] = {}
+            source_raw_payload = raw_payload
+            retry_count = 0
             try:
                 raw_payload = message.value().decode("utf-8")
                 payload = json.loads(raw_payload)
-                process_message(message.topic(), payload, producer)
+                if message.topic() == RULE_TOPIC:
+                    if rule_provider:
+                        rule_provider.invalidate()
+                    metrics.record_event("worker", "rule-cache-invalidated")
+                elif message.topic() in {MODEL_TOPIC, POLICY_TOPIC}:
+                    if model_scorer:
+                        model_scorer.invalidate()
+                    metrics.record_event("worker", "model-policy-cache-invalidated")
+                else:
+                    if message.topic() == RETRY_TOPIC:
+                        source_topic = str(payload["sourceTopic"])
+                        source_payload = payload["payload"]
+                        if not isinstance(source_payload, dict):
+                            raise ValueError("Retry payload must be an object")
+                        retry_count = int(payload.get("retryCount", 0))
+                        source_raw_payload = json.dumps(source_payload, ensure_ascii=False, separators=(",", ":"))
+                    else:
+                        source_payload = payload
+                        source_raw_payload = raw_payload
+                    process_message(source_topic, message.partition(), message.offset(), source_raw_payload, source_payload, producer)
+                consumer.commit(message)
             except (json.JSONDecodeError, UnicodeDecodeError, ValidationError, ValueError) as error:
                 logger.warning("Invalid fraud event sent to dead-letter topic: %s", type(error).__name__)
-                publish_dead_letter(producer, message.topic(), raw_payload, error)
-            consumer.commit(message)
+                publish_dead_letter(producer, source_topic, message.partition(), message.offset(), source_raw_payload, error)
+                _mark_source_event(source_topic, source_payload, "DeadLettered", error)
+                metrics.record_event("worker", "dead-letter")
+                consumer.commit(message)
+            except Exception as error:
+                logger.exception("Transient fraud processing failure")
+                metrics.record_event("worker", "retry")
+                if retry_count < MAX_RETRY_ATTEMPTS:
+                    sleep(RETRY_DELAY_SECONDS)
+                    publish_retry(producer, source_topic, source_payload, retry_count + 1, error)
+                    _mark_source_event(source_topic, source_payload, "Pending", error)
+                    consumer.commit(message)
+                else:
+                    publish_dead_letter(producer, source_topic, message.partition(), message.offset(), source_raw_payload, error)
+                    _mark_source_event(source_topic, source_payload, "DeadLettered", error)
+                    metrics.record_event("worker", "dead-letter")
+                    consumer.commit(message)
     finally:
         consumer.close()
+        if metrics_server:
+            metrics_server.shutdown()
+
+
+def _string_metadata(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict):
+        return {}
+    return {str(key): str(item) for key, item in value.items() if item is not None}
+
+
+def _rule_version(reason_codes: list[str]) -> str | None:
+    result = ",".join(code for code in reason_codes if code.startswith("rule:"))
+    return result[:100] or None
+
+
+def publish_retry(producer: Producer, source_topic: str, payload: dict[str, Any], retry_count: int, error: Exception) -> None:
+    value = json.dumps(
+        {
+            "sourceTopic": source_topic,
+            "payload": payload,
+            "retryCount": retry_count,
+            "lastError": type(error).__name__,
+            "occurredAt": datetime.now(timezone.utc).isoformat(),
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    publish_and_wait(producer, RETRY_TOPIC, str(payload.get("eventId", "unknown")), value)
+
+
+def _mark_source_event(topic: str, payload: dict[str, Any], status: str, error: Exception) -> None:
+    if not repository or not payload:
+        return
+    try:
+        request = to_evaluation_request(topic, payload)
+        repository.mark_event(_result_id(topic, payload, request), status, str(error))
+    except Exception:
+        logger.exception("Could not update fraud inbox status to %s", status)
+
+
+class _MetricsHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path != "/metrics":
+            self.send_response(404)
+            self.end_headers()
+            return
+        body = metrics.render().encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; version=0.0.4")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+
+def _start_metrics_server() -> ThreadingHTTPServer | None:
+    port = int(os.getenv("METRICS_PORT", "9091"))
+    if port <= 0:
+        return None
+    server = ThreadingHTTPServer(("0.0.0.0", port), _MetricsHandler)
+    Thread(target=server.serve_forever, daemon=True, name="fraud-metrics").start()
+    return server
 
 
 if __name__ == "__main__":

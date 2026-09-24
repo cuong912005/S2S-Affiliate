@@ -9,6 +9,7 @@ using S2S.Infrastructure.Logging;
 using S2S.Infrastructure.Options;
 using S2S.Infrastructure.Redis;
 using StackExchange.Redis;
+using S2S.Infrastructure.ObjectStorage;
 
 namespace S2S.Infrastructure.DependencyInjection;
 
@@ -57,6 +58,7 @@ public static class InfrastructureServiceCollectionExtensions
         }
 
         services.AddS2SHealthChecks();
+        services.AddSingleton<IObjectStorage, FileObjectStorage>();
         services.AddS2SLogService();
         return services;
     }

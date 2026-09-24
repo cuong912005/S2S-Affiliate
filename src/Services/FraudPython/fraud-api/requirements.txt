@@ -1,5 +1,10 @@
 fastapi==0.115.6
+confluent-kafka==2.8.0
 httpx==0.28.1
+minio==7.2.15
+numpy>=2,<3
 psycopg[binary]==3.2.9
+scikit-learn>=1.7,<2
+skops>=0.13,<1
 uvicorn[standard]==0.34.0
 ../shared

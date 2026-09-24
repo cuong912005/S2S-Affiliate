@@ -29,6 +29,7 @@ public sealed record ConversionView(
     decimal OrderAmount,
     string Currency,
     decimal CommissionAmount,
+    decimal RefundedAmount,
     decimal FraudScore,
     ConversionStatus Status,
     DateTime ConvertedAt,
@@ -37,10 +38,19 @@ public sealed record ConversionView(
     string? RejectionReason,
     Guid? ReviewedBy,
     DateTime? ReviewedAt,
+    string? LastChangeReason,
     IReadOnlyList<ConversionItemView>? Items = null);
 
 public sealed record ApproveConversionRequest(string? Note);
 
 public sealed record RejectConversionRequest(string Reason);
+
+public sealed record MarkFraudConversionRequest(string Reason);
+
+public sealed record CancelConversionRequest(string Reason);
+
+public sealed record RefundConversionRequest(decimal RefundAmount, string Reason);
+
+public sealed record AdjustConversionAmountRequest(decimal Amount, string Reason);
 
 public sealed record BulkApproveConversionsRequest(IReadOnlyList<Guid> ConversionIds, string? Note);

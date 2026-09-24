@@ -1,6 +1,7 @@
 using Confluent.Kafka;
 using Npgsql;
 using StackExchange.Redis;
+using System.Text.Json;
 
 namespace Core.IntegrationTests;
 
@@ -53,5 +54,68 @@ public sealed class InfrastructureAvailabilityTests
 
         Assert.DoesNotContain(metadata.Brokers, broker => broker.BrokerId < 0);
         Assert.NotEmpty(metadata.Brokers);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task Debezium_RoutesInsertedOutboxPayloadToConfiguredTopic()
+    {
+        var eventId = Guid.NewGuid();
+        var messageKey = Guid.NewGuid().ToString();
+        var topic = $"integration.outbox.{Guid.NewGuid():N}";
+        var payload = JsonSerializer.Serialize(new
+        {
+            eventId,
+            eventType = "IntegrationOutboxTestEvent",
+            correlationId = Guid.NewGuid().ToString("N"),
+            occurredAt = DateTime.UtcNow,
+            changeType = "integration-test"
+        });
+
+        using var consumer = new ConsumerBuilder<string, string>(new ConsumerConfig
+        {
+            BootstrapServers = KafkaBootstrapServers,
+            GroupId = $"integration-outbox-{Guid.NewGuid():N}",
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false
+        }).Build();
+        consumer.Subscribe(topic);
+
+        await using (var connection = new NpgsqlConnection(CoreDatabaseConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand(
+                """
+                insert into outbox_messages(id, topic, message_key, payload_json, occurred_at, created_at)
+                values (@id, @topic, @messageKey, @payloadJson, @occurredAt, @createdAt)
+                """,
+                connection);
+            command.Parameters.AddWithValue("id", eventId);
+            command.Parameters.AddWithValue("topic", topic);
+            command.Parameters.AddWithValue("messageKey", messageKey);
+            command.Parameters.AddWithValue("payloadJson", payload);
+            command.Parameters.AddWithValue("occurredAt", DateTime.UtcNow);
+            command.Parameters.AddWithValue("createdAt", DateTime.UtcNow);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        ConsumeResult<string, string> result;
+        try
+        {
+            result = consumer.Consume(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Assert.Fail($"Debezium did not publish outbox event {eventId} to {topic} within the timeout.");
+            return;
+        }
+
+        Assert.Equal(messageKey, result.Message.Key);
+        using var document = JsonDocument.Parse(result.Message.Value);
+        Assert.Equal(eventId.ToString(), document.RootElement.GetProperty("eventId").GetString());
+        Assert.Equal("integration-test", document.RootElement.GetProperty("changeType").GetString());
+        Assert.False(document.RootElement.TryGetProperty("before", out _));
+        Assert.False(document.RootElement.TryGetProperty("after", out _));
     }
 }

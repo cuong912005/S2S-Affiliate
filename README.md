@@ -14,22 +14,28 @@ Solution rieng cho he thong S2S Affiliate Tracking Engine bang C#/.NET, tach kho
 
 ```text
 src/
+  Core/
+    Core.Business/
+    Core.DataAccess/
+    Core.Dictionary/
+    Core.Model/
   Services/
-    Core/
+    Api/
       Core.Tracking.Api/
       Core.Postback.Api/
       Core.Management.Api/
       Core.Dashboard.Api/
+    Worker/
       Core.Report.Worker/
-      Core.Business/
-      Core.DataAccess/
-      Core.Model/
+    Database/
+      Core.Database.Migrator/
     Fraud/
       Fraud.Contracts/
       Fraud.Client/
     FraudPython/
       fraud-api/
       fraud-worker/
+    Gateway/
   Shared/
     S2S.SharedKernel/
     S2S.Contracts/
@@ -48,6 +54,11 @@ docker compose -f .\deploy\docker\docker-compose.yml up -d
 ```
 
 Fraud Detection se duoc phat trien bang Python o giai doan sau; giai doan nay Core chi giu contract/client va folder chuan bi.
+
+API va Worker duoc gom theo boundary deploy (`Services/Api`, `Services/Worker`); Database Migrator nam trong
+`Services/Database` de chay nhu migration job doc lap. Redis, Kafka va database duoc dang ky tai composition root
+qua `S2S.Infrastructure`; Core chi nhan `IRedisCacheService`, `IEventPublisher`, `IEventHandler<TEvent>`,
+`IDbExecutor` va `IUnitOfWorkFactory` qua DI.
 
 ## Du lieu demo
 
@@ -140,7 +151,8 @@ secret: sk_demo_summer_2026
 - Bao cao danh muc tai `/api/v1/reports/advertiser/product-categories` gom SKU, don hang, so luong, doanh thu gop/thuan, giam gia va ty trong doanh thu; breakdown campaign/publisher cung co KPI hang hoa.
 - Luong doc bao cao chi truy van `vw_report_clicks`, `vw_report_conversions`, `vw_report_conversion_items`; join va soft-delete duoc dong goi trong migration 015 de repository khong phu thuoc schema table vat ly.
 - Luong doc model chinh va danh muc dung `vw_core_campaigns`, `vw_core_conversions`, `vw_core_conversion_items`, `vw_dictionary_products`, `vw_dictionary_conversion_types`; entity khai bao read view rieng, con insert/update/delete van ghi vao bang vat ly (migration 016).
-- Tao doi soat se luu request pending va publish event `reconciliation.requested` de worker xu ly nen.
+- Doi soat da co luong hoan chinh: upload `.xlsx` rieng tu, validate/preview, compare set-based, ket qua CSV, retry/cancel va profile mapping theo Advertiser. Hai phase read/compare duoc enqueue qua transactional outbox va xu ly boi `Core.Reconciliation.Worker`.
+- Tai lieu API va van hanh nam tai `docs/RECONCILIATION_IMPORT_API.md` va `deploy/OPERATIONS.md`.
 
 ## Trang thai giai doan 10
 
@@ -183,7 +195,7 @@ secret: sk_demo_summer_2026
 
 ## Trang thai frontend FE-1
 
-- Da tao project React + TypeScript + Vite trong `frontend`.
+- Da tao project React + TypeScript + Vite trong `S2S.Affiliate.UI`.
 - Da cai router, TanStack Query, Axios, Ant Design va bo test frontend.
 - Da co layout dang nhap mau va dashboard shell rong.
 - Da co `.env.example`, Dockerfile va nginx config cho frontend.
@@ -233,6 +245,10 @@ secret: sk_demo_summer_2026
 - Ho tro tim kiem, loc theo status/campaign, phan trang va xem chi tiet conversion.
 - Ho tro hien fraud score, duyet/tu choi conversion pending va bulk approve cac conversion da chon.
 - Cac nut xu ly duyet/tu choi duoc an/hien theo permission `conversions.approve`, `conversions.reject`.
+- Conversion Review ho tro `Pending`, `Approved`, `Rejected`, `Fraud`, `Cancelled`, `Refunded`, `PartiallyRefunded` va `Paid`.
+- Advertiser co the approve, reject, mark fraud, cancel, refund, dieu chinh hoa hong va gia tri don hang theo state machine.
+- Thay doi conversion duoc ghi audit + transactional outbox trong cung transaction; Debezium doc WAL PostgreSQL va route payload sang topic `conversion.*`, khong con worker polling outbox trong Management API.
+- Report Worker chi consume Kafka va cap nhat projection idempotent theo `event_id`.
 
 ## Trang thai frontend FE-8
 
@@ -271,3 +287,8 @@ secret: sk_demo_summer_2026
 - Da them `displayLabels` de map role/status/decision tu enum backend sang nhan tieng Viet tren giao dien.
 - Cac gia tri enum gui/nhan voi API van giu nguyen de khong pha contract backend.
 - Da kiem tra lai lint/build/test frontend.
+
+## Database migrations và GitOps
+
+Kiến trúc CI/CD, PreSync migration Job, thứ tự version và bộ PostgreSQL helper
+strict được mô tả tại [deploy/MIGRATIONS.md](deploy/MIGRATIONS.md).

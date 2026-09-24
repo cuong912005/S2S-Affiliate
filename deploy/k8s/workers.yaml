@@ -1,6 +1,56 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: core-reconciliation-worker
+  namespace: s2s-affiliate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: core-reconciliation-worker
+  template:
+    metadata:
+      labels:
+        app: core-reconciliation-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: worker
+          image: registry.example.com/s2s/core-reconciliation-worker:latest
+          ports:
+            - name: metrics
+              containerPort: 9091
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+          volumeMounts:
+            - name: reconciliation-storage
+              mountPath: /data/reconciliation-objects
+      volumes:
+        - name: reconciliation-storage
+          persistentVolumeClaim:
+            claimName: reconciliation-storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: core-report-worker
   namespace: s2s-affiliate
 spec:

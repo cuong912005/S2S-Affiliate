@@ -21,17 +21,49 @@ public sealed record ConversionCreatedEvent(
     decimal CommissionAmount,
     DateTime ConvertedAt) : IntegrationEvent;
 
+public sealed record ConversionChangedEvent(
+    Guid ConversionId,
+    Guid CampaignId,
+    Guid? PublisherId,
+    string OrderId,
+    string ChangeType,
+    ConversionStatus PreviousStatus,
+    ConversionStatus Status,
+    decimal PreviousOrderAmount,
+    decimal OrderAmount,
+    decimal PreviousCommissionAmount,
+    decimal CommissionAmount,
+    decimal RefundedAmount,
+    string Currency,
+    string? Reason,
+    Guid? ChangedBy,
+    DateTime ChangedAt) : IntegrationEvent;
+
 public sealed record FraudEvaluatedEvent(
     string ObjectType,
     Guid ObjectId,
     FraudDecision Decision,
     decimal RiskScore,
-    IReadOnlyList<string> MatchedRules) : IntegrationEvent;
+    IReadOnlyList<string> MatchedRules,
+    Guid? EvaluationId = null,
+    IReadOnlyList<string>? ReasonCodes = null,
+    decimal? RuleScore = null,
+    decimal? ModelScore = null,
+    string? RuleVersion = null,
+    string? ModelVersion = null,
+    string FeatureSchemaVersion = "fraud_features_v1",
+    DateTime? EvaluatedAt = null,
+    string DecisionAction = "Allow",
+    int? PolicyVersion = null,
+    string? ScoringMode = null,
+    decimal? MlProbability = null) : IntegrationEvent;
 
-public sealed record ReconciliationRequestedEvent(
-    Guid ReconciliationId,
-    Guid CampaignId,
-    string ObjectStorageKey) : IntegrationEvent;
+public sealed record ReconciliationReadRequestedEvent(Guid ReconciliationId, Guid TaskId, Guid CampaignId, string ObjectStorageKey) : IntegrationEvent;
+public sealed record ReconciliationReadCompletedEvent(Guid ReconciliationId, Guid TaskId, int TotalRows, int ValidRows, int InvalidRows) : IntegrationEvent;
+public sealed record ReconciliationCompareRequestedEvent(Guid ReconciliationId, Guid TaskId, Guid CampaignId) : IntegrationEvent;
+public sealed record ReconciliationCompletedEvent(Guid ReconciliationId, Guid TaskId, int TotalRows, int MatchedRows, int MismatchedRows) : IntegrationEvent;
+public sealed record ReconciliationFailedEvent(Guid ReconciliationId, Guid TaskId, string ErrorCode, string ErrorMessage) : IntegrationEvent;
+public sealed record ReconciliationDeadLetterEvent(Guid ReconciliationId, Guid TaskId, string ErrorCode, string ErrorMessage, DateTime FailedAt) : IntegrationEvent;
 
 public sealed record InvoiceGenerateRequestedEvent(
     Guid RequestId,

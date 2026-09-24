@@ -1,0 +1,947 @@
+{
+  "dataset": "tests/fraud_python/data/fraud_transactions.csv",
+  "evaluationMode": "FraudEvaluator with LLM disabled (default rule baseline)",
+  "positiveClass": "fraud / Suspicious",
+  "sampleCount": 100,
+  "classDistribution": {
+    "normal": 50,
+    "fraud": 50
+  },
+  "confusionMatrix": {
+    "TP": 35,
+    "FP": 5,
+    "TN": 45,
+    "FN": 15
+  },
+  "metrics": {
+    "precision": 0.875,
+    "recall": 0.7,
+    "f1": 0.7778,
+    "accuracy": 0.8
+  },
+  "scenarioBreakdown": {
+    "normal_click": {
+      "tn": 20
+    },
+    "normal_order": {
+      "tn": 25
+    },
+    "legitimate_high_value": {
+      "fp": 3
+    },
+    "privacy_context_missing": {
+      "fp": 2
+    },
+    "fraudulent_high_value": {
+      "tp": 20
+    },
+    "automated_click_missing_context": {
+      "tp": 15
+    },
+    "repeated_low_value_fraud": {
+      "fn": 10
+    },
+    "bot_with_complete_context": {
+      "fn": 5
+    }
+  },
+  "predictions": [
+    {
+      "sampleId": "normal-click-001",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-002",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-003",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-004",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-005",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-006",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-007",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-008",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-009",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-010",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-011",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-012",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-013",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-014",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-015",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-016",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-017",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-018",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-019",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-click-020",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-001",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-002",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-003",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-004",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-005",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-006",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-007",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-008",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-009",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-010",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-011",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-012",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-013",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-014",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-015",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-016",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-017",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-018",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-019",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-020",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-021",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-022",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-023",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-024",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-order-025",
+      "label": 0,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "normal-high-value-001",
+      "label": 0,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "normal-high-value-002",
+      "label": 0,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "normal-high-value-003",
+      "label": 0,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "normal-private-click-001",
+      "label": 0,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "normal-private-click-002",
+      "label": 0,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-001",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-002",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-003",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-004",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-005",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-006",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-007",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-008",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-009",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-010",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-011",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-012",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-013",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-014",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-015",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-016",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-017",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-018",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-019",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-high-value-020",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 70.0,
+      "matchedRules": [
+        "High Order Amount"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-001",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-002",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-003",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-004",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-005",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-006",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-007",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-008",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-009",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-010",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-011",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-012",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-013",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-014",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-anonymous-click-015",
+      "label": 1,
+      "prediction": 1,
+      "decision": "Suspicious",
+      "riskScore": 60.0,
+      "matchedRules": [
+        "Missing IP",
+        "Missing User Agent"
+      ]
+    },
+    {
+      "sampleId": "fraud-low-value-001",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-002",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-003",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-004",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-005",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-006",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-007",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-008",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-009",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-low-value-010",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-bot-click-001",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-bot-click-002",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-bot-click-003",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-bot-click-004",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    },
+    {
+      "sampleId": "fraud-bot-click-005",
+      "label": 1,
+      "prediction": 0,
+      "decision": "Valid",
+      "riskScore": 0.0,
+      "matchedRules": []
+    }
+  ]
+}

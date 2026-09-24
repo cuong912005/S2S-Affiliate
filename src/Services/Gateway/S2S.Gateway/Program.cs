@@ -10,6 +10,7 @@ using S2S.Infrastructure.Logging;
 using S2S.Infrastructure.Middleware;
 using S2S.Security.Authentication;
 using S2S.Security.DependencyInjection;
+using S2S.SharedKernel.Authorization;
 using Yarp.ReverseProxy.Forwarder;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -72,6 +73,7 @@ MapProxy(app, "/dashboard", gatewayOptions.DashboardUrl, "gateway", true);
 MapProxy(app, "/tracking", gatewayOptions.TrackingUrl, "gateway", false);
 MapProxy(app, "/postback", gatewayOptions.PostbackUrl, "gateway", false);
 MapProxy(app, "/fraud", gatewayOptions.FraudUrl, "gateway", true);
+MapProxy(app, "/notifications", gatewayOptions.NotificationUrl, "gateway", true);
 
 app.Run();
 
@@ -79,6 +81,11 @@ static void MapProxy(WebApplication app, string routePrefix, string destinationP
 {
     var branch = app.Map($"{routePrefix}/{{**catchAll}}", async context =>
     {
+        if (routePrefix == "/fraud" && !HasFraudPermission(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
         var forwarder = context.RequestServices.GetRequiredService<IHttpForwarder>();
         var client = context.RequestServices.GetRequiredService<HttpMessageInvoker>();
         context.Request.PathBase = PathString.Empty;
@@ -95,4 +102,33 @@ static void MapProxy(WebApplication app, string routePrefix, string destinationP
     {
         branch.RequireAuthorization();
     }
+}
+
+static bool HasFraudPermission(HttpContext context)
+{
+    var path = context.Request.Path.Value ?? string.Empty;
+    var method = context.Request.Method;
+    string required;
+    if (path.Contains("/models", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("/policy", StringComparison.OrdinalIgnoreCase)
+        || path.Contains("/monitoring", StringComparison.OrdinalIgnoreCase))
+    {
+        required = HttpMethods.IsGet(method) ? Permissions.FraudModels.Read : Permissions.FraudModels.Manage;
+    }
+    else if (path.EndsWith("/evaluate", StringComparison.OrdinalIgnoreCase))
+    {
+        required = Permissions.FraudRules.Test;
+    }
+    else if (!HttpMethods.IsGet(method))
+    {
+        required = Permissions.FraudRules.ChangeStatus;
+    }
+    else
+    {
+        required = Permissions.FraudRules.Read;
+    }
+
+    return context.User.Claims.Any(claim =>
+        string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(claim.Value, required, StringComparison.OrdinalIgnoreCase));
 }

@@ -1,0 +1,1 @@
+-- @include ../../database/008_fraud_detection.sql

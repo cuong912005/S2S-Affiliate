@@ -3,6 +3,10 @@ kind: ConfigMap
 metadata:
   name: s2s-config
   namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-20"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 data:
   ASPNETCORE_ENVIRONMENT: Production
   DOTNET_ENVIRONMENT: Production
@@ -11,17 +15,26 @@ data:
   Tracking__BaseUrl: {{ .Values.config.trackingBaseUrl | quote }}
   Jwt__Issuer: {{ .Values.config.jwtIssuer | quote }}
   Jwt__Audience: {{ .Values.config.jwtAudience | quote }}
+  ObjectStorage__Root: {{ .Values.config.objectStorageRoot | quote }}
+  Metrics__Url: "http://+:9091/"
+  Reconciliation__RetentionDays: {{ .Values.config.reconciliationRetentionDays | quote }}
+  Reconciliation__LeaseTimeoutMinutes: {{ .Values.config.reconciliationLeaseTimeoutMinutes | quote }}
   Gateway__ManagementUrl: "http://core-management-api"
   Gateway__DashboardUrl: "http://core-dashboard-api"
   Gateway__TrackingUrl: "http://core-tracking-api"
   Gateway__PostbackUrl: "http://core-postback-api"
   Gateway__FraudUrl: "http://fraud-api"
+  Gateway__NotificationUrl: "http://notification-api"
 ---
 apiVersion: v1
 kind: Secret
 metadata:
   name: s2s-secret
   namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-20"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 type: Opaque
 stringData:
   ConnectionStrings__CoreDatabase: {{ .Values.secret.coreDatabase | quote }}

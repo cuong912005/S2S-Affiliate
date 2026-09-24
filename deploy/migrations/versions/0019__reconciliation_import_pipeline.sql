@@ -1,0 +1,3 @@
+-- See deploy/database/018_reconciliation_import_pipeline.sql
+-- Kept as a standalone migration for the versioned migration runner.
+-- @include ../../database/018_reconciliation_import_pipeline.sql
