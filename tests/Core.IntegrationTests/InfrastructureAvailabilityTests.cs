@@ -1,4 +1,5 @@
 using Confluent.Kafka;
+using Confluent.Kafka.Admin;
 using Npgsql;
 using StackExchange.Redis;
 using System.Text.Json;
@@ -63,6 +64,15 @@ public sealed class InfrastructureAvailabilityTests
         var eventId = Guid.NewGuid();
         var messageKey = Guid.NewGuid().ToString();
         var topic = $"integration.outbox.{Guid.NewGuid():N}";
+        using (var adminClient = new AdminClientBuilder(new AdminClientConfig
+        {
+            BootstrapServers = KafkaBootstrapServers
+        }).Build())
+        {
+            await adminClient.CreateTopicsAsync([
+                new TopicSpecification { Name = topic, NumPartitions = 1, ReplicationFactor = 1 }
+            ]);
+        }
         var occurredAt = DateTime.UtcNow;
         var payload = JsonSerializer.Serialize(new
         {
