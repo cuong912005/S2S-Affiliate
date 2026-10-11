@@ -6,6 +6,29 @@ public sealed class SchemaToolkitTests
 {
     [Fact]
     [Trait("Category", "Integration")]
+    public async Task ConversionProjection_ExposesFraudFieldsAndRetainsViewComment()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("INTEGRATION_CORE_DB")
+            ?? "Host=localhost;Port=55432;Database=s2s_core_test;Username=s2s;Password=s2s_test_password";
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var query = new NpgsqlCommand(
+            "select fraud_evaluation_id, fraud_evaluated_at, status from public.vw_core_conversions limit 0;",
+            connection);
+        await using (var reader = await query.ExecuteReaderAsync())
+        {
+            Assert.Equal("uuid", reader.GetDataTypeName(0));
+            Assert.Equal("timestamp with time zone", reader.GetDataTypeName(1));
+            Assert.Equal("status", reader.GetName(2));
+        }
+        await using var comment = new NpgsqlCommand(
+            "select obj_description('public.vw_core_conversions'::regclass, 'pg_class');", connection);
+        Assert.Equal("Stable read contract for conversions, including invoice membership.",
+            await comment.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public async Task VarcharContract_AcceptsEquivalentTypeAndRejectsLengthDrift()
     {
         var connectionString = Environment.GetEnvironmentVariable("INTEGRATION_CORE_DB")
