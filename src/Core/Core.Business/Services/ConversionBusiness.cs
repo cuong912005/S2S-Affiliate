@@ -4,6 +4,7 @@ using S2S.Contracts.Conversions;
 using S2S.Contracts.Events;
 using S2S.Contracts.Notifications;
 using S2S.Core.Business.Contexts;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.DataAccess.Repositories.Audit;
 using S2S.Core.DataAccess.Repositories.Campaigns;
@@ -62,7 +63,7 @@ public sealed class ConversionBusiness(
     }
 
     public Task ApproveAsync(Guid id, ApproveConversionRequest request, CancellationToken cancellationToken = default) =>
-        MutateAsync(id, KafkaTopics.ConversionApproved, AuditActions.Approve, request.Note, conversion =>
+        MutateAsync(id, KafkaTopics.ConversionApproved, AuditActions.Approve, request.Note, request.RowVersion, conversion =>
         {
             conversion.TransitionTo(ConversionStatus.Approved);
             conversion.ApprovalNote = request.Note;
@@ -72,7 +73,7 @@ public sealed class ConversionBusiness(
     public Task RejectAsync(Guid id, RejectConversionRequest request, CancellationToken cancellationToken = default)
     {
         EnsureReason(request.Reason, "reject_reason_required", "Ly do tu choi khong duoc de trong.");
-        return MutateAsync(id, KafkaTopics.ConversionRejected, AuditActions.Reject, request.Reason, conversion =>
+        return MutateAsync(id, KafkaTopics.ConversionRejected, AuditActions.Reject, request.Reason, request.RowVersion, conversion =>
         {
             conversion.TransitionTo(ConversionStatus.Rejected);
             conversion.RejectionReason = request.Reason.Trim();
@@ -82,7 +83,7 @@ public sealed class ConversionBusiness(
     public Task MarkFraudAsync(Guid id, MarkFraudConversionRequest request, CancellationToken cancellationToken = default)
     {
         EnsureReason(request.Reason, "fraud_reason_required", "Ly do danh dau gian lan khong duoc de trong.");
-        return MutateAsync(id, KafkaTopics.ConversionFraud, AuditActions.MarkFraud, request.Reason, conversion =>
+        return MutateAsync(id, KafkaTopics.ConversionFraud, AuditActions.MarkFraud, request.Reason, request.RowVersion, conversion =>
         {
             conversion.TransitionTo(ConversionStatus.Fraud);
             conversion.RejectionReason = request.Reason.Trim();
@@ -92,7 +93,7 @@ public sealed class ConversionBusiness(
     public Task CancelAsync(Guid id, CancelConversionRequest request, CancellationToken cancellationToken = default)
     {
         EnsureReason(request.Reason, "cancel_reason_required", "Ly do huy khong duoc de trong.");
-        return MutateAsync(id, KafkaTopics.ConversionCancelled, AuditActions.Cancel, request.Reason, conversion =>
+        return MutateAsync(id, KafkaTopics.ConversionCancelled, AuditActions.Cancel, request.Reason, request.RowVersion, conversion =>
         {
             conversion.TransitionTo(ConversionStatus.Cancelled);
             conversion.CommissionAmount = 0;
@@ -102,21 +103,21 @@ public sealed class ConversionBusiness(
     public Task RefundAsync(Guid id, RefundConversionRequest request, CancellationToken cancellationToken = default)
     {
         EnsureReason(request.Reason, "refund_reason_required", "Ly do hoan tien khong duoc de trong.");
-        return MutateAsync(id, KafkaTopics.ConversionRefunded, AuditActions.Refund, request.Reason, conversion =>
+        return MutateAsync(id, KafkaTopics.ConversionRefunded, AuditActions.Refund, request.Reason, request.RowVersion, conversion =>
             conversion.Refund(request.RefundAmount), cancellationToken);
     }
 
     public Task AdjustRevenueAsync(Guid id, AdjustConversionAmountRequest request, CancellationToken cancellationToken = default)
     {
         EnsureReason(request.Reason, "adjust_reason_required", "Ly do dieu chinh khong duoc de trong.");
-        return MutateAsync(id, KafkaTopics.ConversionAdjusted, AuditActions.AdjustRevenue, request.Reason, conversion =>
+        return MutateAsync(id, KafkaTopics.ConversionAdjusted, AuditActions.AdjustRevenue, request.Reason, request.RowVersion, conversion =>
             conversion.AdjustRevenue(request.Amount), cancellationToken);
     }
 
     public Task AdjustSaleAmountAsync(Guid id, AdjustConversionAmountRequest request, CancellationToken cancellationToken = default)
     {
         EnsureReason(request.Reason, "adjust_reason_required", "Ly do dieu chinh khong duoc de trong.");
-        return MutateAsync(id, KafkaTopics.ConversionAdjusted, AuditActions.AdjustSaleAmount, request.Reason, conversion =>
+        return MutateAsync(id, KafkaTopics.ConversionAdjusted, AuditActions.AdjustSaleAmount, request.Reason, request.RowVersion, conversion =>
             conversion.AdjustSaleAmount(request.Amount), cancellationToken);
     }
 
@@ -127,14 +128,22 @@ public sealed class ConversionBusiness(
             throw new DomainException("conversion_ids_required", "Danh sach conversion khong duoc de trong.");
         }
 
-        var conversions = await conversionRepository.GetByIdsAsync(request.ConversionIds, cancellationToken);
+        await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+        var conversions = await conversionRepository.GetForUpdateAsync(request.ConversionIds, unitOfWork.Transaction, cancellationToken);
         await EnsureCanAccessAsync(conversions, cancellationToken);
         if (request.ConversionIds.Except(conversions.Select(item => item.Id)).Any())
         {
             throw new DomainException("conversion_not_found", "Co conversion khong ton tai.");
         }
 
-        await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+        foreach (var conversion in conversions)
+        {
+            await EnsureNotInvoicedAsync(conversion.Id, unitOfWork.Transaction, cancellationToken);
+            string? expectedVersion = null;
+            request.RowVersions?.TryGetValue(conversion.Id, out expectedVersion);
+            ConcurrencyGuard.EnsureCurrent(conversion, expectedVersion);
+        }
+
         try
         {
             foreach (var conversion in conversions)
@@ -163,18 +172,21 @@ public sealed class ConversionBusiness(
         string topic,
         string action,
         string? reason,
+        string? rowVersion,
         Action<ConversionEntity> mutate,
         CancellationToken cancellationToken)
     {
-        var conversion = await conversionRepository.GetByIdAsync(id, cancellationToken)
+        await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+        var conversion = (await conversionRepository.GetForUpdateAsync([id], unitOfWork.Transaction, cancellationToken)).SingleOrDefault()
             ?? throw new DomainException("conversion_not_found", "Khong tim thay conversion.");
         await EnsureCanAccessAsync(conversion, cancellationToken);
+        await EnsureNotInvoicedAsync(id, unitOfWork.Transaction, cancellationToken);
+        ConcurrencyGuard.EnsureCurrent(conversion, rowVersion);
         var before = Snapshot(conversion);
 
         mutate(conversion);
         ApplyReviewMetadata(conversion, reason);
 
-        await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
         try
         {
             await conversionRepository.UpdateAsync(conversion, unitOfWork.Transaction, cancellationToken);
@@ -187,6 +199,12 @@ public sealed class ConversionBusiness(
             await unitOfWork.RollbackAsync(cancellationToken);
             throw;
         }
+    }
+
+    private async Task EnsureNotInvoicedAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken)
+    {
+        if (await conversionRepository.IsInvoicedAsync(id, transaction, cancellationToken))
+            throw DomainException.Conflict("conversion_invoiced", "Don hang da nam trong hoa don. Hay huy hoa don truoc khi dieu chinh.");
     }
 
     private void ApplyReviewMetadata(ConversionEntity conversion, string? reason)
@@ -408,7 +426,7 @@ public sealed class ConversionBusiness(
             entity.ReviewedBy,
             entity.ReviewedAt,
             entity.LastChangeReason,
-            items?.Select(ToItemView).ToArray());
+            items?.Select(ToItemView).ToArray()) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
 
     private static ConversionItemView ToItemView(ConversionItemEntity item) => new(
         item.Id,

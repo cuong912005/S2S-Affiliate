@@ -1,5 +1,6 @@
 using S2S.Contracts.Users;
 using S2S.Core.Business.Auditing;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Contexts;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.DataAccess.Repositories.Audit;
@@ -52,6 +53,10 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
 
     protected override void ApplyUpdate(UserEntity entity, UpdateUserRequest dto)
     {
+        if (entity.Status != dto.Status)
+        {
+            entity.TokenVersion++;
+        }
         entity.DisplayName = dto.DisplayName;
         entity.Status = dto.Status;
         entity.LockedUntil = dto.Status == UserStatus.Locked ? DateTime.UtcNow.AddMinutes(3) : null;
@@ -67,7 +72,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
             entity.Status,
             entity.FailedLoginCount,
             entity.LockedUntil,
-            entity.CreatedAt);
+            entity.CreatedAt) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
     }
 
     protected override async Task ValidateCreateAsync(CreateUserRequest dto, CancellationToken cancellationToken)
@@ -108,9 +113,12 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         {
             var user = await _userRepository.GetByIdAsync(userId, cancellationToken)
                 ?? throw new DomainException("user_not_found", "Khong tim thay nguoi dung.");
+            ConcurrencyGuard.EnsureCurrent(user, request.RowVersion);
             var before = ToViewDto(user);
-            await _userRepository.ChangeRoleAsync(userId, request.Role, unitOfWork.Transaction, cancellationToken);
             user.Role = request.Role;
+            user.TokenVersion++;
+            user.UpdatedBy = _userContext.UserId;
+            await _userRepository.UpdateAsync(user, unitOfWork.Transaction, cancellationToken);
             await WriteAuditAsync(
                 new AuditContext(AuditActions.Update, nameof(UserEntity), userId.ToString(), before, ToViewDto(user)),
                 unitOfWork.Transaction,
@@ -124,14 +132,14 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         }
     }
 
-    public Task LockAsync(Guid userId, CancellationToken cancellationToken = default)
+    public Task LockAsync(Guid userId, string? rowVersion, CancellationToken cancellationToken = default)
     {
-        return ChangeStatusWithAuditAsync(userId, UserStatus.Locked, DateTime.UtcNow.AddMinutes(3), AuditActions.Lock, cancellationToken);
+        return ChangeStatusWithAuditAsync(userId, UserStatus.Locked, DateTime.UtcNow.AddMinutes(3), AuditActions.Lock, rowVersion, cancellationToken);
     }
 
-    public Task UnlockAsync(Guid userId, CancellationToken cancellationToken = default)
+    public Task UnlockAsync(Guid userId, string? rowVersion, CancellationToken cancellationToken = default)
     {
-        return ChangeStatusWithAuditAsync(userId, UserStatus.Active, null, AuditActions.Unlock, cancellationToken);
+        return ChangeStatusWithAuditAsync(userId, UserStatus.Active, null, AuditActions.Unlock, rowVersion, cancellationToken);
     }
 
     public async Task<UserProfileView> GetMyProfileAsync(CancellationToken cancellationToken = default)
@@ -144,14 +152,16 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
     {
         ValidateProfile(request);
         var user = await GetCurrentUserAsync(cancellationToken);
+        ConcurrencyGuard.EnsureCurrent(user, request.RowVersion);
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
         try
         {
             var before = ToProfileView(user);
-            await _userRepository.UpdateProfileAsync(user.Id, Normalize(request.DisplayName), Normalize(request.PhoneNumber), Normalize(request.CompanyName), unitOfWork.Transaction, cancellationToken);
             user.DisplayName = Normalize(request.DisplayName);
             user.PhoneNumber = Normalize(request.PhoneNumber);
             user.CompanyName = Normalize(request.CompanyName);
+            user.UpdatedBy = _userContext.UserId;
+            await _userRepository.UpdateAsync(user, unitOfWork.Transaction, cancellationToken);
             await WriteAuditAsync(new AuditContext(AuditActions.Update, "UserProfile", user.Id.ToString(), before, ToProfileView(user)), unitOfWork.Transaction, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
         }
@@ -182,9 +192,12 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
 
         var user = await GetCurrentUserAsync(cancellationToken);
         var before = await GetMySettingsAsync(cancellationToken);
+        var existing = await _userSettingsRepository.GetByUserIdAsync(user.Id, cancellationToken);
+        ConcurrencyGuard.EnsureCurrent(request.RowVersion, existing is null ? "new" : ConcurrencyGuard.Encode(existing.RowVersion), nameof(UserSettingsEntity), user.Id);
         var settings = new UserSettingsEntity
         {
-            Id = Guid.NewGuid(), UserId = user.Id, Locale = request.Locale, Timezone = request.Timezone.Trim(),
+            Id = existing?.Id ?? Guid.NewGuid(), RowVersion = existing?.RowVersion,
+            UserId = user.Id, Locale = request.Locale, Timezone = request.Timezone.Trim(),
             EmailNotificationsEnabled = request.EmailNotificationsEnabled, WeeklyReportEnabled = request.WeeklyReportEnabled,
             ProductUpdatesEnabled = request.ProductUpdatesEnabled, CreatedAt = DateTime.UtcNow, CreatedBy = user.Id,
             UpdatedAt = DateTime.UtcNow, UpdatedBy = user.Id
@@ -219,7 +232,12 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
         try
         {
-            await _userRepository.ChangePasswordAsync(user.Id, _passwordHasher.Hash(request.NewPassword), unitOfWork.Transaction, cancellationToken);
+            user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
+            user.RefreshTokenHash = null;
+            user.RefreshTokenExpiresAt = null;
+            user.TokenVersion++;
+            user.UpdatedBy = _userContext.UserId;
+            await _userRepository.UpdateAsync(user, unitOfWork.Transaction, cancellationToken);
             await WriteAuditAsync(new AuditContext(AuditActions.Update, "UserPassword", user.Id.ToString(), new { Changed = false }, new { Changed = true }), unitOfWork.Transaction, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
         }
@@ -237,9 +255,9 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
             ?? throw new DomainException("user_not_found", "Khong tim thay nguoi dung.", 404);
     }
 
-    private static UserProfileView ToProfileView(UserEntity user) => new(user.Id, user.Email, user.DisplayName, user.PhoneNumber, user.CompanyName, user.Role, user.LastLoginAt);
-    private static UserSettingsView ToSettingsView(UserSettingsEntity settings) => new(settings.Locale, settings.Timezone, settings.EmailNotificationsEnabled, settings.WeeklyReportEnabled, settings.ProductUpdatesEnabled);
-    private static UserSettingsView DefaultSettings() => new("vi-VN", "Asia/Ho_Chi_Minh", true, true, false);
+    private static UserProfileView ToProfileView(UserEntity user) => new(user.Id, user.Email, user.DisplayName, user.PhoneNumber, user.CompanyName, user.Role, user.LastLoginAt) { RowVersion = ConcurrencyGuard.Encode(user.RowVersion) };
+    private static UserSettingsView ToSettingsView(UserSettingsEntity settings) => new(settings.Locale, settings.Timezone, settings.EmailNotificationsEnabled, settings.WeeklyReportEnabled, settings.ProductUpdatesEnabled) { RowVersion = ConcurrencyGuard.Encode(settings.RowVersion) };
+    private static UserSettingsView DefaultSettings() => new("vi-VN", "Asia/Ho_Chi_Minh", true, true, false) { RowVersion = "new" };
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static void ValidateProfile(UpdateUserProfileRequest request)
     {
@@ -254,6 +272,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         UserStatus status,
         DateTime? lockedUntil,
         string action,
+        string? rowVersion,
         CancellationToken cancellationToken)
     {
         if (_userContext.UserId == userId && status is UserStatus.Locked or UserStatus.Deleted)
@@ -267,10 +286,13 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         {
             var user = await _userRepository.GetByIdAsync(userId, cancellationToken)
                 ?? throw new DomainException("user_not_found", "Khong tim thay nguoi dung.");
+            ConcurrencyGuard.EnsureCurrent(user, rowVersion);
             var before = ToViewDto(user);
-            await _userRepository.ChangeStatusAsync(userId, status, lockedUntil, unitOfWork.Transaction, cancellationToken);
             user.Status = status;
             user.LockedUntil = lockedUntil;
+            user.TokenVersion++;
+            user.UpdatedBy = _userContext.UserId;
+            await _userRepository.UpdateAsync(user, unitOfWork.Transaction, cancellationToken);
             await WriteAuditAsync(
                 new AuditContext(action, nameof(UserEntity), userId.ToString(), before, ToViewDto(user)),
                 unitOfWork.Transaction,

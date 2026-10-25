@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using S2S.Contracts.Auth;
 using S2S.Contracts.Common;
 using S2S.Core.Business.Interfaces;
+using S2S.Security.Authorization;
 
 namespace S2S.Core.Management.Api.Controllers;
 
@@ -36,6 +37,20 @@ public sealed class AuthController(IAuthBusiness authBusiness) : ControllerBase
     {
         await authBusiness.LogoutAsync(cancellationToken);
         return Ok(ApiResponse<LogoutResponse>.Ok(new LogoutResponse(true), "Da dang xuat va thu hoi phien dang nhap."));
+    }
+
+    [Authorize]
+    [HttpPost("authorize")]
+    public async Task<ActionResult<ApiResponse<CurrentUserResponse>>> AuthorizePermissionAsync(
+        [FromBody] PermissionAuthorizationRequest request,
+        [FromServices] IAuthorizationService authorization,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Permission) || request.Permission.Length > 128)
+            return BadRequest(ApiResponse<CurrentUserResponse>.Fail("invalid_permission", "Permission khong hop le."));
+        var result = await authorization.AuthorizeAsync(User, null, PermissionPolicyProvider.PolicyName(request.Permission));
+        if (!result.Succeeded) return Forbid();
+        return Ok(ApiResponse<CurrentUserResponse>.Ok(await authBusiness.GetCurrentUserAsync(cancellationToken)));
     }
 
     [Authorize]

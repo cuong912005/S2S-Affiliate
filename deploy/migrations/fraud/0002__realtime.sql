@@ -1,0 +1,1 @@
+-- @include ../../database/fraud/011_realtime_pipeline.sql

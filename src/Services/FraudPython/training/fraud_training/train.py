@@ -32,6 +32,7 @@ from sklearn.pipeline import Pipeline
 
 from fraud_shared.ml.feature_schema import FEATURE_SCHEMA_VERSION, schema_document
 
+from .business_report import build_business_report, export_business_report
 from .dataset import TrainingSample, load_snapshot, sha256_file
 from .split import temporal_split
 
@@ -203,6 +204,20 @@ def train(config_path: Path) -> Path:
     run_id = f"{config['model_name']}-{config['model_version']}-{manifest['snapshotSha256'][:8]}"
     run_dir = Path(config["output_root"]) / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
+    before_probability = best.predict_proba(x_test)[:, 1]
+    business_report = build_business_report(
+        splits.test, before_probability, probabilities, review_threshold,
+        context={
+            "runId": run_id, "datasetScope": config["dataset_scope"],
+            "datasetSnapshotSha256": manifest["snapshotSha256"],
+            "splitStrategy": manifest.get("splitStrategy", "temporal order"),
+            "pocCaveat": manifest.get("pocCaveat"),
+        },
+    )
+    business_artifacts = export_business_report(
+        run_dir / "business-report", business_report, splits.test, before_probability, probabilities,
+    )
+    metrics["businessEvaluation"] = business_report
 
     import sklearn
     import skops
@@ -210,7 +225,9 @@ def train(config_path: Path) -> Path:
 
     artifact_path = run_dir / "model.skops"
     sio.dump(calibrated, artifact_path)
-    lock_text = f"python=={platform.python_version()}\nnumpy=={np.__version__}\nscikit-learn=={sklearn.__version__}\nskops=={skops.__version__}\n"
+    import matplotlib
+
+    lock_text = f"python=={platform.python_version()}\nnumpy=={np.__version__}\nscikit-learn=={sklearn.__version__}\nskops=={skops.__version__}\nmatplotlib=={matplotlib.__version__}\n"
     (run_dir / "requirements.lock").write_text(lock_text, encoding="utf-8")
     (run_dir / "feature_schema.json").write_text(json.dumps(schema_document(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (run_dir / "thresholds.json").write_text(json.dumps(thresholds, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -223,6 +240,7 @@ def train(config_path: Path) -> Path:
         "metrics.json", "dataset_manifest.json", "model_card.md",
     )
     checksums = {name: sha256_file(run_dir / name) for name in immutable_artifacts}
+    checksums.update({path.relative_to(run_dir).as_posix(): sha256_file(path) for path in business_artifacts})
     (run_dir / "sha256sums.json").write_text(json.dumps(checksums, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     registration = {
         "name": config["model_name"], "objectType": "Conversion", "version": config["model_version"],
@@ -249,6 +267,8 @@ def _model_card(config: dict[str, Any], metrics: dict[str, Any], thresholds: dic
 - Feature schema: `{FEATURE_SCHEMA_VERSION}`
 - Training rows: {manifest['validRows']} ({manifest['positiveCount']} positive / {manifest['negativeCount']} negative)
 - Temporal range: {manifest['eventTimeFrom']} to {manifest['eventTimeTo']}
+- Point-in-time correct: {manifest.get('pointInTimeCorrect', False)}
+- Split strategy: {manifest.get('splitStrategy', 'temporal order')}
 - Review threshold: {thresholds['review']:.6f}
 - Locked test AP: {locked['averagePrecision']:.6f}
 - Locked test precision/recall/FPR: {locked['precision']:.6f} / {locked['recall']:.6f} / {locked['falsePositiveRate']:.6f}
@@ -262,6 +282,8 @@ Conversion fraud risk ranking. `poc-external` artifacts may run in Shadow only a
 ## Limitations and safety
 
 The external POC dataset is not affiliate-domain ground truth. Auto-block is disabled; promotion to Canary/Active is enforced by registry gates and requires an `affiliate-domain` model with sufficient confirmed labels.
+
+Dataset caveat: {manifest.get('pocCaveat', 'None recorded.')}
 """
 
 

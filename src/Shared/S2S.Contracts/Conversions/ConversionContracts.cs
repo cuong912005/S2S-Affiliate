@@ -1,4 +1,5 @@
 using S2S.SharedKernel.Enums;
+using S2S.Contracts.Common;
 
 namespace S2S.Contracts.Conversions;
 
@@ -39,18 +40,21 @@ public sealed record ConversionView(
     Guid? ReviewedBy,
     DateTime? ReviewedAt,
     string? LastChangeReason,
-    IReadOnlyList<ConversionItemView>? Items = null);
+    IReadOnlyList<ConversionItemView>? Items = null) : VersionedView;
 
-public sealed record ApproveConversionRequest(string? Note);
+public sealed record ApproveConversionRequest(string? Note) : VersionedRequest;
 
-public sealed record RejectConversionRequest(string Reason);
+public sealed record RejectConversionRequest(string Reason) : VersionedRequest;
 
-public sealed record MarkFraudConversionRequest(string Reason);
+public sealed record MarkFraudConversionRequest(string Reason) : VersionedRequest;
 
-public sealed record CancelConversionRequest(string Reason);
+public sealed record CancelConversionRequest(string Reason) : VersionedRequest;
 
-public sealed record RefundConversionRequest(decimal RefundAmount, string Reason);
+public sealed record RefundConversionRequest(decimal RefundAmount, string Reason) : VersionedRequest;
 
-public sealed record AdjustConversionAmountRequest(decimal Amount, string Reason);
+public sealed record AdjustConversionAmountRequest(decimal Amount, string Reason) : VersionedRequest;
 
-public sealed record BulkApproveConversionsRequest(IReadOnlyList<Guid> ConversionIds, string? Note);
+public sealed record BulkApproveConversionsRequest(IReadOnlyList<Guid> ConversionIds, string? Note)
+{
+    public IReadOnlyDictionary<Guid, string>? RowVersions { get; init; }
+}

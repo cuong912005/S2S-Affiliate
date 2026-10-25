@@ -1,5 +1,5 @@
 import type { ApiResponse, PagedResult, QueryFilter } from '../shared/types/api'
-import { unwrapApiResponse } from './apiResponse'
+import { ensureApiSuccess, unwrapApiResponse } from './apiResponse'
 import { managementHttpClient } from './httpClient'
 
 export type InvoiceStatus = 'Draft' | 'Issued' | 'Paid' | 'Cancelled'
@@ -8,6 +8,7 @@ export type GenerateInvoiceRequest = {
   publisherId: string
   periodFrom: string
   periodTo: string
+  currency?: string
 }
 
 export type MarkInvoicePaidRequest = {
@@ -21,6 +22,7 @@ export type InvoiceView = {
   periodFrom: string
   periodTo: string
   totalAmount: number
+  currency: string
   status: InvoiceStatus
   issuedAt?: string | null
   paidAt?: string | null
@@ -34,6 +36,7 @@ export type InvoiceLineView = {
   orderId: string
   orderAmount: number
   commissionAmount: number
+  currency: string
 }
 
 export const invoicesApi = {
@@ -57,17 +60,17 @@ export const invoicesApi = {
 
   async issue(id: string) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/invoices/${id}/issue`)
-    return unwrapApiResponse(response.data, 'Không thể phát hành hóa đơn.')
+    return ensureApiSuccess(response.data, 'Không thể phát hành hóa đơn.')
   },
 
   async markPaid(id: string, request: MarkInvoicePaidRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/invoices/${id}/mark-paid`, request)
-    return unwrapApiResponse(response.data, 'Không thể ghi nhận thanh toán.')
+    return ensureApiSuccess(response.data, 'Không thể ghi nhận thanh toán.')
   },
 
   async cancel(id: string) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/invoices/${id}/cancel`)
-    return unwrapApiResponse(response.data, 'Không thể hủy hóa đơn.')
+    return ensureApiSuccess(response.data, 'Không thể hủy hóa đơn.')
   },
 
   async download(id: string) {

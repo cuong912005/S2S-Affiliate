@@ -5,3 +5,4 @@ pytest==8.3.5
 pyyaml>=6,<7
 scikit-learn>=1.7,<2
 skops>=0.13,<1
+matplotlib>=3.9,<4

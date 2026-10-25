@@ -13,6 +13,7 @@ from confluent_kafka import Consumer, Producer, TopicPartition
 from pydantic import ValidationError
 
 from fraud_shared.evaluator import FraudEvaluator
+from fraud_shared.kafka_config import common_kafka_config
 from fraud_shared.feature_engine import FEATURE_SCHEMA_VERSION, CompositeFeatureProvider, FeatureExtractor
 from fraud_shared.models import ClickReceivedEvent, ConversionCreatedEvent, FraudEvaluatedEvent, FraudEvaluationRequest
 from fraud_shared.monitoring import metrics
@@ -61,7 +62,7 @@ def stop_worker(signum: int, frame: object) -> None:
 def build_consumer() -> Consumer:
     consumer = Consumer(
         {
-            "bootstrap.servers": KAFKA_BOOTSTRAP_SERVERS,
+            **common_kafka_config(KAFKA_BOOTSTRAP_SERVERS),
             "group.id": GROUP_ID,
             "auto.offset.reset": "earliest",
             "enable.auto.commit": False,
@@ -72,7 +73,7 @@ def build_consumer() -> Consumer:
 
 
 def build_producer() -> Producer:
-    return Producer({"bootstrap.servers": KAFKA_BOOTSTRAP_SERVERS})
+    return Producer(common_kafka_config(KAFKA_BOOTSTRAP_SERVERS))
 
 
 def to_evaluation_request(topic: str, payload: dict[str, Any]) -> FraudEvaluationRequest:

@@ -5,7 +5,8 @@ namespace S2S.Contracts.Invoices;
 public sealed record GenerateInvoiceRequest(
     Guid PublisherId,
     DateOnly PeriodFrom,
-    DateOnly PeriodTo);
+    DateOnly PeriodTo,
+    string Currency = "VND");
 
 public sealed record InvoiceView(
     Guid Id,
@@ -16,7 +17,8 @@ public sealed record InvoiceView(
     InvoiceStatus Status,
     DateTime? IssuedAt,
     DateTime? PaidAt,
-    string? PaymentReference = null);
+    string? PaymentReference = null,
+    string Currency = "VND");
 
 public sealed record InvoiceLineView(
     Guid Id,
@@ -24,6 +26,7 @@ public sealed record InvoiceLineView(
     Guid ConversionId,
     string OrderId,
     decimal OrderAmount,
-    decimal CommissionAmount);
+    decimal CommissionAmount,
+    string Currency = "VND");
 
 public sealed record MarkInvoicePaidRequest(DateTime PaidAt, string? PaymentReference);

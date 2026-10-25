@@ -1,30 +1,16 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Authorization;
 
 namespace S2S.Security.Authorization;
 
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true, Inherited = true)]
-public sealed class AuthorizePermissionAttribute(string permission) : Attribute, IAuthorizationFilter
+public sealed class AuthorizePermissionAttribute : AuthorizeAttribute
 {
-    public string Permission { get; } = permission;
+    public string Permission { get; }
 
-    public void OnAuthorization(AuthorizationFilterContext context)
+    public AuthorizePermissionAttribute(string permission)
     {
-        var user = context.HttpContext.User;
-
-        if (user.Identity?.IsAuthenticated != true)
-        {
-            context.Result = new UnauthorizedResult();
-            return;
-        }
-
-        var hasPermission = user.Claims.Any(claim =>
-            string.Equals(claim.Type, "permission", StringComparison.OrdinalIgnoreCase)
-            && string.Equals(claim.Value, Permission, StringComparison.OrdinalIgnoreCase));
-
-        if (!hasPermission)
-        {
-            context.Result = new ForbidResult();
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(permission);
+        Permission = permission;
+        Policy = PermissionPolicyProvider.PolicyName(permission);
     }
 }

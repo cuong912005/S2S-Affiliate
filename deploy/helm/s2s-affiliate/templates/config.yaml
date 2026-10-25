@@ -2,41 +2,42 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: s2s-config
-  namespace: {{ .Values.namespace }}
-  annotations:
-    argocd.argoproj.io/hook: PreSync
-    argocd.argoproj.io/sync-wave: "-20"
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+  namespace: {{ include "s2s.namespace" . }}
 data:
   ASPNETCORE_ENVIRONMENT: Production
   DOTNET_ENVIRONMENT: Production
+  ASPNETCORE_URLS: http://+:8080
   Kafka__BootstrapServers: {{ .Values.config.kafkaBootstrapServers | quote }}
-  ConnectionStrings__Redis: {{ .Values.config.redisConnectionString | quote }}
+  Kafka__SecurityProtocol: {{ .Values.config.kafkaSecurityProtocol | quote }}
+  Kafka__SaslMechanism: {{ .Values.config.kafkaSaslMechanism | quote }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.config.kafkaBootstrapServers | quote }}
+  KAFKA_SECURITY_PROTOCOL: {{ .Values.config.pythonKafkaSecurityProtocol | quote }}
+  KAFKA_SASL_MECHANISM: {{ .Values.config.pythonKafkaSaslMechanism | quote }}
   Tracking__BaseUrl: {{ .Values.config.trackingBaseUrl | quote }}
   Jwt__Issuer: {{ .Values.config.jwtIssuer | quote }}
   Jwt__Audience: {{ .Values.config.jwtAudience | quote }}
+  AUTH_MANAGEMENT_URL: "http://core-management-api"
   ObjectStorage__Root: {{ .Values.config.objectStorageRoot | quote }}
-  Metrics__Url: "http://+:9091/"
+  Metrics__Url: http://+:9091/
+  METRICS_PORT: "9091"
   Reconciliation__RetentionDays: {{ .Values.config.reconciliationRetentionDays | quote }}
   Reconciliation__LeaseTimeoutMinutes: {{ .Values.config.reconciliationLeaseTimeoutMinutes | quote }}
-  Gateway__ManagementUrl: "http://core-management-api"
-  Gateway__DashboardUrl: "http://core-dashboard-api"
-  Gateway__TrackingUrl: "http://core-tracking-api"
-  Gateway__PostbackUrl: "http://core-postback-api"
-  Gateway__FraudUrl: "http://fraud-api"
-  Gateway__NotificationUrl: "http://notification-api"
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: s2s-secret
-  namespace: {{ .Values.namespace }}
-  annotations:
-    argocd.argoproj.io/hook: PreSync
-    argocd.argoproj.io/sync-wave: "-20"
-    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
-type: Opaque
-stringData:
-  ConnectionStrings__CoreDatabase: {{ .Values.secret.coreDatabase | quote }}
-  Jwt__Secret: {{ .Values.secret.jwtSecret | quote }}
-  DATABASE_URL: {{ .Values.secret.fraudDatabaseUrl | quote }}
+  LLM_ENABLED: {{ .Values.config.llmEnabled | quote }}
+  FRAUD_REQUIRE_DATABASE: "true"
+  S3_BACKEND: {{ .Values.storage.backend | quote }}
+  AWS_REGION: {{ .Values.storage.region | quote }}
+  AWS_DEFAULT_REGION: {{ .Values.storage.region | quote }}
+  AWS_EC2_METADATA_DISABLED: "true"
+  FRAUD_STORAGE_ENABLED: {{ .Values.storage.enabled | quote }}
+  MINIO_ENDPOINT: {{ .Values.storage.endpoint | quote }}
+  MINIO_SECURE: {{ .Values.storage.secure | quote }}
+  FRAUD_RAW_BUCKET: {{ .Values.storage.rawBucket | quote }}
+  Gateway__ManagementUrl: http://core-management-api
+  Gateway__DashboardUrl: http://core-dashboard-api
+  Gateway__TrackingUrl: http://core-tracking-api
+  Gateway__PostbackUrl: http://core-postback-api
+  Gateway__FraudUrl: http://fraud-api
+  Gateway__NotificationUrl: http://notification-api
+  {{- with .Values.config.extra }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}

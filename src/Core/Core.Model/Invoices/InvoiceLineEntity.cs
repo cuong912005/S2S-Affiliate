@@ -25,4 +25,8 @@ public sealed class InvoiceLineEntity : BaseEntity<Guid>
 
     [RequiredField]
     public decimal CommissionAmount { get; set; }
+
+    [RequiredField]
+    [MaxLengthField(10)]
+    public string Currency { get; set; } = "VND";
 }

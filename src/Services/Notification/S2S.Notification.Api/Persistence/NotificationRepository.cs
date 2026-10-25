@@ -115,10 +115,10 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
                    occurred_at, created_at, read_at
             from notifications
             where recipient_user_id = @userId
-              and (@cursorTime is null or (created_at, id) < (@cursorTime, @cursorId))
+              and (cast(@cursorTime as timestamptz) is null or (created_at, id) < (@cursorTime, @cursorId))
               and (not @unreadOnly or read_at is null)
-              and (@category is null or category = @category)
-              and (@severity is null or severity = @severity)
+              and (cast(@category as text) is null or category = @category)
+              and (cast(@severity as text) is null or severity = @severity)
             order by created_at desc, id desc
             limit @take
             """;

@@ -117,6 +117,8 @@ public sealed class ReportBusiness(
     public async Task<ExportTaskView?> GetExportTaskAsync(Guid taskId, CancellationToken cancellationToken = default)
     {
         var task = await asyncTaskRepository.GetByIdAsync(taskId, cancellationToken);
+        if (task is not null && (task.CreatedBy != userContext.UserId || !task.TaskType.StartsWith("report-export:", StringComparison.Ordinal)))
+            throw DomainException.NotFound("export_task_not_found", "Khong tim thay tac vu xuat bao cao.");
         return task is null ? null : ToExportTaskView(task, ExtractReportType(task.TaskType));
     }
 

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: s2s-secrets
+description: Secret bootstrap installed before application migration hooks
+type: application
+version: 0.1.0

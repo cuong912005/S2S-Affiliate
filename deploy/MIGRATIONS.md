@@ -20,10 +20,14 @@ developer push
 `registry/.../s2s/business-migration:<commit-sha>` và chỉ thành công khi toàn bộ
 migration hoàn tất.
 
-ConfigMap và Secret của chart cũng là PreSync resources ở wave `-20`, còn Job ở
-wave `-10`; nhờ vậy connection string đã tồn tại trước khi migrator chạy ngay cả
-ở lần cài Application đầu tiên. Trong production nên thay Secret mẫu bằng Secret
-được quản lý bên ngoài (External Secrets/Vault) và không commit mật khẩu thật.
+Core và Fraud có Job riêng, cùng image migrator, chạy bằng Helm
+`pre-install,pre-upgrade` hoặc Argo `PreSync`. ServiceAccount migrator ở wave
+`-20`, Job ở wave `-10`. App chart không tạo Secret: phải bootstrap
+`deploy/helm/s2s-secrets` và chờ Secret Ready trước khi cài/sync app.
+Mỗi Job chỉ đọc Secret migration của DB tương ứng, key
+`MIGRATOR_CONNECTION_STRING`; runtime dùng credential riêng.
+Fraud versions nằm trong `deploy/migrations/fraud`, không include seed demo.
+Xem [runbook hiện hành](../docs/DEPLOYMENT_RUNBOOK.md).
 
 ## Layout và thứ tự version
 
@@ -90,4 +94,4 @@ dotnet run --project src/Services/Database/Core.Database.Migrator/Core.Database.
 ```
 
 Docker production dùng `deploy/docker/migration/Dockerfile`; Kubernetes truyền
-`ConnectionStrings__CoreDatabase` từ Secret `s2s-secret`.
+`MIGRATOR_CONNECTION_STRING` từ `s2s-core-migration` hoặc `s2s-fraud-migration`.

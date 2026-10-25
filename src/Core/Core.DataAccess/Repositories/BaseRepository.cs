@@ -82,6 +82,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
             update {Map.TableName}
             set {string.Join(", ", setClauses)}
             where {Map.PrimaryKeyColumn} = @{Map.PrimaryKey.Name}
+              and is_deleted = false
               and {Map.GetColumnName(nameof(BaseEntity<TKey>.RowVersion))} is not distinct from @OriginalRowVersion
             """;
 
@@ -103,6 +104,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
             update {Map.TableName}
             set is_deleted = true, updated_at = @UpdatedAt, row_version = @NextRowVersion
             where {Map.PrimaryKeyColumn} = @Id
+              and is_deleted = false
               and row_version is not distinct from @OriginalRowVersion
             """;
 

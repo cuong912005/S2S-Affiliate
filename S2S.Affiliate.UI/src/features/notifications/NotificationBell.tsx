@@ -1,15 +1,19 @@
 import { BellOutlined, CheckOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, Divider, Drawer, Empty, List, Popover, Space, Tag, Typography } from 'antd'
+import { App, Badge, Button, Divider, Drawer, Empty, List, Popover, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { notificationApi, type NotificationItem } from '../../api/notificationApi'
+import { displayLabel, severityLabels } from '../../shared/constants/displayLabels'
+import { errorMessage } from '../../shared/utils/errors'
+import { QueryError } from '../../shared/components/QueryError'
 
 const severityColor = { info: 'blue', warning: 'orange', critical: 'red' } as const
 
 export function NotificationBell() {
+  const { message } = App.useApp()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -21,10 +25,12 @@ export function NotificationBell() {
   const markRead = useMutation({
     mutationFn: notificationApi.markRead,
     onSuccess: () => refresh(),
+    onError: (error) => message.error(errorMessage(error, 'Không thể đánh dấu đã đọc.')),
   })
   const markAll = useMutation({
     mutationFn: notificationApi.markAllRead,
     onSuccess: () => refresh(),
+    onError: (error) => message.error(errorMessage(error, 'Không thể đánh dấu đã đọc.')),
   })
 
   const refresh = () => {
@@ -44,6 +50,7 @@ export function NotificationBell() {
         <Button type="link" size="small" onClick={() => markAll.mutate()} loading={markAll.isPending}>Đọc tất cả</Button>
       </Space>
       <Divider style={{ margin: '8px 0' }} />
+      {listQuery.isError && <QueryError onRetry={() => listQuery.refetch()} />}
       <NotificationList items={listQuery.data?.items ?? []} loading={listQuery.isLoading} onOpen={openItem} />
       <Button type="link" block onClick={() => setDrawerOpen(true)}>Xem tất cả</Button>
     </div>
@@ -58,11 +65,12 @@ export function NotificationBell() {
       </Popover>
       <Drawer
         title="Tất cả thông báo"
-        width={520}
+        size="large"
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         extra={<Button icon={<CheckOutlined />} onClick={() => markAll.mutate()}>Đọc tất cả</Button>}
       >
+        {listQuery.isError && <QueryError onRetry={() => listQuery.refetch()} />}
         <NotificationList items={listQuery.data?.items ?? []} loading={listQuery.isLoading} onOpen={openItem} />
       </Drawer>
     </>
@@ -82,7 +90,7 @@ function NotificationList({ items, loading, onOpen }: {
       renderItem={(item) => (
         <List.Item onClick={() => onOpen(item)} style={{ cursor: 'pointer', opacity: item.readAt ? 0.66 : 1 }}>
           <List.Item.Meta
-            title={<Space><span>{item.title}</span><Tag color={severityColor[item.severity]}>{item.severity}</Tag></Space>}
+            title={<Space wrap><span>{item.title}</span><Tag color={severityColor[item.severity]}>{displayLabel(severityLabels, item.severity)}</Tag></Space>}
             description={<><div>{item.body}</div><Typography.Text type="secondary">{dayjs(item.createdAt).format('DD/MM/YYYY HH:mm')}</Typography.Text></>}
           />
         </List.Item>

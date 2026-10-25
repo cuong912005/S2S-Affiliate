@@ -1,0 +1,1 @@
+-- @include ../../database/fraud/012_ml_lifecycle.sql

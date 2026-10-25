@@ -1,3 +1,4 @@
+import { errorMessage } from '../../shared/utils/errors'
 import { LockOutlined, SaveOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Card, Col, Form, Input, Row, Select, Space, Switch, Typography } from 'antd'
@@ -6,6 +7,7 @@ import { useEffect } from 'react'
 import { profileApi, type UpdateUserProfileRequest, type UserSettings } from '../../api/profileApi'
 import { useAuth } from '../../auth/useAuth'
 import { NotificationRulesCard } from '../notifications/NotificationRulesCard'
+import { QueryError } from '../../shared/components/QueryError'
 
 type PasswordForm = { currentPassword: string; newPassword: string; confirmPassword: string }
 
@@ -29,17 +31,17 @@ export function ProfilePage() {
   const profileMutation = useMutation({
     mutationFn: profileApi.updateProfile,
     onSuccess: async () => { message.success('Đã cập nhật hồ sơ.'); await queryClient.invalidateQueries({ queryKey: ['my-profile'] }) },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Cập nhật hồ sơ thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Cập nhật hồ sơ thất bại.')),
   })
   const settingsMutation = useMutation({
     mutationFn: profileApi.updateSettings,
     onSuccess: async () => { message.success('Đã lưu cài đặt.'); await queryClient.invalidateQueries({ queryKey: ['my-settings'] }) },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Lưu cài đặt thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Lưu cài đặt thất bại.')),
   })
   const passwordMutation = useMutation({
     mutationFn: ({ currentPassword, newPassword }: PasswordForm) => profileApi.changePassword(currentPassword, newPassword),
     onSuccess: () => { message.success('Đổi mật khẩu thành công. Vui lòng đăng nhập lại.'); passwordForm.resetFields(); logout() },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Đổi mật khẩu thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Đổi mật khẩu thất bại.')),
   })
 
   useEffect(() => {
@@ -55,10 +57,12 @@ export function ProfilePage() {
       <div className="dashboard-toolbar">
         <div><h1 className="page-title">Hồ sơ & cài đặt</h1><p className="page-subtitle">Quản lý thông tin cá nhân, tùy chọn trải nghiệm và bảo mật tài khoản.</p></div>
       </div>
+      {(profileQuery.isError || settingsQuery.isError) && <QueryError onRetry={() => { void profileQuery.refetch(); void settingsQuery.refetch() }} />}
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
         <Col xs={24} lg={12}>
           <Card title={<Space><UserOutlined />Hồ sơ cá nhân</Space>} loading={profileQuery.isLoading}>
             <Form form={profileForm} layout="vertical" onFinish={(values) => profileMutation.mutate(values)}>
+              <Form.Item name="rowVersion" hidden><Input /></Form.Item>
               <Form.Item label="Email"><Input value={profileQuery.data?.email} disabled /></Form.Item>
               <Form.Item label="Tên hiển thị" name="displayName"><Input maxLength={200} /></Form.Item>
               <Form.Item label="Số điện thoại" name="phoneNumber"><Input maxLength={30} /></Form.Item>
@@ -70,7 +74,8 @@ export function ProfilePage() {
         <Col xs={24} lg={12}>
           <Card title={<Space><SettingOutlined />Tùy chọn</Space>} loading={settingsQuery.isLoading}>
             <Form form={settingsForm} layout="vertical" onFinish={(values) => settingsMutation.mutate(values)}>
-              <Form.Item label="Ngôn ngữ" name="locale" rules={[{ required: true }]}><Select options={[{ value: 'vi-VN', label: 'Tiếng Việt' }, { value: 'en-US', label: 'English' }]} /></Form.Item>
+              <Form.Item name="rowVersion" hidden><Input /></Form.Item>
+              <Form.Item label="Ngôn ngữ" name="locale" rules={[{ required: true }]}><Select options={[{ value: 'vi-VN', label: 'Tiếng Việt' }, { value: 'en-US', label: 'Tiếng Anh' }]} /></Form.Item>
               <Form.Item label="Múi giờ" name="timezone" rules={[{ required: true }]}><Select options={timezoneOptions} /></Form.Item>
               <Form.Item label="Nhận thông báo qua email" name="emailNotificationsEnabled" valuePropName="checked"><Switch /></Form.Item>
               <Form.Item label="Nhận báo cáo tuần" name="weeklyReportEnabled" valuePropName="checked"><Switch /></Form.Item>

@@ -21,3 +21,5 @@ public sealed record CurrentUserResponse(
     IReadOnlySet<string> Permissions);
 
 public sealed record LogoutResponse(bool Revoked);
+
+public sealed record PermissionAuthorizationRequest(string Permission);

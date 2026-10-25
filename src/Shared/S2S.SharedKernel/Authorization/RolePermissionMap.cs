@@ -14,6 +14,12 @@ public static class RolePermissionMap
 
     public static readonly IReadOnlySet<string> AdminPermissions = new HashSet<string>
     {
+        Permissions.Users.Delete,
+        Permissions.Campaigns.Delete,
+        Permissions.TrackingLinks.Read,
+        Permissions.TrackingLinks.Update,
+        Permissions.TrackingLinks.Disable,
+        Permissions.TrackingLinks.Delete,
         Permissions.Users.Read,
         Permissions.Users.Create,
         Permissions.Users.Update,
@@ -65,6 +71,7 @@ public static class RolePermissionMap
 
     public static readonly IReadOnlySet<string> AdvertiserPermissions = new HashSet<string>
     {
+        Permissions.Campaigns.Delete,
         Permissions.Campaigns.Read,
         Permissions.Campaigns.Create,
         Permissions.Campaigns.Update,
@@ -99,6 +106,8 @@ public static class RolePermissionMap
 
     public static readonly IReadOnlySet<string> PublisherPermissions = new HashSet<string>
     {
+        Permissions.TrackingLinks.Update,
+        Permissions.TrackingLinks.Delete,
         Permissions.Campaigns.Read,
         Permissions.TrackingLinks.Read,
         Permissions.TrackingLinks.Create,

@@ -1,0 +1,22 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "pods.eks.amazonaws.com"
+      },
+      "Action": [
+        "sts:AssumeRole",
+        "sts:TagSession"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/eks-cluster-arn": "arn:aws:eks:ap-southeast-1:REPLACE_WITH_AWS_ACCOUNT:cluster/REPLACE_WITH_CLUSTER",
+          "aws:RequestTag/kubernetes-namespace": "REPLACE_WITH_NAMESPACE",
+          "aws:RequestTag/kubernetes-service-account": "REPLACE_WITH_SERVICE_ACCOUNT"
+        }
+      }
+    }
+  ]
+}

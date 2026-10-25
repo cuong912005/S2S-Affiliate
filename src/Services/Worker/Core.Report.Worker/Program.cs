@@ -17,13 +17,13 @@ var kafkaBootstrapServers = builder.Configuration["Kafka:BootstrapServers"];
 if (!string.IsNullOrWhiteSpace(kafkaBootstrapServers))
 {
     builder.Services.AddSingleton<IConsumer<string, string>>(_ =>
-        new ConsumerBuilder<string, string>(new ConsumerConfig
+        new ConsumerBuilder<string, string>(KafkaSecurityConfig.Apply(new ConsumerConfig
         {
             BootstrapServers = kafkaBootstrapServers,
             GroupId = "s2s-core-report-conversion-projection",
             AutoOffsetReset = AutoOffsetReset.Earliest,
             EnableAutoCommit = false
-        }).Build());
+        }, builder.Configuration)).Build());
     builder.Services.AddHostedService<ConversionReportWorker>();
     builder.Services.AddSingleton<FraudResultConsumer>();
     builder.Services.AddHostedService<FraudResultWorker>();

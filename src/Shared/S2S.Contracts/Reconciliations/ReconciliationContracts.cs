@@ -1,4 +1,5 @@
 using S2S.SharedKernel.Enums;
+using S2S.Contracts.Common;
 
 namespace S2S.Contracts.Reconciliations;
 
@@ -108,6 +109,6 @@ public sealed record UpsertReconciliationProfileRequest(
     decimal AmountTolerance = 0,
     int HeaderRow = 1,
     string? SheetName = null,
-    bool IsActive = true);
+    bool IsActive = true) : VersionedRequest;
 
-public sealed record ReconciliationProfileView(Guid Id, Guid AdvertiserId, string Name, IReadOnlyDictionary<string, string> ColumnMapping, IReadOnlyDictionary<string, string> StatusMapping, string Timezone, string Culture, decimal AmountTolerance, int HeaderRow, string? SheetName, int Version, bool IsActive);
+public sealed record ReconciliationProfileView(Guid Id, Guid AdvertiserId, string Name, IReadOnlyDictionary<string, string> ColumnMapping, IReadOnlyDictionary<string, string> StatusMapping, string Timezone, string Culture, decimal AmountTolerance, int HeaderRow, string? SheetName, int Version, bool IsActive) : VersionedView;

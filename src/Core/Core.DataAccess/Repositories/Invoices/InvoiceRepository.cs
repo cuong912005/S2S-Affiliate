@@ -15,7 +15,15 @@ public sealed class InvoiceRepository : BaseRepository<InvoiceEntity, Guid>, IIn
         _dbExecutor = dbExecutor;
     }
 
-    public Task<InvoiceEntity?> GetByPublisherPeriodAsync(Guid publisherId, DateOnly periodFrom, DateOnly periodTo, CancellationToken cancellationToken = default)
+    public async Task LockPublisherAsync(Guid publisherId, IDbTransaction transaction, CancellationToken cancellationToken = default)
+    {
+        await _dbExecutor.QuerySingleAsync<Guid>("select id from users where id = @publisherId for update", new { publisherId }, transaction, cancellationToken);
+    }
+
+    public Task<InvoiceEntity?> GetForUpdateAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
+        _dbExecutor.QuerySingleAsync<InvoiceEntity>("select * from invoices where id = @id and not is_deleted for update", new { id }, transaction, cancellationToken);
+
+    public Task<InvoiceEntity?> GetByPublisherPeriodAsync(Guid publisherId, DateOnly periodFrom, DateOnly periodTo, string currency, IDbTransaction transaction, CancellationToken cancellationToken = default)
     {
         const string sql = """
             select *
@@ -23,10 +31,12 @@ public sealed class InvoiceRepository : BaseRepository<InvoiceEntity, Guid>, IIn
             where publisher_id = @publisherId
               and period_from = @periodFrom
               and period_to = @periodTo
+              and currency = @currency
+              and status <> 4
               and is_deleted = false
             """;
 
-        return _dbExecutor.QuerySingleAsync<InvoiceEntity>(sql, new { publisherId, periodFrom, periodTo }, cancellationToken: cancellationToken);
+        return _dbExecutor.QuerySingleAsync<InvoiceEntity>(sql, new { publisherId, periodFrom, periodTo, currency }, transaction, cancellationToken);
     }
 
     public Task<int> ChangeStatusAsync(
@@ -46,8 +56,10 @@ public sealed class InvoiceRepository : BaseRepository<InvoiceEntity, Guid>, IIn
                 paid_at = coalesce(@paidAt, paid_at),
                 payment_reference = coalesce(@paymentReference, payment_reference),
                 updated_at = @updatedAt,
-                updated_by = @updatedBy
-            where id = @invoiceId
+                updated_by = @updatedBy,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
+            where id = @invoiceId and not is_deleted
+              and ((@status = 2 and status = 1) or (@status = 3 and status = 2) or (@status = 4 and status in (1, 2)))
             """;
 
         return _dbExecutor.ExecuteCommandAsync(

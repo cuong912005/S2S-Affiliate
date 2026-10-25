@@ -1,0 +1,37 @@
+protocol_version: times-gemini-batch-v2
+seed: 20261010
+source_path: tests/fraud_python/data/external/digital-advertising/raw/train.csv
+snapshot_path: artifacts/fraud-training/datasets/times-digital-advertising-poc-v1.jsonl
+output_root: artifacts/fraud-training/llm-experiments
+cache_root: artifacts/fraud-training/llm-cache
+protocols: [record, unseen_site]
+outer_folds: 5
+inner_folds: 3
+minimum_partition_positives: 5
+minimum_partition_negatives: 5
+minimum_test_samples: 30
+fitting_fraction: 0.6
+calibration_fraction: 0.2
+threshold_fraction: 0.2
+review_budget: 0.1
+review_recall_target: 0.8
+threshold_policies: [recall_target, review_budget]
+feature_set_by_protocol: {record: engineered, unseen_site: duration_browser}
+catboost_parameters: {depth: 4, iterations: 200, learning_rate: 0.1, l2_leaf_reg: 10}
+neighbors: [4, 8, 16]
+fusion_weights: [0.0, 0.1, 0.25, 0.5, 0.75, 1.0]
+routing_rates: [0.1, 0.25, 0.5]
+offline_transforms: [duration_sqrt, duration_square_log, browser_duration, without_site]
+# Standard text prices checked 2026-10-17 at https://ai.google.dev/gemini-api/docs/pricing
+# Identical current-only input can share cache because it contains no fitting labels/state.
+llm_budget:
+  max_calls: 20000
+  max_tokens: 100000000
+  timeout: 30
+  workers: 2
+  batch_size: 32
+  minimum_request_interval_seconds: 4.1
+  shared_current_cache: true
+  input_price_per_million: 0.25
+  output_price_per_million: 1.50
+  max_cost_usd: 5.0

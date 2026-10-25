@@ -14,4 +14,5 @@ COPY --from=build /app/publish .
 COPY deploy/migrations /app/migrations
 COPY deploy/database /app/database
 ENV MIGRATIONS_PATH=/app/migrations/versions
+USER 10001:10001
 ENTRYPOINT ["dotnet", "Core.Database.Migrator.dll"]

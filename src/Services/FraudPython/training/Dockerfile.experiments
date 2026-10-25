@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+WORKDIR /workspace
+ENV PYTHONPATH=/workspace/src/Services/FraudPython/shared:/workspace/src/Services/FraudPython/training \
+    PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    TABPFN_DISABLE_TELEMETRY=1 \
+    DO_NOT_TRACK=1 \
+    HF_HUB_DISABLE_XET=1 \
+    TABPFN_MODEL_CACHE_DIR=/workspace/artifacts/fraud-training/model-cache \
+    HF_HOME=/workspace/artifacts/fraud-training/huggingface-cache
+
+RUN pip install --no-cache-dir torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+COPY src/Services/FraudPython/shared /shared
+COPY src/Services/FraudPython/training/requirements-experiments.txt /requirements-experiments.txt
+RUN pip install --no-cache-dir /shared -r /requirements-experiments.txt
+
+ENTRYPOINT ["python", "-m", "fraud_training.experiments"]
+CMD ["--config", "src/Services/FraudPython/training/configs/experiments_times_v2.yaml"]
+

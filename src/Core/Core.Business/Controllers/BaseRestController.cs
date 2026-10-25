@@ -57,12 +57,13 @@ public abstract class BaseRestController<TEntity, TKey, TCreateDto, TUpdateDto, 
         return Ok(ApiResponse<object?>.Ok(null, "Cap nhat du lieu thanh cong."));
     }
 
-    [HttpDelete("{id}")]
-    public virtual async Task<ActionResult<ApiResponse<object?>>> DeleteAsync(
+    // Deletion is opt-in: every concrete controller must declare its permission.
+    protected async Task<ActionResult<ApiResponse<object?>>> DeleteCoreAsync(
         [FromRoute] TKey id,
+        [FromQuery] string? rowVersion,
         CancellationToken cancellationToken)
     {
-        await business.DeleteAsync(id, cancellationToken);
+        await business.DeleteAsync(id, rowVersion, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Xoa du lieu thanh cong."));
     }
 }

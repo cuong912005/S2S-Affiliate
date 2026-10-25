@@ -1,8 +1,8 @@
-import type { ApiResponse } from '../shared/types/api'
-import { unwrapApiResponse } from './apiResponse'
+import type { Versioned, ApiResponse } from '../shared/types/api'
+import { ensureApiSuccess, unwrapApiResponse } from './apiResponse'
 import { managementHttpClient } from './httpClient'
 
-export type UserProfile = {
+export type UserProfile = Versioned & {
   id: string
   email: string
   displayName?: string | null
@@ -12,9 +12,9 @@ export type UserProfile = {
   lastLoginAt?: string | null
 }
 
-export type UpdateUserProfileRequest = Pick<UserProfile, 'displayName' | 'phoneNumber' | 'companyName'>
+export type UpdateUserProfileRequest = Pick<UserProfile, 'displayName' | 'phoneNumber' | 'companyName' | 'rowVersion'>
 
-export type UserSettings = {
+export type UserSettings = Versioned & {
   locale: 'vi-VN' | 'en-US'
   timezone: string
   emailNotificationsEnabled: boolean
@@ -29,7 +29,7 @@ export const profileApi = {
   },
   async updateProfile(request: UpdateUserProfileRequest) {
     const response = await managementHttpClient.put<ApiResponse<null>>('/api/v1/profile', request)
-    return unwrapApiResponse(response.data, 'Không thể cập nhật hồ sơ.')
+    return ensureApiSuccess(response.data, 'Không thể cập nhật hồ sơ.')
   },
   async getSettings() {
     const response = await managementHttpClient.get<ApiResponse<UserSettings>>('/api/v1/profile/settings')
@@ -37,10 +37,10 @@ export const profileApi = {
   },
   async updateSettings(request: UserSettings) {
     const response = await managementHttpClient.put<ApiResponse<null>>('/api/v1/profile/settings', request)
-    return unwrapApiResponse(response.data, 'Không thể cập nhật cài đặt.')
+    return ensureApiSuccess(response.data, 'Không thể cập nhật cài đặt.')
   },
   async changePassword(currentPassword: string, newPassword: string) {
     const response = await managementHttpClient.post<ApiResponse<null>>('/api/v1/profile/change-password', { currentPassword, newPassword })
-    return unwrapApiResponse(response.data, 'Không thể đổi mật khẩu.')
+    return ensureApiSuccess(response.data, 'Không thể đổi mật khẩu.')
   },
 }

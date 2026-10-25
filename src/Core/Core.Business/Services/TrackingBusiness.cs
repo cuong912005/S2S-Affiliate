@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using S2S.Contracts.Events;
 using S2S.Contracts.Tracking;
 using S2S.Core.Business.Auditing;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Contexts;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.Business.Tracking;
@@ -18,6 +19,9 @@ using S2S.SharedKernel.Enums;
 using S2S.SharedKernel.Events;
 using S2S.SharedKernel.Exceptions;
 using Microsoft.Extensions.Options;
+using S2S.Core.Business.Authorization;
+using S2S.SharedKernel.Filtering;
+using S2S.SharedKernel.Results;
 
 namespace S2S.Core.Business.Services;
 
@@ -31,6 +35,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
     private readonly IEventPublisher? _eventPublisher;
     private readonly IRedisCacheService? _redisCacheService;
     private readonly TrackingOptions _trackingOptions;
+    private readonly PartnerAccess _access;
 
     public TrackingBusiness(
         ITrackingLinkRepository trackingLinkRepository,
@@ -41,7 +46,8 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         IUserContext userContext,
         IEnumerable<IEventPublisher> eventPublishers,
         IEnumerable<IRedisCacheService> redisCacheServices,
-        IOptions<TrackingOptions> trackingOptions)
+        IOptions<TrackingOptions> trackingOptions,
+        PartnerAccess access)
         : base(trackingLinkRepository, auditLogRepository, unitOfWorkFactory, userContext)
     {
         _trackingLinkRepository = trackingLinkRepository;
@@ -52,6 +58,21 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         _eventPublisher = eventPublishers.FirstOrDefault();
         _redisCacheService = redisCacheServices.FirstOrDefault();
         _trackingOptions = trackingOptions.Value;
+        _access = access;
+    }
+
+    public override Task<PagedResult<TrackingLinkView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default) =>
+        base.GetPagedAsync(_access.Scope(filter, nameof(TrackingLinkEntity.PublisherId), SystemRole.Publisher), cancellationToken);
+
+    protected override Task AuthorizeReadAsync(Guid id, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
+    protected override Task AuthorizeUpdateAsync(Guid id, UpdateTrackingLinkRequest dto, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
+    protected override Task AuthorizeDeleteAsync(Guid id, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
+
+    private async Task EnsureOwnerAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var entity = await _trackingLinkRepository.GetByIdAsync(id, cancellationToken)
+            ?? throw DomainException.NotFound("tracking_link_not_found", "Khong tim thay tracking link.");
+        await _access.EnsureOwnerAsync(entity.PublisherId, SystemRole.Publisher, "tracking_link_not_found");
     }
 
     protected override TrackingLinkEntity CreateEntity(CreateTrackingLinkRequest dto)
@@ -85,15 +106,17 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
             BuildTrackingUrl(entity.TrackingCode),
             entity.Source,
             entity.Status,
-            entity.CreatedAt);
+            entity.CreatedAt) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
     }
 
     protected override async Task ValidateCreateAsync(CreateTrackingLinkRequest dto, CancellationToken cancellationToken)
     {
+        _access.RequireRole(SystemRole.Publisher);
         var campaign = await _campaignRepository.GetByIdAsync(dto.CampaignId, cancellationToken)
             ?? throw new DomainException("campaign_not_found", "Khong tim thay chien dich.");
 
-        if (campaign.Status != CampaignStatus.Active)
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (campaign.Status != CampaignStatus.Active || campaign.StartDate > today || campaign.EndDate < today)
         {
             throw new DomainException("campaign_not_active", "Chi tao duoc tracking link cho chien dich dang hoat dong.");
         }
@@ -156,17 +179,20 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         return new ClickRedirectResult(click.Id, click.ClickCode, redirectUrl);
     }
 
-    public async Task DisableAsync(Guid trackingLinkId, CancellationToken cancellationToken = default)
+    public async Task DisableAsync(Guid trackingLinkId, string? rowVersion, CancellationToken cancellationToken = default)
     {
+        await EnsureOwnerAsync(trackingLinkId, cancellationToken);
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
 
         try
         {
             var trackingLink = await _trackingLinkRepository.GetByIdAsync(trackingLinkId, cancellationToken)
                 ?? throw new DomainException("tracking_link_not_found", "Khong tim thay tracking link.");
+            ConcurrencyGuard.EnsureCurrent(trackingLink, rowVersion);
             var before = ToViewDto(trackingLink);
-            await _trackingLinkRepository.ChangeStatusAsync(trackingLinkId, TrackingLinkStatus.Disabled, unitOfWork.Transaction, cancellationToken);
             trackingLink.Status = TrackingLinkStatus.Disabled;
+            trackingLink.UpdatedBy = _userContext.UserId;
+            await _trackingLinkRepository.UpdateAsync(trackingLink, unitOfWork.Transaction, cancellationToken);
 
             await WriteAuditAsync(
                 new AuditContext(AuditActions.Pause, nameof(TrackingLinkEntity), trackingLinkId.ToString(), before, ToViewDto(trackingLink)),

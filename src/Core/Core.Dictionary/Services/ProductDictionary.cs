@@ -1,5 +1,6 @@
 using S2S.Contracts.Dictionaries;
 using S2S.Core.Business.Contexts;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Services;
 using S2S.Core.DataAccess.Repositories.Audit;
 using S2S.Core.DataAccess.Repositories.Dictionaries;
@@ -59,7 +60,8 @@ public sealed class ProductDictionary
     protected override ProductView ToViewDto(ProductEntity entity) => new(
         entity.Id, entity.AdvertiserId, entity.Sku, entity.Name, entity.Description,
         entity.Category, entity.UnitPrice, entity.Currency, entity.ImageUrl,
-        entity.ProductUrl, entity.IsActive, entity.CreatedAt, entity.UpdatedAt);
+        entity.ProductUrl, entity.IsActive, entity.CreatedAt, entity.UpdatedAt)
+        { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
 
     public override Task<S2S.SharedKernel.Results.PagedResult<ProductView>> GetPagedAsync(
         QueryFilter filter, CancellationToken cancellationToken = default)

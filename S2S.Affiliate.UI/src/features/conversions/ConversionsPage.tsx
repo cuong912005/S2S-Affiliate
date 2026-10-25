@@ -1,3 +1,5 @@
+import { QueryError } from '../../shared/components/QueryError'
+import { errorMessage } from '../../shared/utils/errors'
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -67,10 +69,10 @@ const statusColor: Record<ConversionStatus, string> = {
 }
 
 const actionTitle: Record<ReviewAction, string> = {
-  approve: 'Duyệt conversion',
-  reject: 'Từ chối conversion',
+  approve: 'Duyệt chuyển đổi',
+  reject: 'Từ chối chuyển đổi',
   fraud: 'Đánh dấu gian lận',
-  cancel: 'Hủy conversion',
+  cancel: 'Hủy chuyển đổi',
   refund: 'Hoàn tiền',
   adjustRevenue: 'Điều chỉnh doanh thu hoa hồng',
   adjustSaleAmount: 'Điều chỉnh giá trị đơn hàng',
@@ -94,6 +96,7 @@ export function ConversionsPage() {
   const [pageIndex, setPageIndex] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
+  const [selectedVersions, setSelectedVersions] = useState<Record<string, string>>({})
   const [detailConversion, setDetailConversion] = useState<ConversionView | null>(null)
   const [reviewConversion, setReviewConversion] = useState<ConversionView | null>(null)
   const [reviewAction, setReviewAction] = useState<ReviewAction>('approve')
@@ -128,37 +131,38 @@ export function ConversionsPage() {
   }
 
   const actionMutation = useMutation({
-    mutationFn: async ({ id, action, values }: { id: string; action: ReviewAction; values: ReviewFormValue }) => {
+    mutationFn: async ({ id, action, values, rowVersion }: { id: string; action: ReviewAction; values: ReviewFormValue; rowVersion: string }) => {
       const reason = values.reason?.trim() ?? ''
       const amount = values.amount ?? 0
 
       switch (action) {
-        case 'approve': return conversionsApi.approve(id, { note: values.note?.trim() || null })
-        case 'reject': return conversionsApi.reject(id, { reason })
-        case 'fraud': return conversionsApi.markFraud(id, { reason })
-        case 'cancel': return conversionsApi.cancel(id, { reason })
-        case 'refund': return conversionsApi.refund(id, { refundAmount: amount, reason })
-        case 'adjustRevenue': return conversionsApi.adjustRevenue(id, { amount, reason })
-        case 'adjustSaleAmount': return conversionsApi.adjustSaleAmount(id, { amount, reason })
+        case 'approve': return conversionsApi.approve(id, { note: values.note?.trim() || null, rowVersion })
+        case 'reject': return conversionsApi.reject(id, { reason, rowVersion })
+        case 'fraud': return conversionsApi.markFraud(id, { reason, rowVersion })
+        case 'cancel': return conversionsApi.cancel(id, { reason, rowVersion })
+        case 'refund': return conversionsApi.refund(id, { refundAmount: amount, reason, rowVersion })
+        case 'adjustRevenue': return conversionsApi.adjustRevenue(id, { amount, reason, rowVersion })
+        case 'adjustSaleAmount': return conversionsApi.adjustSaleAmount(id, { amount, reason, rowVersion })
       }
     },
     onSuccess: async () => {
-      message.success('Cập nhật conversion thành công.')
+      message.success('Cập nhật chuyển đổi thành công.')
       closeReviewModal()
       setDetailConversion(null)
       await queryClient.invalidateQueries({ queryKey: ['conversions'] })
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Cập nhật conversion thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Cập nhật chuyển đổi thất bại.')),
   })
 
   const bulkApproveMutation = useMutation({
-    mutationFn: (conversionIds: string[]) => conversionsApi.bulkApprove({ conversionIds, note: 'Duyệt hàng loạt từ giao diện' }),
+    mutationFn: (conversionIds: string[]) => conversionsApi.bulkApprove({ conversionIds, note: 'Duyệt hàng loạt từ giao diện', rowVersions: Object.fromEntries(conversionIds.map((id) => [id, selectedVersions[id]])) }),
     onSuccess: async () => {
-      message.success('Duyệt hàng loạt conversion thành công.')
+      message.success('Duyệt hàng loạt chuyển đổi thành công.')
       setSelectedRowKeys([])
+      setSelectedVersions({})
       await queryClient.invalidateQueries({ queryKey: ['conversions'] })
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Duyệt hàng loạt thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Duyệt hàng loạt thất bại.')),
   })
 
   const campaignOptions = campaignsQuery.data?.items.map((campaign) => ({
@@ -178,7 +182,7 @@ export function ConversionsPage() {
 
   const submitReview = (values: ReviewFormValue) => {
     if (!reviewConversion) return
-    actionMutation.mutate({ id: reviewConversion.id, action: reviewAction, values })
+    actionMutation.mutate({ id: reviewConversion.id, action: reviewAction, values, rowVersion: reviewConversion.rowVersion })
   }
 
   const actionButtons = (row: ConversionView) => (
@@ -195,7 +199,7 @@ export function ConversionsPage() {
       )}
       {canRunAction(row.status, 'fraud') && (
         <PermissionGuard permissions={['conversions.mark-fraud']}>
-          <Button danger icon={<WarningOutlined />} onClick={() => openReviewModal(row, 'fraud')}>Fraud</Button>
+          <Button danger icon={<WarningOutlined />} onClick={() => openReviewModal(row, 'fraud')}>Gian lận</Button>
         </PermissionGuard>
       )}
       {canRunAction(row.status, 'cancel') && (
@@ -233,7 +237,7 @@ export function ConversionsPage() {
         </Space>
       ),
     },
-    { title: 'Campaign ID', dataIndex: 'campaignId', ellipsis: true, width: 220 },
+    { title: 'Mã chiến dịch', dataIndex: 'campaignId', ellipsis: true, width: 220 },
     {
       title: 'Giá trị đơn', dataIndex: 'orderAmount', align: 'right', width: 140,
       render: (value: number, row) => `${moneyFormatter.format(value)} ${row.currency}`,
@@ -277,8 +281,8 @@ export function ConversionsPage() {
     <>
       <div className="dashboard-toolbar">
         <div>
-          <h1 className="page-title">Conversion Review</h1>
-          <p className="page-subtitle">Advertiser kiểm tra, duyệt, từ chối, đánh dấu gian lận, hủy, hoàn tiền và điều chỉnh conversion.</p>
+          <h1 className="page-title">Kiểm duyệt chuyển đổi</h1>
+          <p className="page-subtitle">Kiểm tra, duyệt, từ chối hoặc điều chỉnh giá trị chuyển đổi và xử lý các đơn hàng cần rà soát.</p>
         </div>
         <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={() => conversionsQuery.refetch()} loading={conversionsQuery.isFetching}>Tải lại</Button>
@@ -296,6 +300,7 @@ export function ConversionsPage() {
         </Space>
       </div>
 
+      {conversionsQuery.isError && <QueryError onRetry={() => conversionsQuery.refetch()} />}
       <Card style={{ marginTop: 16 }}>
         <Space wrap>
           <Input
@@ -341,7 +346,7 @@ export function ConversionsPage() {
           }}
           rowSelection={{
             selectedRowKeys,
-            onChange: setSelectedRowKeys,
+            onChange: (keys, rows) => { setSelectedRowKeys(keys); setSelectedVersions(Object.fromEntries(rows.map((row) => [row.id, row.rowVersion]))) },
             getCheckboxProps: (record) => ({ disabled: record.status !== 'Pending' }),
           }}
           pagination={{
@@ -372,7 +377,7 @@ export function ConversionsPage() {
             </Form.Item>
           ) : (
             <Form.Item label="Lý do" name="reason" rules={[{ required: true, whitespace: true, message: 'Nhập lý do xử lý' }]}>
-              <Input.TextArea rows={3} placeholder="Lý do thay đổi conversion" maxLength={500} showCount />
+              <Input.TextArea rows={3} placeholder="Lý do thay đổi chuyển đổi" maxLength={500} showCount />
             </Form.Item>
           )}
           {showAmount && (
@@ -394,7 +399,7 @@ export function ConversionsPage() {
       </Modal>
 
       <Modal
-        title="Chi tiết conversion"
+        title="Chi tiết chuyển đổi"
         open={Boolean(detailConversion)}
         onCancel={() => setDetailConversion(null)}
         footer={<Button onClick={() => setDetailConversion(null)}>Đóng</Button>}
@@ -402,9 +407,9 @@ export function ConversionsPage() {
       >
         {detailConversion && (
           <Descriptions bordered column={1} size="middle">
-            <Descriptions.Item label="Order ID">{detailConversion.orderId}</Descriptions.Item>
-            <Descriptions.Item label="Campaign ID">{detailConversion.campaignId}</Descriptions.Item>
-            <Descriptions.Item label="Click ID">{detailConversion.clickId ?? 'Không có'}</Descriptions.Item>
+            <Descriptions.Item label="Mã đơn hàng">{detailConversion.orderId}</Descriptions.Item>
+            <Descriptions.Item label="Mã chiến dịch">{detailConversion.campaignId}</Descriptions.Item>
+            <Descriptions.Item label="Mã lượt nhấp">{detailConversion.clickId ?? 'Không có'}</Descriptions.Item>
             <Descriptions.Item label="Giá trị đơn hàng">{moneyFormatter.format(detailConversion.orderAmount)} {detailConversion.currency}</Descriptions.Item>
             <Descriptions.Item label="Hoa hồng">{moneyFormatter.format(detailConversion.commissionAmount)} {detailConversion.currency}</Descriptions.Item>
             <Descriptions.Item label="Tổng tiền đã hoàn">{moneyFormatter.format(detailConversion.refundedAmount)} {detailConversion.currency}</Descriptions.Item>
@@ -429,9 +434,9 @@ export function ConversionsPage() {
                   pagination={false}
                   dataSource={detailConversion.items}
                   columns={[
-                    { title: 'SKU', dataIndex: 'sku' },
+                    { title: 'Mã hàng', dataIndex: 'sku' },
                     { title: 'Sản phẩm', dataIndex: 'productName' },
-                    { title: 'SL', dataIndex: 'quantity', align: 'right' },
+                    { title: 'Số lượng', dataIndex: 'quantity', align: 'right' },
                     { title: 'Đơn giá', dataIndex: 'unitPrice', align: 'right', render: (value: number) => moneyFormatter.format(value) },
                     { title: 'Giảm giá', dataIndex: 'discountAmount', align: 'right', render: (value: number) => moneyFormatter.format(value) },
                     { title: 'Thành tiền', dataIndex: 'lineAmount', align: 'right', render: (value: number) => moneyFormatter.format(value) },

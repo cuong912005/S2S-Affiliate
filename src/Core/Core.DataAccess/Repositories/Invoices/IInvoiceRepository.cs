@@ -6,7 +6,9 @@ namespace S2S.Core.DataAccess.Repositories.Invoices;
 
 public interface IInvoiceRepository : IBaseRepository<InvoiceEntity, Guid>
 {
-    Task<InvoiceEntity?> GetByPublisherPeriodAsync(Guid publisherId, DateOnly periodFrom, DateOnly periodTo, CancellationToken cancellationToken = default);
+    Task LockPublisherAsync(Guid publisherId, IDbTransaction transaction, CancellationToken cancellationToken = default);
+    Task<InvoiceEntity?> GetForUpdateAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default);
+    Task<InvoiceEntity?> GetByPublisherPeriodAsync(Guid publisherId, DateOnly periodFrom, DateOnly periodTo, string currency, IDbTransaction transaction, CancellationToken cancellationToken = default);
 
     Task<int> ChangeStatusAsync(
         Guid invoiceId,

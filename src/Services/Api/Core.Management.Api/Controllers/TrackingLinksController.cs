@@ -18,6 +18,11 @@ public sealed class TrackingLinksController
 {
     private readonly ITrackingBusiness _trackingBusiness;
 
+    [HttpDelete("{id}")]
+    [AuthorizePermission(Permissions.TrackingLinks.Delete)]
+    public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken) =>
+        DeleteCoreAsync(id, rowVersion, cancellationToken);
+
     public TrackingLinksController(ITrackingBusiness trackingBusiness)
         : base(trackingBusiness)
     {
@@ -34,7 +39,7 @@ public sealed class TrackingLinksController
     }
 
     [HttpPut("{id}")]
-    [AuthorizePermission(Permissions.TrackingLinks.Disable)]
+    [AuthorizePermission(Permissions.TrackingLinks.Update)]
     public override Task<ActionResult<ApiResponse<object?>>> UpdateAsync(
         [FromRoute] Guid id,
         [FromBody] UpdateTrackingLinkRequest dto,
@@ -47,9 +52,10 @@ public sealed class TrackingLinksController
     [AuthorizePermission(Permissions.TrackingLinks.Disable)]
     public async Task<ActionResult<ApiResponse<object?>>> DisableAsync(
         [FromRoute] Guid id,
+        [FromBody] VersionedRequest request,
         CancellationToken cancellationToken)
     {
-        await _trackingBusiness.DisableAsync(id, cancellationToken);
+        await _trackingBusiness.DisableAsync(id, request.RowVersion, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Tat tracking link thanh cong."));
     }
 }

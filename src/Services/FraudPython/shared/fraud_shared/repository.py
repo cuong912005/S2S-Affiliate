@@ -66,7 +66,14 @@ class FraudRepository:
     @classmethod
     def from_environment(cls) -> "FraudRepository | None":
         database_url = os.getenv("DATABASE_URL")
+        if not database_url and os.getenv("FRAUD_REQUIRE_DATABASE", "false").lower() == "true":
+            raise ValueError("DATABASE_URL is required for this deployment")
         return cls(database_url) if database_url else None
+
+    def check_readiness(self) -> None:
+        with self._connect() as connection, connection.cursor() as cursor:
+            cursor.execute("select 1 from fraud_results limit 0")
+            cursor.execute("select 1 from fraud_model_versions limit 0")
 
     def _connect(self):
         import psycopg

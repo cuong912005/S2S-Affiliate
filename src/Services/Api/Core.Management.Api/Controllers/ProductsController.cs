@@ -28,6 +28,6 @@ public sealed class ProductsController(IProductDictionary dictionary)
 
     [HttpDelete("{id}")]
     [AuthorizePermission(Permissions.Products.Delete)]
-    public override Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, CancellationToken cancellationToken)
-        => base.DeleteAsync(id, cancellationToken);
+    public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken)
+        => DeleteCoreAsync(id, rowVersion, cancellationToken);
 }

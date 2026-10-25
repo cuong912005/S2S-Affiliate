@@ -10,8 +10,13 @@ import {
   SafetyCertificateOutlined,
   ShopOutlined,
   TeamOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  LogoutOutlined,
+  UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Button, Layout, Menu, Space, Tag, Typography } from 'antd'
+import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Space } from 'antd'
+import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../auth/useAuth'
@@ -64,46 +69,60 @@ export function DashboardLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const { currentUser, hasAnyPermission, logout } = useAuth()
+  const screens = Grid.useBreakpoint()
+  const isDesktop = Boolean(screens.lg)
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
   const visibleMenuItems = menuItems.filter((item) => hasAnyPermission(item.permissions))
   const selectedKey =
     visibleMenuItems.find((item) => location.pathname.startsWith(item.key) && item.key !== appRoutes.dashboard)?.key ??
     appRoutes.dashboard
   const initials = currentUser?.email.slice(0, 2).toUpperCase() ?? 'U'
+  const currentPage = visibleMenuItems.find((item) => item.key === selectedKey)?.label ?? 'Tổng quan'
 
   const handleLogout = () => {
     logout()
     navigate(appRoutes.login)
   }
 
+  const navigation = (
+    <>
+      <div className="app-logo">
+        <span className="app-logo-mark">S2S</span>
+        {(!collapsed || !isDesktop) && <div><strong>Affiliate</strong><span className="app-logo-caption">Tiếp thị liên kết</span></div>}
+      </div>
+      {(!collapsed || !isDesktop) && <div className="sidebar-section-label">KHÔNG GIAN LÀM VIỆC</div>}
+      <Menu theme="dark" mode="inline" selectedKeys={[selectedKey]} items={visibleMenuItems.map(({ key, icon, label }) => ({ key, icon, label }))} onClick={({ key }) => { navigate(key); setMobileOpen(false) }} />
+      {(!collapsed || !isDesktop) && <div className="sidebar-footer"><SafetyCertificateOutlined /><div><strong>Dữ liệu trong tầm tay</strong><span>Theo dõi hiệu quả mỗi ngày</span></div></div>}
+    </>
+  )
+
   return (
     <Layout className="app-shell">
-      <Sider width={248} breakpoint="lg" collapsedWidth="0" className="app-sidebar">
-        <div className="app-logo">
-          <span className="app-logo-mark">S2S</span>
-          <span>Affiliate</span>
-        </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          items={visibleMenuItems}
-          onClick={({ key }) => navigate(key)}
-        />
-      </Sider>
-      <Layout>
+      <a className="skip-link" href="#main-content">Đến nội dung chính</a>
+      {isDesktop && <Sider width={244} collapsedWidth={80} collapsed={collapsed} className="app-sidebar">{navigation}</Sider>}
+      <Drawer title="Điều hướng" placement="left" size={280} open={!isDesktop && mobileOpen} onClose={() => setMobileOpen(false)} className="navigation-drawer">{navigation}</Drawer>
+      <Layout className="app-main">
         <Header className="app-header">
-          <div>
-            <Typography.Text strong>Bảng điều khiển quản trị</Typography.Text>
-            <div className="muted-text">{currentUser?.email}</div>
-          </div>
-          <Space>
+          <Space size={14} className="header-context">
+            <Button type="text" aria-label={isDesktop ? (collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng') : 'Mở menu điều hướng'} icon={isDesktop && !collapsed ? <MenuFoldOutlined /> : <MenuUnfoldOutlined />} onClick={() => isDesktop ? setCollapsed(!collapsed) : setMobileOpen(true)} />
+            <div><span className="header-eyebrow">Không gian làm việc</span><strong className="header-page-name">{currentPage}</strong></div>
+          </Space>
+          <Space size={16}>
             <NotificationBell />
-            <Tag color="blue">{displayLabel(roleLabels, currentUser?.role)}</Tag>
-            <Avatar style={{ backgroundColor: '#2563eb' }}>{initials}</Avatar>
-            <Button onClick={handleLogout}>Đăng xuất</Button>
+            <Dropdown trigger={['click']} menu={{ items: [
+              { key: 'profile', icon: <UserOutlined />, label: 'Hồ sơ & cài đặt', onClick: () => navigate(appRoutes.profile) },
+              { type: 'divider' },
+              { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', onClick: handleLogout },
+            ] }}>
+              <button className="account-button" aria-label="Mở menu tài khoản">
+                <Avatar style={{ backgroundColor: '#d9f0e9', color: '#0f766e' }}>{initials}</Avatar>
+                <span className="account-details"><strong>{currentUser?.email}</strong><span>{displayLabel(roleLabels, currentUser?.role)}</span></span>
+              </button>
+            </Dropdown>
           </Space>
         </Header>
-        <Content className="app-content">
+        <Content className="app-content" id="main-content" tabIndex={-1}>
           <Outlet />
         </Content>
       </Layout>

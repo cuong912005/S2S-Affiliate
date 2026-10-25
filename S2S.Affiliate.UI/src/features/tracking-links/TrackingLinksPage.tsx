@@ -1,3 +1,5 @@
+import { QueryError } from '../../shared/components/QueryError'
+import { errorMessage } from '../../shared/utils/errors'
 import {
   CopyOutlined,
   EditOutlined,
@@ -86,7 +88,7 @@ export function TrackingLinksPage() {
       closeModal()
       await invalidateTrackingLinks()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Tạo liên kết theo dõi thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Tạo liên kết theo dõi thất bại.')),
   })
 
   const updateMutation = useMutation({
@@ -97,16 +99,16 @@ export function TrackingLinksPage() {
       closeModal()
       await invalidateTrackingLinks()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Cập nhật liên kết theo dõi thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Cập nhật liên kết theo dõi thất bại.')),
   })
 
   const disableMutation = useMutation({
-    mutationFn: (id: string) => trackingLinksApi.disable(id),
+    mutationFn: (row: TrackingLinkView) => trackingLinksApi.disable(row.id, row.rowVersion),
     onSuccess: async () => {
       message.success('Tắt liên kết theo dõi thành công.')
       await invalidateTrackingLinks()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Tắt liên kết theo dõi thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Tắt liên kết theo dõi thất bại.')),
   })
 
   const campaignOptions =
@@ -145,6 +147,7 @@ export function TrackingLinksPage() {
       updateMutation.mutate({
         id: editingLink.id,
         request: {
+          rowVersion: editingLink.rowVersion,
           source: values.source || null,
           subId: values.subId || null,
           status: values.status,
@@ -167,7 +170,7 @@ export function TrackingLinksPage() {
 
   const columns: ColumnsType<TrackingLinkView> = [
     {
-      title: 'Tracking link',
+      title: 'Mã theo dõi',
       dataIndex: 'trackingCode',
       render: (value: string, row) => (
         <Space direction="vertical" size={0}>
@@ -184,12 +187,12 @@ export function TrackingLinksPage() {
       render: (value: string) => (
         <Space.Compact style={{ width: '100%' }}>
           <Input value={value} readOnly />
-          <Button icon={<CopyOutlined />} onClick={() => copyText(value, 'tracking URL')} />
+          <Button aria-label="Sao chép liên kết theo dõi" icon={<CopyOutlined />} onClick={() => copyText(value, 'liên kết theo dõi')} />
         </Space.Compact>
       ),
     },
     {
-      title: 'Campaign ID',
+      title: 'Mã chiến dịch',
       dataIndex: 'campaignId',
       width: 260,
       ellipsis: true,
@@ -212,7 +215,7 @@ export function TrackingLinksPage() {
       width: 220,
       render: (_value, row) => (
         <Space wrap>
-          <PermissionGuard permissions={['tracking-links.disable']}>
+          <PermissionGuard permissions={['tracking-links.update']}>
             <Button icon={<EditOutlined />} onClick={() => openEditModal(row)}>
               Sửa
             </Button>
@@ -223,7 +226,7 @@ export function TrackingLinksPage() {
                 title="Tắt liên kết theo dõi?"
                 okText="Đồng ý"
                 cancelText="Hủy"
-                onConfirm={() => disableMutation.mutate(row.id)}
+                onConfirm={() => disableMutation.mutate(row)}
               >
                 <Button danger icon={<StopOutlined />} loading={disableMutation.isPending}>
                   Tắt
@@ -248,7 +251,7 @@ export function TrackingLinksPage() {
       <div className="dashboard-toolbar">
         <div>
           <h1 className="page-title">Quản lý liên kết theo dõi</h1>
-          <p className="page-subtitle">Nhà phân phối tạo liên kết theo dõi, sao chép URL và tắt link khi không còn sử dụng.</p>
+          <p className="page-subtitle">Nhà phân phối tạo liên kết theo dõi, sao chép URL và tắt liên kết khi không còn sử dụng.</p>
         </div>
         <Space wrap>
           <Button
@@ -266,11 +269,12 @@ export function TrackingLinksPage() {
         </Space>
       </div>
 
+      {trackingLinksQuery.isError && <QueryError onRetry={() => trackingLinksQuery.refetch()} />}
       <Card style={{ marginTop: 16 }}>
         <Space.Compact style={{ width: '100%', maxWidth: 560 }}>
           <Input
             allowClear
-            placeholder="Tìm theo mã tracking, nguồn hoặc chiến dịch"
+            placeholder="Tìm theo mã theo dõi, nguồn hoặc chiến dịch"
             prefix={<SearchOutlined />}
             value={search}
             onChange={(event) => {
@@ -332,7 +336,7 @@ export function TrackingLinksPage() {
             <Input placeholder="facebook, google, zalo..." />
           </Form.Item>
 
-          <Form.Item label="Sub ID" name="subId">
+          <Form.Item label="Mã phân nhóm" name="subId" extra="Dùng để phân biệt nhóm quảng cáo hoặc người giới thiệu.">
             <Input placeholder="adset-01, creator-02..." />
           </Form.Item>
 

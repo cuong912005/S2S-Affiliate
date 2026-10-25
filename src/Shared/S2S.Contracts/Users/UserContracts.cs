@@ -1,4 +1,5 @@
 using S2S.SharedKernel.Enums;
+using S2S.Contracts.Common;
 
 namespace S2S.Contracts.Users;
 
@@ -10,9 +11,9 @@ public sealed record CreateUserRequest(
 
 public sealed record UpdateUserRequest(
     string? DisplayName,
-    UserStatus Status);
+    UserStatus Status) : VersionedRequest;
 
-public sealed record UpdateUserRolesRequest(SystemRole Role);
+public sealed record UpdateUserRolesRequest(SystemRole Role) : VersionedRequest;
 
 public sealed record UserView(
     Guid Id,
@@ -22,7 +23,7 @@ public sealed record UserView(
     UserStatus Status,
     int FailedLoginCount,
     DateTime? LockedUntil,
-    DateTime CreatedAt);
+    DateTime CreatedAt) : VersionedView;
 
 public sealed record UserProfileView(
     Guid Id,
@@ -31,25 +32,25 @@ public sealed record UserProfileView(
     string? PhoneNumber,
     string? CompanyName,
     SystemRole Role,
-    DateTime? LastLoginAt);
+    DateTime? LastLoginAt) : VersionedView;
 
 public sealed record UpdateUserProfileRequest(
     string? DisplayName,
     string? PhoneNumber,
-    string? CompanyName);
+    string? CompanyName) : VersionedRequest;
 
 public sealed record UserSettingsView(
     string Locale,
     string Timezone,
     bool EmailNotificationsEnabled,
     bool WeeklyReportEnabled,
-    bool ProductUpdatesEnabled);
+    bool ProductUpdatesEnabled) : VersionedView;
 
 public sealed record UpdateUserSettingsRequest(
     string Locale,
     string Timezone,
     bool EmailNotificationsEnabled,
     bool WeeklyReportEnabled,
-    bool ProductUpdatesEnabled);
+    bool ProductUpdatesEnabled) : VersionedRequest;
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);

@@ -6,3 +6,6 @@ coverage
 npm-debug.log
 Dockerfile
 README.md
+.pytest_cache
+.pytest*
+.venv*

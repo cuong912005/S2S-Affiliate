@@ -11,3 +11,16 @@ artifacts/
 .env
 *.user
 *.suo
+
+.venv*/
+.pytest*/
+.dotnet-cli-home/
+**/node_modules/
+docs/
+.env.*
+**/.env
+**/.env.*
+**/.pytest*/
+**/.venv*/
+S2S.Affiliate.UI/
+tests/fraud_python/data/external/

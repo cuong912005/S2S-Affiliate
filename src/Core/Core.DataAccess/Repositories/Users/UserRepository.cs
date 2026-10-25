@@ -54,7 +54,8 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
                 refresh_token_hash = @refreshTokenHash,
                 refresh_token_expires_at = @refreshTokenExpiresAt,
                 last_login_at = @lastLoginAt,
-                updated_at = @lastLoginAt
+                updated_at = @lastLoginAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @userId
             """;
 
@@ -77,7 +78,8 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             set failed_login_count = @failedLoginCount,
                 locked_until = @lockedUntil,
                 status = @status,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @userId
             """;
 
@@ -96,7 +98,8 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             set refresh_token_hash = null,
                 refresh_token_expires_at = null,
                 token_version = token_version + 1,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @userId
             """;
 
@@ -109,7 +112,8 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             update users
             set role = @role,
                 token_version = token_version + 1,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @userId
             """;
 
@@ -123,7 +127,8 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             set status = @status,
                 locked_until = @lockedUntil,
                 token_version = token_version + 1,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @userId
             """;
 
@@ -137,7 +142,8 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             set display_name = @displayName,
                 phone_number = @phoneNumber,
                 company_name = @companyName,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @userId and is_deleted = false
             """;
 
@@ -152,7 +158,8 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
                 refresh_token_hash = null,
                 refresh_token_expires_at = null,
                 token_version = token_version + 1,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @userId and is_deleted = false
             """;
 

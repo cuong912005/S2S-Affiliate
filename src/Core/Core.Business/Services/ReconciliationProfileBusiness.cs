@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using S2S.Contracts.Reconciliations;
 using S2S.Core.Business.Contexts;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.DataAccess.Repositories.Audit;
 using S2S.Core.DataAccess.Repositories.Reconciliations;
@@ -42,6 +43,7 @@ public sealed class ReconciliationProfileBusiness(
     {
         var entity = await repository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("profile_not_found", "Khong tim thay mau import.");
         if (userContext.Role == nameof(SystemRole.Advertiser) && entity.AdvertiserId != userContext.UserId) throw DomainException.NotFound("profile_not_found", "Khong tim thay mau import.");
+        ConcurrencyGuard.EnsureCurrent(entity, request.RowVersion);
         Validate(request);
         var before = ToView(entity);
         Map(entity, request); entity.Version++; entity.UpdatedBy = userContext.UserId;
@@ -88,5 +90,5 @@ public sealed class ReconciliationProfileBusiness(
             CorrelationId = userContext.CorrelationId, CreatedAt = DateTime.UtcNow, CreatedBy = userContext.UserId
         }, transaction, cancellationToken);
 
-    private static ReconciliationProfileView ToView(ReconciliationProfileEntity x) => new(x.Id, x.AdvertiserId, x.Name, JsonSerializer.Deserialize<Dictionary<string,string>>(x.MappingJson) ?? [], JsonSerializer.Deserialize<Dictionary<string,string>>(x.StatusMappingJson) ?? [], x.Timezone, x.Culture, x.AmountTolerance, x.HeaderRow, x.SheetName, x.Version, x.IsActive);
+    private static ReconciliationProfileView ToView(ReconciliationProfileEntity x) => new(x.Id, x.AdvertiserId, x.Name, JsonSerializer.Deserialize<Dictionary<string,string>>(x.MappingJson) ?? [], JsonSerializer.Deserialize<Dictionary<string,string>>(x.StatusMappingJson) ?? [], x.Timezone, x.Culture, x.AmountTolerance, x.HeaderRow, x.SheetName, x.Version, x.IsActive) { RowVersion = ConcurrencyGuard.Encode(x.RowVersion) };
 }

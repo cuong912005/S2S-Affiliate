@@ -13,10 +13,10 @@ os.environ["LLM_ENABLED"] = "false"
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY_ROOT / "src/Services/FraudPython/shared"))
-sys.path.insert(0, str(REPOSITORY_ROOT / "src/Services/FraudPython/fraud-api/app"))
+sys.path.insert(0, str(REPOSITORY_ROOT / "src/Services/FraudPython/fraud-api"))
 
 from fastapi.testclient import TestClient
-from main import app
+from app.main import app
 from fraud_shared.evaluator import FraudEvaluator
 from fraud_shared.feature_engine import CompositeFeatureProvider, FeatureExtractor
 from fraud_shared.models import FraudEvaluationRequest, FraudRuleSnapshot
@@ -24,8 +24,8 @@ from fraud_shared.repository import CachedRuleProvider
 from fraud_shared.rule_engine import RuleEngine
 
 
-def test_fraud_api_evaluates_core_rules_end_to_end() -> None:
-    client = TestClient(app)
+def test_fraud_api_evaluates_core_rules_end_to_end(authenticated_fraud_client) -> None:
+    client = authenticated_fraud_client
     payload = {
         "objectType": "conversion",
         "objectId": "11111111-1111-1111-1111-111111111111",
@@ -42,8 +42,8 @@ def test_fraud_api_evaluates_core_rules_end_to_end() -> None:
     assert response.json()["matchedRules"] == ["High Order Amount"]
 
 
-def test_fraud_rules_endpoint_returns_active_default_rules() -> None:
-    client = TestClient(app)
+def test_fraud_rules_endpoint_returns_active_default_rules(authenticated_fraud_client) -> None:
+    client = authenticated_fraud_client
 
     response = client.get("/api/v1/fraud/rules")
 
@@ -52,8 +52,8 @@ def test_fraud_rules_endpoint_returns_active_default_rules() -> None:
     assert all(rule["status"] == "Active" for rule in response.json())
 
 
-def test_fraud_api_rejects_unknown_object_type() -> None:
-    client = TestClient(app)
+def test_fraud_api_rejects_unknown_object_type(authenticated_fraud_client) -> None:
+    client = authenticated_fraud_client
 
     response = client.post(
         "/api/v1/fraud/evaluate",

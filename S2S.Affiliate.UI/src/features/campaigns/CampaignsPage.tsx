@@ -1,3 +1,5 @@
+import { QueryError } from '../../shared/components/QueryError'
+import { errorMessage } from '../../shared/utils/errors'
 import {
   CheckCircleOutlined,
   CopyOutlined,
@@ -76,7 +78,7 @@ const moneyFormatter = new Intl.NumberFormat('vi-VN', {
   maximumFractionDigits: 0,
 })
 
-function toCampaignRequest(values: CampaignFormValue): CreateCampaignRequest | UpdateCampaignRequest {
+function toCampaignRequest(values: CampaignFormValue): Omit<UpdateCampaignRequest, 'rowVersion'> {
   return {
     name: values.name,
     landingUrl: values.landingUrl,
@@ -128,7 +130,7 @@ export function CampaignsPage() {
       closeCampaignModal()
       await invalidateCampaigns()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Tạo chiến dịch thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Tạo chiến dịch thất bại.')),
   })
 
   const updateMutation = useMutation({
@@ -138,27 +140,27 @@ export function CampaignsPage() {
       closeCampaignModal()
       await invalidateCampaigns()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Cập nhật chiến dịch thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Cập nhật chiến dịch thất bại.')),
   })
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, action }: { id: string; action: CampaignAction }) => {
+    mutationFn: ({ id, action, rowVersion }: { id: string; action: CampaignAction; rowVersion: string }) => {
       if (action === 'activate') {
-        return campaignsApi.activate(id)
+        return campaignsApi.activate(id, rowVersion)
       }
 
       if (action === 'pause') {
-        return campaignsApi.pause(id)
+        return campaignsApi.pause(id, rowVersion)
       }
 
-      return campaignsApi.end(id)
+      return campaignsApi.end(id, rowVersion)
     },
     onSuccess: async (_data, variables) => {
       const text = variables.action === 'activate' ? 'Kích hoạt' : variables.action === 'pause' ? 'Tạm dừng' : 'Kết thúc'
       message.success(`${text} chiến dịch thành công.`)
       await invalidateCampaigns()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Đổi trạng thái chiến dịch thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Đổi trạng thái chiến dịch thất bại.')),
   })
 
   const commissionMutation = useMutation({
@@ -169,17 +171,18 @@ export function CampaignsPage() {
       closeCommissionModal()
       await invalidateCampaigns()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Cập nhật hoa hồng thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Cập nhật hoa hồng thất bại.')),
   })
 
   const rotateMutation = useMutation({
-    mutationFn: (id: string) => campaignsApi.rotatePostbackCredential(id),
-    onSuccess: (result) => {
+    mutationFn: (row: CampaignView) => campaignsApi.rotatePostbackCredential(row.id, row.rowVersion),
+    onSuccess: async (result) => {
+      await invalidateCampaigns()
       setCredential(result)
       setIsCredentialModalOpen(true)
-      message.success('Tạo lại thông tin postback thành công.')
+      message.success('Tạo lại thông tin kết nối chuyển đổi thành công.')
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Tạo lại thông tin postback thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Tạo lại thông tin kết nối chuyển đổi thất bại.')),
   })
 
   const openCreateModal = () => {
@@ -231,7 +234,7 @@ export function CampaignsPage() {
     if (editingCampaign) {
       updateMutation.mutate({
         id: editingCampaign.id,
-        request: baseRequest,
+        request: { ...baseRequest, rowVersion: editingCampaign.rowVersion },
       })
       return
     }
@@ -250,7 +253,7 @@ export function CampaignsPage() {
 
     commissionMutation.mutate({
       id: commissionCampaign.id,
-      request: values,
+      request: { ...values, rowVersion: commissionCampaign.rowVersion },
     })
   }
 
@@ -271,7 +274,7 @@ export function CampaignsPage() {
       ),
     },
     {
-      title: 'Landing URL',
+      title: 'Trang đích',
       dataIndex: 'landingUrl',
       width: 260,
       ellipsis: true,
@@ -299,8 +302,8 @@ export function CampaignsPage() {
       width: 210,
       render: (_value, row) => (
         <Space direction="vertical" size={0}>
-          <Typography.Text>{row.startDate}</Typography.Text>
-          <Typography.Text type="secondary">{row.endDate ?? 'Không giới hạn'}</Typography.Text>
+          <Typography.Text>{dayjs(row.startDate).format('DD/MM/YYYY')}</Typography.Text>
+          <Typography.Text type="secondary">{row.endDate ? dayjs(row.endDate).format('DD/MM/YYYY') : 'Không giới hạn'}</Typography.Text>
         </Space>
       ),
     },
@@ -324,7 +327,7 @@ export function CampaignsPage() {
             {row.status !== 'Active' ? (
               <Button
                 icon={<CheckCircleOutlined />}
-                onClick={() => statusMutation.mutate({ id: row.id, action: 'activate' })}
+                onClick={() => statusMutation.mutate({ id: row.id, action: 'activate', rowVersion: row.rowVersion })}
                 loading={statusMutation.isPending}
               >
                 Kích hoạt
@@ -333,7 +336,7 @@ export function CampaignsPage() {
             {row.status === 'Active' ? (
               <Button
                 icon={<PauseCircleOutlined />}
-                onClick={() => statusMutation.mutate({ id: row.id, action: 'pause' })}
+                onClick={() => statusMutation.mutate({ id: row.id, action: 'pause', rowVersion: row.rowVersion })}
                 loading={statusMutation.isPending}
               >
                 Tạm dừng
@@ -344,7 +347,7 @@ export function CampaignsPage() {
                 title="Kết thúc chiến dịch?"
                 okText="Đồng ý"
                 cancelText="Hủy"
-                onConfirm={() => statusMutation.mutate({ id: row.id, action: 'end' })}
+                onConfirm={() => statusMutation.mutate({ id: row.id, action: 'end', rowVersion: row.rowVersion })}
               >
                 <Button danger icon={<StopOutlined />} loading={statusMutation.isPending}>
                   Kết thúc
@@ -353,8 +356,8 @@ export function CampaignsPage() {
             ) : null}
           </PermissionGuard>
           <PermissionGuard permissions={['campaigns.update']}>
-            <Button icon={<KeyOutlined />} onClick={() => rotateMutation.mutate(row.id)} loading={rotateMutation.isPending}>
-              Postback
+            <Button icon={<KeyOutlined />} onClick={() => rotateMutation.mutate(row)} loading={rotateMutation.isPending}>
+              Kết nối chuyển đổi
             </Button>
           </PermissionGuard>
         </Space>
@@ -375,7 +378,7 @@ export function CampaignsPage() {
         <div>
           <h1 className="page-title">Quản lý chiến dịch</h1>
           <p className="page-subtitle">
-            Tạo chiến dịch, cập nhật landing URL, trạng thái, hoa hồng và thông tin postback cho nhà quảng cáo.
+            Tạo và quản lý chiến dịch, trang đích, hoa hồng và kết nối ghi nhận chuyển đổi.
           </p>
         </div>
         <Space wrap>
@@ -390,6 +393,7 @@ export function CampaignsPage() {
         </Space>
       </div>
 
+      {campaignsQuery.isError && <QueryError onRetry={() => campaignsQuery.refetch()} />}
       <Card style={{ marginTop: 16 }}>
         <Space.Compact style={{ width: '100%', maxWidth: 560 }}>
           <Input
@@ -442,18 +446,18 @@ export function CampaignsPage() {
           </Form.Item>
 
           <Form.Item
-            label="Landing URL"
+            label="Trang đích"
             name="landingUrl"
             rules={[
-              { required: true, message: 'Nhập landing URL' },
-              { type: 'url', message: 'Landing URL không hợp lệ' },
+              { required: true, message: 'Nhập địa chỉ trang đích' },
+              { type: 'url', message: 'Địa chỉ trang đích không hợp lệ' },
             ]}
           >
             <Input placeholder="https://shop.example.com/summer" />
           </Form.Item>
 
           <Form.Item label="Thời gian chạy" name="dateRange" rules={[{ required: true, message: 'Chọn thời gian' }]}>
-            <DatePicker.RangePicker allowEmpty={[false, true]} style={{ width: '100%' }} />
+            <DatePicker.RangePicker format="DD/MM/YYYY" allowEmpty={[false, true]} style={{ width: '100%' }} />
           </Form.Item>
 
           {!editingCampaign ? (
@@ -508,7 +512,7 @@ export function CampaignsPage() {
       </Modal>
 
       <Modal
-        title="Thông tin postback"
+        title="Thông tin kết nối chuyển đổi"
         open={isCredentialModalOpen}
         okText="Đã lưu"
         cancelButtonProps={{ style: { display: 'none' } }}
@@ -518,26 +522,26 @@ export function CampaignsPage() {
         {credential ? (
           <Space direction="vertical" style={{ width: '100%' }}>
             <Typography.Text type="secondary">
-              Thông tin này chỉ hiển thị sau khi tạo lại, nên lưu lại để server của nhà quảng cáo cấu hình postback.
+              Thông tin này chỉ hiển thị sau khi tạo lại. Hãy lưu để cấu hình kết nối ghi nhận chuyển đổi trên máy chủ của nhà quảng cáo.
             </Typography.Text>
             <Input
-              addonBefore="Campaign code"
+              addonBefore="Mã chiến dịch"
               value={credential.campaignCode}
               readOnly
-              suffix={<CopyOutlined onClick={() => copyText(credential.campaignCode, 'campaign code')} />}
+              suffix={<CopyOutlined onClick={() => copyText(credential.campaignCode, 'mã chiến dịch')} />}
             />
             <Input
-              addonBefore="API key"
+              addonBefore="Khóa API"
               value={credential.apiKey}
               readOnly
-              suffix={<CopyOutlined onClick={() => copyText(credential.apiKey, 'API key')} />}
+              suffix={<CopyOutlined onClick={() => copyText(credential.apiKey, 'khóa API')} />}
             />
             <Input.Password
-              addonBefore="Secret"
+              addonBefore="Khóa bí mật"
               value={credential.secret}
               readOnly
               visibilityToggle
-              suffix={<CopyOutlined onClick={() => copyText(credential.secret, 'secret')} />}
+              suffix={<CopyOutlined onClick={() => copyText(credential.secret, 'khóa bí mật')} />}
             />
             <Typography.Text type="secondary">Tạo lại lúc: {new Date(credential.rotatedAt).toLocaleString('vi-VN')}</Typography.Text>
           </Space>

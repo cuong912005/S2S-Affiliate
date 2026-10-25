@@ -7,9 +7,9 @@ public interface IUserBusiness : IBaseBusiness<UserEntity, Guid, CreateUserReque
 {
     Task ChangeRoleAsync(Guid userId, UpdateUserRolesRequest request, CancellationToken cancellationToken = default);
 
-    Task LockAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task LockAsync(Guid userId, string? rowVersion, CancellationToken cancellationToken = default);
 
-    Task UnlockAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task UnlockAsync(Guid userId, string? rowVersion, CancellationToken cancellationToken = default);
 
     Task<UserProfileView> GetMyProfileAsync(CancellationToken cancellationToken = default);
 

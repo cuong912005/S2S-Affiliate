@@ -45,7 +45,8 @@ public sealed class TrackingLinkRepository : BaseRepository<TrackingLinkEntity, 
         const string sql = """
             update tracking_links
             set status = @status,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @trackingLinkId
             """;
 

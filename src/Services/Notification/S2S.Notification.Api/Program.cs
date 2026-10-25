@@ -1,6 +1,7 @@
 using Confluent.Kafka;
 using Npgsql;
 using S2S.Infrastructure.Logging;
+using S2S.Infrastructure.Kafka;
 using S2S.Infrastructure.Middleware;
 using S2S.Notification.Api.Consumers;
 using S2S.Notification.Api.Hubs;
@@ -16,7 +17,8 @@ Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
 var databaseConnection = builder.Configuration.GetConnectionString("CoreDatabase")
     ?? throw new InvalidOperationException("ConnectionStrings:CoreDatabase is required.");
 builder.Services.AddSingleton(NpgsqlDataSource.Create(databaseConnection));
-builder.Services.AddScoped<NotificationRepository>();
+// Stateless repository shares the thread-safe data source and opens a connection per operation.
+builder.Services.AddSingleton<NotificationRepository>();
 builder.Services.AddSingleton<NotificationRuleCatalog>();
 builder.Services.AddSingleton<NotificationRuleEvaluator>();
 builder.Services.AddSingleton<NotificationTemplateRenderer>();
@@ -47,19 +49,19 @@ var kafkaBootstrapServers = builder.Configuration["Kafka:BootstrapServers"];
 if (!string.IsNullOrWhiteSpace(kafkaBootstrapServers))
 {
     builder.Services.AddSingleton<IConsumer<string, string>>(_ =>
-        new ConsumerBuilder<string, string>(new ConsumerConfig
+        new ConsumerBuilder<string, string>(KafkaSecurityConfig.Apply(new ConsumerConfig
         {
             BootstrapServers = kafkaBootstrapServers,
             GroupId = "s2s-notification-service-v1",
             AutoOffsetReset = AutoOffsetReset.Earliest,
             EnableAutoCommit = false
-        }).Build());
+        }, builder.Configuration)).Build());
     builder.Services.AddSingleton<IProducer<string, string>>(_ =>
-        new ProducerBuilder<string, string>(new ProducerConfig
+        new ProducerBuilder<string, string>(KafkaSecurityConfig.Apply(new ProducerConfig
         {
             BootstrapServers = kafkaBootstrapServers,
             Acks = Acks.All
-        }).Build());
+        }, builder.Configuration)).Build());
     builder.Services.AddHostedService<NotificationConsumerWorker>();
 }
 

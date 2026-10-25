@@ -1,0 +1,20 @@
+using Microsoft.AspNetCore.Authorization;
+
+namespace S2S.Security.Authorization;
+
+public sealed record PermissionRequirement(string Permission) : IAuthorizationRequirement;
+
+public sealed class PermissionHandler : AuthorizationHandler<PermissionRequirement>
+{
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
+    {
+        // Roles never bypass permission claims, including Admin.
+        if (context.User.Identity?.IsAuthenticated == true
+            && context.User.HasClaim("permission", requirement.Permission))
+        {
+            context.Succeed(requirement);
+        }
+
+        return Task.CompletedTask;
+    }
+}

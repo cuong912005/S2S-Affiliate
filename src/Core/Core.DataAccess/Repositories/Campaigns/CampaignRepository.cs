@@ -32,6 +32,25 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
             cancellationToken: cancellationToken);
     }
 
+    public async Task<S2S.SharedKernel.Results.PagedResult<CampaignEntity>> GetPublisherCatalogAsync(
+        S2S.SharedKernel.Filtering.QueryFilter filter, CancellationToken cancellationToken = default)
+    {
+        // A catalog has a fixed public scope; caller filters cannot broaden it.
+        const string predicate = """
+            from vw_core_campaigns
+            where is_deleted = false and status = @status
+              and start_date <= @today and (end_date is null or end_date >= @today)
+              and (@search is null or name ilike @search or campaign_code ilike @search)
+            """;
+        var page = Math.Max(1, filter.PageIndex);
+        var size = Math.Clamp(filter.PageSize, 1, 200);
+        var parameters = new { status = CampaignStatus.Active, today = DateOnly.FromDateTime(DateTime.UtcNow),
+            search = string.IsNullOrWhiteSpace(filter.Search) ? null : $"%{filter.Search.Trim()}%", limit = size, offset = (page - 1) * size };
+        var rows = await _dbExecutor.QueryAsync<CampaignEntity>("select * " + predicate + " order by name, id limit @limit offset @offset", parameters, cancellationToken: cancellationToken);
+        var total = await _dbExecutor.QuerySingleAsync<long>("select count(*) " + predicate, parameters, cancellationToken: cancellationToken);
+        return new(rows, page, size, total);
+    }
+
     public Task<IReadOnlyList<CampaignEntity>> GetByAdvertiserAsync(Guid advertiserId, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -61,7 +80,8 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
         const string sql = """
             update campaigns
             set status = @status,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @campaignId
             """;
 
@@ -79,7 +99,8 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
             update campaigns
             set commission_type = @commissionType,
                 commission_value = @commissionValue,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @campaignId
             """;
 
@@ -101,7 +122,8 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
             update campaigns
             set postback_api_key_hash = @apiKeyHash,
                 postback_secret = @secret,
-                updated_at = @updatedAt
+                updated_at = @updatedAt,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @campaignId
             """;
 

@@ -1,8 +1,10 @@
+import { errorMessage } from '../../shared/utils/errors'
 import { BellOutlined, UndoOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Card, Select, Space, Switch, Table, Tag, Typography } from 'antd'
 
 import { notificationApi, type NotificationRule } from '../../api/notificationApi'
+import { QueryError } from '../../shared/components/QueryError'
 
 export function NotificationRulesCard() {
   const { message } = App.useApp()
@@ -15,7 +17,7 @@ export function NotificationRulesCard() {
       message.success('Đã lưu quy tắc thông báo.')
       await queryClient.invalidateQueries({ queryKey: ['notification-rules'] })
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Không thể lưu quy tắc.'),
+    onError: (error) => message.error(errorMessage(error, 'Không thể lưu quy tắc.')),
   })
   const resetMutation = useMutation({
     mutationFn: notificationApi.resetRule,
@@ -23,6 +25,7 @@ export function NotificationRulesCard() {
       message.success('Đã khôi phục quy tắc mặc định.')
       await queryClient.invalidateQueries({ queryKey: ['notification-rules'] })
     },
+    onError: (error) => message.error(errorMessage(error, 'Không thể khôi phục quy tắc.')),
   })
 
   const labels = new Map(catalogQuery.data?.map((item) => [item.scopeKey, item.displayName]))
@@ -35,11 +38,13 @@ export function NotificationRulesCard() {
       loading={rulesQuery.isLoading || catalogQuery.isLoading}
     >
       <Typography.Paragraph type="secondary">
-        Tắt realtime chỉ ẩn popup; thông báo vẫn nằm trong inbox. Thông báo bảo mật bắt buộc không thể tắt.
+        Tắt thông báo tức thời sẽ ẩn cửa sổ thông báo; bạn vẫn có thể xem trong danh sách thông báo. Thông báo bảo mật bắt buộc không thể tắt.
       </Typography.Paragraph>
+      {(rulesQuery.isError || catalogQuery.isError) && <QueryError onRetry={() => { void rulesQuery.refetch(); void catalogQuery.refetch() }} />}
       <Table
         rowKey={(rule) => `${rule.scopeType}:${rule.scopeKey}`}
         pagination={false}
+        scroll={{ x: 680 }}
         dataSource={rulesQuery.data ?? []}
         columns={[
           {
@@ -47,12 +52,12 @@ export function NotificationRulesCard() {
             render: (_, rule) => <Space>{labels.get(rule.scopeKey) ?? rule.scopeKey}{rule.isDefault && <Tag>Mặc định</Tag>}{rule.mandatory && <Tag color="red">Bắt buộc</Tag>}</Space>,
           },
           {
-            title: 'Inbox',
+            title: 'Trong ứng dụng',
             width: 90,
             render: (_, rule) => <Switch checked={rule.inAppEnabled} disabled={rule.mandatory} onChange={(checked) => update(rule, { inAppEnabled: checked, realtimeEnabled: checked ? rule.realtimeEnabled : false })} />,
           },
           {
-            title: 'Realtime',
+            title: 'Thông báo tức thời',
             width: 100,
             render: (_, rule) => <Switch checked={rule.realtimeEnabled} disabled={rule.mandatory || !rule.inAppEnabled} onChange={(checked) => update(rule, { realtimeEnabled: checked })} />,
           },

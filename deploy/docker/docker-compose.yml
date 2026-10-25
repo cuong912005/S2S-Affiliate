@@ -20,22 +20,29 @@ services:
       retries: 5
 
   postgres-core-init:
-    image: postgres:16-alpine
+    build:
+      context: ../..
+      dockerfile: deploy/docker/migration/Dockerfile
     container_name: s2s-postgres-core-init
     depends_on:
       postgres-core:
         condition: service_healthy
     environment:
+      MIGRATOR_CONNECTION_STRING: Host=postgres-core;Port=5432;Database=${POSTGRES_CORE_DB:-s2s_core};Username=${POSTGRES_USER:-s2s};Password=${POSTGRES_PASSWORD:-s2s_dev_password}
+      MIGRATION_APPLICATION_NAME: local-compose
+
+  postgres-core-seed:
+    image: postgres:16-alpine
+    container_name: s2s-postgres-core-seed
+    depends_on:
+      postgres-core-init:
+        condition: service_completed_successfully
+    environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:-s2s_dev_password}
     volumes:
-      - ../database:/database:ro
-    command: >
-      sh -c "for file in /database/00[1-7]_*.sql /database/01[1-9]_*.sql /database/02[0-9]_*.sql; do
-      echo applying $$file;
-      psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f $$file;
-      done;
-      echo applying /database/009_core_seed_demo_data.sql;
-      psql -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f /database/009_core_seed_demo_data.sql"
+      - ../database/009_core_seed_demo_data.sql:/database/seed.sql:ro
+    command: ["sh", "-ec", "psql -v ON_ERROR_STOP=1 -h postgres-core -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_CORE_DB:-s2s_core} -f /database/seed.sql"]
+    restart: "no"
 
   postgres-fraud:
     image: postgres:16-alpine
@@ -59,32 +66,37 @@ services:
     volumes:
       - ../database:/database:ro
     command: >
-      sh -c "until pg_isready -h postgres-fraud -U ${POSTGRES_USER:-s2s}; do sleep 2; done;
-      psql -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/008_fraud_detection.sql;
-      psql -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/010_fraud_seed_demo_data.sql;
+      sh -ec "until pg_isready -h postgres-fraud -U ${POSTGRES_USER:-s2s}; do sleep 2; done;
+      psql -v ON_ERROR_STOP=1 -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/008_fraud_detection.sql;
+      psql -v ON_ERROR_STOP=1 -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f /database/010_fraud_seed_demo_data.sql;
       for file in /database/fraud/*.sql; do
       echo applying $$file;
       psql -v ON_ERROR_STOP=1 -h postgres-fraud -U ${POSTGRES_USER:-s2s} -d ${POSTGRES_FRAUD_DB:-s2s_fraud} -f $$file;
       done"
 
   kafka-init:
-    image: bitnami/kafka:3.7
+    image: apache/kafka:3.9.1
     container_name: s2s-kafka-init
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
     command: >
-      sh -c "for topic in click.received conversion.created conversion.approved conversion.rejected conversion.fraud conversion.cancelled conversion.refunded conversion.adjusted fraud.evaluated fraud.rule.published fraud.model.activated fraud.policy.activated fraud.retry fraud.dead-letter reconciliation.read.requested reconciliation.read.completed reconciliation.compare.requested reconciliation.completed reconciliation.failed reconciliation.dead-letter invoice.generate.requested report.export.requested notification.requested notification.dead-letter; do
-        kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1;
+      sh -ec "for topic in click.received conversion.created conversion.approved conversion.rejected conversion.fraud conversion.cancelled conversion.refunded conversion.adjusted conversion.paid fraud.evaluated fraud.rule.published fraud.model.activated fraud.policy.activated fraud.retry fraud.dead-letter reconciliation.read.requested reconciliation.read.completed reconciliation.compare.requested reconciliation.completed reconciliation.failed reconciliation.dead-letter invoice.generate.requested report.export.requested notification.requested notification.dead-letter; do
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1;
+      done;
+      for topic in s2s.connect.configs s2s.connect.offsets s2s.connect.status; do
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$topic --partitions 1 --replication-factor 1 --config cleanup.policy=compact;
+        /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9092 --alter --entity-type topics --entity-name $$topic --add-config cleanup.policy=compact;
       done"
 
   debezium-connect:
     image: quay.io/debezium/connect:3.6.2.Final
     container_name: s2s-debezium-connect
     depends_on:
-      postgres-core-init:
+      postgres-core-seed:
         condition: service_completed_successfully
-      kafka:
-        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
       GROUP_ID: s2s-debezium-connect
@@ -105,12 +117,18 @@ services:
       CORE_DATABASE_NAME: ${POSTGRES_CORE_DB:-s2s_core}
     ports:
       - "8085:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/connectors >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   debezium-init:
     image: curlimages/curl:8.10.1
     container_name: s2s-debezium-init
     depends_on:
-      - debezium-connect
+      debezium-connect:
+        condition: service_healthy
     volumes:
       - ./debezium:/config:ro
     command:
@@ -140,9 +158,14 @@ services:
         ENTRY_DLL: Core.Tracking.Api.dll
     container_name: s2s-core-tracking-api
     depends_on:
-      - postgres-core-init
-      - redis
-      - kafka-init
+      postgres-core-seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+      logstash:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       SERVICE_NAME: core-tracking-api
@@ -163,9 +186,14 @@ services:
         ENTRY_DLL: Core.Postback.Api.dll
     container_name: s2s-core-postback-api
     depends_on:
-      - postgres-core-init
-      - redis
-      - kafka-init
+      postgres-core-seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+      logstash:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       SERVICE_NAME: core-postback-api
@@ -185,9 +213,14 @@ services:
         ENTRY_DLL: Core.Management.Api.dll
     container_name: s2s-core-management-api
     depends_on:
-      - postgres-core-init
-      - redis
-      - kafka-init
+      postgres-core-seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+      logstash:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       SERVICE_NAME: core-management-api
@@ -214,9 +247,14 @@ services:
         ENTRY_DLL: Core.Dashboard.Api.dll
     container_name: s2s-core-dashboard-api
     depends_on:
-      - postgres-core-init
-      - redis
-      - kafka-init
+      postgres-core-seed:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
+      logstash:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       SERVICE_NAME: core-dashboard-api
@@ -239,7 +277,7 @@ services:
         ENTRY_DLL: S2S.Notification.Api.dll
     container_name: s2s-notification-api
     depends_on:
-      postgres-core-init:
+      postgres-core-seed:
         condition: service_completed_successfully
       kafka-init:
         condition: service_completed_successfully
@@ -301,10 +339,14 @@ services:
         ENTRY_DLL: Core.Report.Worker.dll
     container_name: s2s-core-report-worker
     depends_on:
-      - postgres-core-init
-      - redis
-      - kafka-init
-      - minio
+      postgres-core-seed:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_started
+      redis:
+        condition: service_started
     environment:
       DOTNET_ENVIRONMENT: Development
       SERVICE_NAME: core-report-worker
@@ -322,12 +364,16 @@ services:
         ENTRY_DLL: Core.Reconciliation.Worker.dll
     container_name: s2s-core-reconciliation-worker
     depends_on:
-      - postgres-core-init
-      - kafka-init
-      - minio
+      postgres-core-seed:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_started
     environment:
       DOTNET_ENVIRONMENT: Development
       SERVICE_NAME: core-reconciliation-worker
+      ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       Kafka__BootstrapServers: kafka:9092
       ObjectStorage__Root: /data/reconciliation-objects
@@ -350,6 +396,7 @@ services:
       minio:
         condition: service_started
     environment:
+      AUTH_MANAGEMENT_URL: http://core-management-api:8080
       DATABASE_URL: postgresql://s2s:s2s_dev_password@postgres-fraud:5432/s2s_fraud
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       FRAUD_RULE_TOPIC: fraud.rule.published
@@ -422,27 +469,52 @@ services:
     volumes:
       - redis_data:/data
 
+  kafka-volume-init:
+    image: alpine:3.22
+    container_name: s2s-kafka-volume-init
+    user: root
+    volumes:
+      - kafka_data:/data
+    command: ["chown", "1000:1000", "/data"]
+    restart: "no"
+
   kafka:
-    image: bitnami/kafka:3.7
+    image: apache/kafka:3.9.1
     container_name: s2s-kafka
+    depends_on:
+      kafka-volume-init:
+        condition: service_completed_successfully
     ports:
       - "9092:9092"
       - "29092:29092"
     environment:
-      KAFKA_CFG_NODE_ID: 1
-      KAFKA_CFG_PROCESS_ROLES: broker,controller
-      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
-      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
-      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
-      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
-      ALLOW_PLAINTEXT_LISTENER: "yes"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
     volumes:
-      - kafka_data:/bitnami/kafka
+      - kafka_data:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
 
   minio:
-    image: minio/minio:latest
+    build:
+      context: ./minio
+      dockerfile: Dockerfile
+    image: s2s/minio:RELEASE.2025-10-15T17-29-55Z
     container_name: s2s-minio
     command: server /data --console-address ":9001"
     environment:
@@ -496,7 +568,7 @@ services:
     ports:
       - "5000:8080"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9600/_node/pipelines/main >/dev/null || exit 1"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && exec 4<>/dev/tcp/127.0.0.1/5044"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -516,6 +588,22 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.15.0
+    container_name: s2s-filebeat
+    user: root
+    environment:
+      DOCKER_API_VERSION: "1.44"
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    depends_on:
+      logstash:
+        condition: service_healthy
+    volumes:
+      - ./elk/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat_data:/usr/share/filebeat/data
 
   kibana-init:
     image: curlimages/curl:8.10.1
@@ -559,6 +647,16 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
 
+  frontend:
+    build:
+      context: ../../S2S.Affiliate.UI
+      dockerfile: Dockerfile
+    container_name: s2s-frontend
+    depends_on:
+      - gateway
+    ports:
+      - "5173:80"
+
 volumes:
   postgres_core_data:
   postgres_fraud_data:
@@ -568,3 +666,4 @@ volumes:
   reconciliation_objects:
   elasticsearch_data:
   grafana_data:
+  filebeat_data:

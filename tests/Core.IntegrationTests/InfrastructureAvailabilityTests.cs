@@ -1,4 +1,5 @@
 using Confluent.Kafka;
+using Confluent.Kafka.Admin;
 using Npgsql;
 using StackExchange.Redis;
 using System.Text.Json;
@@ -63,12 +64,22 @@ public sealed class InfrastructureAvailabilityTests
         var eventId = Guid.NewGuid();
         var messageKey = Guid.NewGuid().ToString();
         var topic = $"integration.outbox.{Guid.NewGuid():N}";
+        using (var adminClient = new AdminClientBuilder(new AdminClientConfig
+        {
+            BootstrapServers = KafkaBootstrapServers
+        }).Build())
+        {
+            await adminClient.CreateTopicsAsync([
+                new TopicSpecification { Name = topic, NumPartitions = 1, ReplicationFactor = 1 }
+            ]);
+        }
+        var occurredAt = DateTime.UtcNow;
         var payload = JsonSerializer.Serialize(new
         {
             eventId,
             eventType = "IntegrationOutboxTestEvent",
             correlationId = Guid.NewGuid().ToString("N"),
-            occurredAt = DateTime.UtcNow,
+            occurredAt,
             changeType = "integration-test"
         });
 
@@ -94,7 +105,7 @@ public sealed class InfrastructureAvailabilityTests
             command.Parameters.AddWithValue("topic", topic);
             command.Parameters.AddWithValue("messageKey", messageKey);
             command.Parameters.AddWithValue("payloadJson", payload);
-            command.Parameters.AddWithValue("occurredAt", DateTime.UtcNow);
+            command.Parameters.AddWithValue("occurredAt", occurredAt);
             command.Parameters.AddWithValue("createdAt", DateTime.UtcNow);
             await command.ExecuteNonQueryAsync();
         }
@@ -115,6 +126,7 @@ public sealed class InfrastructureAvailabilityTests
         using var document = JsonDocument.Parse(result.Message.Value);
         Assert.Equal(eventId.ToString(), document.RootElement.GetProperty("eventId").GetString());
         Assert.Equal("integration-test", document.RootElement.GetProperty("changeType").GetString());
+        Assert.Equal(occurredAt, document.RootElement.GetProperty("occurredAt").GetDateTime());
         Assert.False(document.RootElement.TryGetProperty("before", out _));
         Assert.False(document.RootElement.TryGetProperty("after", out _));
     }

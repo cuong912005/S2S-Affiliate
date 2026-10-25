@@ -4,6 +4,7 @@ public static class Permissions
 {
     public static class Users
     {
+        public const string Delete = "users.delete";
         public const string Read = "users.read";
         public const string Create = "users.create";
         public const string Update = "users.update";
@@ -13,6 +14,7 @@ public static class Permissions
 
     public static class Campaigns
     {
+        public const string Delete = "campaigns.delete";
         public const string Read = "campaigns.read";
         public const string Create = "campaigns.create";
         public const string Update = "campaigns.update";
@@ -22,6 +24,8 @@ public static class Permissions
 
     public static class TrackingLinks
     {
+        public const string Update = "tracking-links.update";
+        public const string Delete = "tracking-links.delete";
         public const string Read = "tracking-links.read";
         public const string Create = "tracking-links.create";
         public const string Disable = "tracking-links.disable";

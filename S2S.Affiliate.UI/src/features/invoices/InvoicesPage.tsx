@@ -1,3 +1,5 @@
+import { QueryError } from '../../shared/components/QueryError'
+import { errorMessage } from '../../shared/utils/errors'
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -30,6 +32,7 @@ import type { QueryFilter } from '../../shared/types/api'
 type GenerateInvoiceFormValue = {
   publisherId: string
   period: [Dayjs, Dayjs]
+  currency: string
 }
 
 type MarkPaidFormValue = {
@@ -52,7 +55,7 @@ const statusColor: Record<InvoiceStatus, string> = {
 }
 
 const moneyFormatter = new Intl.NumberFormat('vi-VN', {
-  maximumFractionDigits: 0,
+  maximumFractionDigits: 2,
 })
 
 function saveJsonFile(fileName: string, data: unknown) {
@@ -132,7 +135,7 @@ export function InvoicesPage() {
       generateForm.resetFields()
       await invalidateInvoices()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Tạo hóa đơn thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Tạo hóa đơn thất bại.')),
   })
 
   const issueMutation = useMutation({
@@ -141,7 +144,7 @@ export function InvoicesPage() {
       message.success('Phát hành hóa đơn thành công.')
       await invalidateInvoices()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Phát hành hóa đơn thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Phát hành hóa đơn thất bại.')),
   })
 
   const paidMutation = useMutation({
@@ -152,7 +155,7 @@ export function InvoicesPage() {
       paidForm.resetFields()
       await invalidateInvoices()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Ghi nhận thanh toán thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Ghi nhận thanh toán thất bại.')),
   })
 
   const cancelMutation = useMutation({
@@ -161,7 +164,7 @@ export function InvoicesPage() {
       message.success('Hủy hóa đơn thành công.')
       await invalidateInvoices()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Hủy hóa đơn thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Hủy hóa đơn thất bại.')),
   })
 
   const downloadMutation = useMutation({
@@ -170,7 +173,7 @@ export function InvoicesPage() {
       saveJsonFile(`invoice-${invoice.id}.json`, data)
       message.success('Đã tải dữ liệu hóa đơn.')
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Tải hóa đơn thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Tải hóa đơn thất bại.')),
   })
 
   const publisherOptions =
@@ -184,6 +187,7 @@ export function InvoicesPage() {
       publisherId: values.publisherId,
       periodFrom: values.period[0].format('YYYY-MM-DD'),
       periodTo: values.period[1].format('YYYY-MM-DD'),
+      currency: values.currency,
     })
   }
 
@@ -204,6 +208,7 @@ export function InvoicesPage() {
   const openGenerateModal = () => {
     generateForm.setFieldsValue({
       period: [dayjs().startOf('month'), dayjs().endOf('month')],
+      currency: 'VND',
     })
     setIsGenerateModalOpen(true)
   }
@@ -228,14 +233,14 @@ export function InvoicesPage() {
       title: 'Kỳ',
       key: 'period',
       width: 210,
-      render: (_value, row) => `${row.periodFrom} - ${row.periodTo}`,
+      render: (_value, row) => `${dayjs(row.periodFrom).format('DD/MM/YYYY')} – ${dayjs(row.periodTo).format('DD/MM/YYYY')}`,
     },
     {
       title: 'Tổng tiền',
       dataIndex: 'totalAmount',
       align: 'right',
       width: 150,
-      render: (value: number) => moneyFormatter.format(value),
+      render: (value: number, row) => `${moneyFormatter.format(value)} ${row.currency}`,
     },
     {
       title: 'Trạng thái',
@@ -302,11 +307,11 @@ export function InvoicesPage() {
 
   const lineColumns: ColumnsType<InvoiceLineView> = [
     {
-      title: 'Order ID',
+      title: 'Mã đơn hàng',
       dataIndex: 'orderId',
     },
     {
-      title: 'Conversion ID',
+      title: 'Mã chuyển đổi',
       dataIndex: 'conversionId',
       ellipsis: true,
     },
@@ -314,13 +319,13 @@ export function InvoicesPage() {
       title: 'Giá trị đơn hàng',
       dataIndex: 'orderAmount',
       align: 'right',
-      render: (value: number) => moneyFormatter.format(value),
+      render: (value: number, row) => `${moneyFormatter.format(value)} ${row.currency}`,
     },
     {
       title: 'Hoa hồng',
       dataIndex: 'commissionAmount',
       align: 'right',
-      render: (value: number) => moneyFormatter.format(value),
+      render: (value: number, row) => `${moneyFormatter.format(value)} ${row.currency}`,
     },
   ]
 
@@ -343,6 +348,7 @@ export function InvoicesPage() {
         </Space>
       </div>
 
+      {invoicesQuery.isError && <QueryError onRetry={() => invoicesQuery.refetch()} />}
       <Card style={{ marginTop: 16 }}>
         <Space wrap>
           <Input
@@ -370,7 +376,7 @@ export function InvoicesPage() {
           <Select
             allowClear
             showSearch
-            placeholder="Publisher"
+            placeholder="Nhà phân phối"
             value={publisherId}
             options={publisherOptions}
             loading={publishersQuery.isLoading}
@@ -424,8 +430,11 @@ export function InvoicesPage() {
               placeholder="Chọn nhà phân phối"
             />
           </Form.Item>
+          <Form.Item label="Tiền tệ" name="currency" rules={[{ required: true, message: 'Chọn tiền tệ' }]}>
+            <Select options={['VND', 'USD', 'EUR'].map((currency) => ({ label: currency, value: currency }))} />
+          </Form.Item>
           <Form.Item label="Kỳ hóa đơn" name="period" rules={[{ required: true, message: 'Chọn kỳ hóa đơn' }]}>
-            <DatePicker.RangePicker style={{ width: '100%' }} />
+            <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
           </Form.Item>
         </Form>
       </Modal>
@@ -447,7 +456,7 @@ export function InvoicesPage() {
           initialValues={{ paidAt: dayjs() }}
         >
           <Form.Item label="Thời gian thanh toán" name="paidAt" rules={[{ required: true, message: 'Chọn thời gian' }]}>
-            <DatePicker showTime style={{ width: '100%' }} />
+            <DatePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item label="Mã tham chiếu" name="paymentReference">
             <Input placeholder="BANK-TRANSFER-001" />

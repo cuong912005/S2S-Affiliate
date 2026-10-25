@@ -18,6 +18,11 @@ public sealed class UsersController
 {
     private readonly IUserBusiness _userBusiness;
 
+    [HttpDelete("{id}")]
+    [AuthorizePermission(Permissions.Users.Delete)]
+    public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken) =>
+        DeleteCoreAsync(id, rowVersion, cancellationToken);
+
     public UsersController(IUserBusiness userBusiness)
         : base(userBusiness)
     {
@@ -58,9 +63,10 @@ public sealed class UsersController
     [AuthorizePermission(Permissions.Users.Lock)]
     public async Task<ActionResult<ApiResponse<object?>>> LockAsync(
         [FromRoute] Guid id,
+        [FromBody] VersionedRequest request,
         CancellationToken cancellationToken)
     {
-        await _userBusiness.LockAsync(id, cancellationToken);
+        await _userBusiness.LockAsync(id, request.RowVersion, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Khoa tai khoan thanh cong."));
     }
 
@@ -68,9 +74,10 @@ public sealed class UsersController
     [AuthorizePermission(Permissions.Users.Lock)]
     public async Task<ActionResult<ApiResponse<object?>>> UnlockAsync(
         [FromRoute] Guid id,
+        [FromBody] VersionedRequest request,
         CancellationToken cancellationToken)
     {
-        await _userBusiness.UnlockAsync(id, cancellationToken);
+        await _userBusiness.UnlockAsync(id, request.RowVersion, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Mo khoa tai khoan thanh cong."));
     }
 }

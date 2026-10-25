@@ -22,6 +22,10 @@ public sealed class InvoiceEntity : BaseEntity<Guid>
     public decimal TotalAmount { get; set; }
 
     [RequiredField]
+    [MaxLengthField(10)]
+    public string Currency { get; set; } = "VND";
+
+    [RequiredField]
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Draft;
 
     public DateTime? IssuedAt { get; set; }

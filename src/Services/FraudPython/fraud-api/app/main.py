@@ -4,7 +4,9 @@ import os
 from time import perf_counter
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, Header, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+
+from app.authorization import Permission
 from fastapi.middleware.cors import CORSMiddleware
 
 from fraud_shared.evaluator import FraudEvaluator
@@ -72,7 +74,18 @@ def prometheus_metrics() -> Response:
     return Response(metrics.render(), media_type="text/plain; version=0.0.4")
 
 
-@app.post("/api/v1/fraud/evaluate", response_model=FraudEvaluationResponse, response_model_by_alias=True)
+@app.get("/ready")
+def readiness() -> dict[str, str]:
+    if repository is None:
+        raise HTTPException(status_code=503, detail="Database is required")
+    try:
+        repository.check_readiness()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database is unavailable") from None
+    return {"status": "ready"}
+
+
+@app.post("/api/v1/fraud/evaluate", dependencies=[Depends(Permission("fraud-rules.test"))], response_model=FraudEvaluationResponse, response_model_by_alias=True)
 def evaluate(
     request: FraudEvaluationRequest,
     x_correlation_id: str | None = Header(default=None),
@@ -94,12 +107,12 @@ def evaluate(
     return result
 
 
-@app.get("/api/v1/fraud/rules", response_model=list[FraudRuleSnapshot], response_model_by_alias=True)
+@app.get("/api/v1/fraud/rules", dependencies=[Depends(Permission("fraud-rules.read"))], response_model=list[FraudRuleSnapshot], response_model_by_alias=True)
 def get_rules() -> list[FraudRuleSnapshot]:
     return rule_provider() if rule_provider else default_rules()
 
 
-@app.post("/api/v1/fraud/rules", response_model=FraudRuleSnapshot, response_model_by_alias=True, status_code=201)
+@app.post("/api/v1/fraud/rules", dependencies=[Depends(Permission("fraud-rules.create"))], response_model=FraudRuleSnapshot, response_model_by_alias=True, status_code=201)
 def create_rule(request: FraudRuleWriteRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
     try:
@@ -110,7 +123,7 @@ def create_rule(request: FraudRuleWriteRequest) -> FraudRuleSnapshot:
         _raise_repository_error(error)
 
 
-@app.put("/api/v1/fraud/rules/{rule_id}", response_model=FraudRuleSnapshot, response_model_by_alias=True)
+@app.put("/api/v1/fraud/rules/{rule_id}", dependencies=[Depends(Permission("fraud-rules.update"))], response_model=FraudRuleSnapshot, response_model_by_alias=True)
 def update_rule(rule_id: UUID, request: FraudRuleWriteRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
     try:
@@ -121,7 +134,7 @@ def update_rule(rule_id: UUID, request: FraudRuleWriteRequest) -> FraudRuleSnaps
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/rules/{rule_id}/publish", response_model=FraudRuleSnapshot, response_model_by_alias=True)
+@app.post("/api/v1/fraud/rules/{rule_id}/publish", dependencies=[Depends(Permission("fraud-rules.change-status"))], response_model=FraudRuleSnapshot, response_model_by_alias=True)
 def publish_rule(rule_id: UUID, request: FraudRulePublishRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
     try:
@@ -133,7 +146,7 @@ def publish_rule(rule_id: UUID, request: FraudRulePublishRequest) -> FraudRuleSn
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/rules/{rule_id}/rollback", response_model=FraudRuleSnapshot, response_model_by_alias=True)
+@app.post("/api/v1/fraud/rules/{rule_id}/rollback", dependencies=[Depends(Permission("fraud-rules.change-status"))], response_model=FraudRuleSnapshot, response_model_by_alias=True)
 def rollback_rule(rule_id: UUID, request: FraudRuleRollbackRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
     try:
@@ -145,7 +158,7 @@ def rollback_rule(rule_id: UUID, request: FraudRuleRollbackRequest) -> FraudRule
         _raise_repository_error(error)
 
 
-@app.get("/api/v1/fraud/reviews", response_model=list[FraudReviewCase], response_model_by_alias=True)
+@app.get("/api/v1/fraud/reviews", dependencies=[Depends(Permission("fraud-rules.read"))], response_model=list[FraudReviewCase], response_model_by_alias=True)
 def get_reviews(
     status: str | None = Query(default=None, pattern="^(Open|Assigned|Escalated|Resolved)$"),
     limit: int = Query(default=100, ge=1, le=500),
@@ -156,7 +169,7 @@ def get_reviews(
         _raise_repository_error(error)
 
 
-@app.patch("/api/v1/fraud/reviews/{review_id}", response_model=FraudReviewCase, response_model_by_alias=True)
+@app.patch("/api/v1/fraud/reviews/{review_id}", dependencies=[Depends(Permission("fraud-rules.change-status"))], response_model=FraudReviewCase, response_model_by_alias=True)
 def update_review(review_id: UUID, request: FraudReviewUpdateRequest) -> FraudReviewCase:
     try:
         return _require_repository().update_review(review_id, request)
@@ -164,7 +177,7 @@ def update_review(review_id: UUID, request: FraudReviewUpdateRequest) -> FraudRe
         _raise_repository_error(error)
 
 
-@app.get("/api/v1/fraud/alerts", response_model=list[FraudAlert], response_model_by_alias=True)
+@app.get("/api/v1/fraud/alerts", dependencies=[Depends(Permission("fraud-rules.read"))], response_model=list[FraudAlert], response_model_by_alias=True)
 def get_alerts(
     status: str | None = Query(default="Pending", pattern="^(Pending|Delivered|Failed|Acknowledged)$"),
     limit: int = Query(default=100, ge=1, le=500),
@@ -175,7 +188,7 @@ def get_alerts(
         _raise_repository_error(error)
 
 
-@app.get("/api/v1/fraud/models", response_model=list[FraudModelVersion], response_model_by_alias=True)
+@app.get("/api/v1/fraud/models", dependencies=[Depends(Permission("fraud-models.read"))], response_model=list[FraudModelVersion], response_model_by_alias=True)
 def get_models() -> list[FraudModelVersion]:
     try:
         return _require_repository().list_models()
@@ -183,7 +196,7 @@ def get_models() -> list[FraudModelVersion]:
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/models", response_model=FraudModelVersion, response_model_by_alias=True, status_code=201)
+@app.post("/api/v1/fraud/models", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True, status_code=201)
 def register_model(request: FraudModelRegisterRequest) -> FraudModelVersion:
     try:
         return _require_repository().register_model(request)
@@ -191,7 +204,7 @@ def register_model(request: FraudModelRegisterRequest) -> FraudModelVersion:
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/models/{model_id}/transition", response_model=FraudModelVersion, response_model_by_alias=True)
+@app.post("/api/v1/fraud/models/{model_id}/transition", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True)
 def transition_model(model_id: UUID, request: FraudModelTransitionRequest) -> FraudModelVersion:
     try:
         result = _require_repository().transition_model(model_id, request.target_status)
@@ -203,7 +216,7 @@ def transition_model(model_id: UUID, request: FraudModelTransitionRequest) -> Fr
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/models/rollback/{object_type}", response_model=FraudModelVersion, response_model_by_alias=True)
+@app.post("/api/v1/fraud/models/rollback/{object_type}", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True)
 def rollback_model(object_type: str) -> FraudModelVersion:
     try:
         result = _require_repository().rollback_model(object_type)
@@ -215,7 +228,7 @@ def rollback_model(object_type: str) -> FraudModelVersion:
         _raise_repository_error(error)
 
 
-@app.get("/api/v1/fraud/policy", response_model=FraudDecisionPolicy, response_model_by_alias=True)
+@app.get("/api/v1/fraud/policy", dependencies=[Depends(Permission("fraud-models.read"))], response_model=FraudDecisionPolicy, response_model_by_alias=True)
 def get_policy() -> FraudDecisionPolicy:
     try:
         return _require_repository().load_active_policy()
@@ -223,7 +236,7 @@ def get_policy() -> FraudDecisionPolicy:
         _raise_repository_error(error)
 
 
-@app.put("/api/v1/fraud/policy", response_model=FraudDecisionPolicy, response_model_by_alias=True)
+@app.put("/api/v1/fraud/policy", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudDecisionPolicy, response_model_by_alias=True)
 def activate_policy(request: FraudDecisionPolicyWriteRequest) -> FraudDecisionPolicy:
     try:
         result = _require_repository().activate_policy(request)
@@ -233,7 +246,7 @@ def activate_policy(request: FraudDecisionPolicyWriteRequest) -> FraudDecisionPo
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/policy/kill-switch", response_model=FraudDecisionPolicy, response_model_by_alias=True)
+@app.post("/api/v1/fraud/policy/kill-switch", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudDecisionPolicy, response_model_by_alias=True)
 def set_kill_switch(request: FraudKillSwitchRequest) -> FraudDecisionPolicy:
     try:
         result = _require_repository().set_kill_switch(request.enabled)
@@ -243,7 +256,7 @@ def set_kill_switch(request: FraudKillSwitchRequest) -> FraudDecisionPolicy:
         _raise_repository_error(error)
 
 
-@app.get("/api/v1/fraud/dashboard")
+@app.get("/api/v1/fraud/dashboard", dependencies=[Depends(Permission("fraud-rules.read"))])
 def get_dashboard() -> dict[str, object]:
     try:
         return _require_repository().dashboard_summary()
@@ -251,7 +264,7 @@ def get_dashboard() -> dict[str, object]:
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/monitoring/drift/recalculate")
+@app.post("/api/v1/fraud/monitoring/drift/recalculate", dependencies=[Depends(Permission("fraud-models.manage"))])
 def recalculate_drift(
     object_type: str = Query(default="Conversion", pattern="^Conversion$"),
     hours: int = Query(default=24, ge=1, le=720),
@@ -262,7 +275,7 @@ def recalculate_drift(
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/events/{event_id}/replay", status_code=202)
+@app.post("/api/v1/fraud/events/{event_id}/replay", dependencies=[Depends(Permission("fraud-rules.change-status"))], status_code=202)
 def replay_event(event_id: UUID) -> dict[str, str]:
     try:
         topic, payload = _require_repository().prepare_replay(event_id)

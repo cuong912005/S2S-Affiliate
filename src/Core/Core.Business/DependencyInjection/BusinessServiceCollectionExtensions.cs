@@ -6,6 +6,7 @@ using S2S.Core.Business.Services;
 using S2S.Core.DataAccess.DependencyInjection;
 using S2S.Security.Tokens;
 using S2S.Core.Business.Reconciliations;
+using S2S.Core.Business.Authorization;
 
 namespace S2S.Core.Business.DependencyInjection;
 
@@ -15,6 +16,7 @@ public static class BusinessServiceCollectionExtensions
     {
         services.AddHttpContextAccessor();
         services.AddScoped<IUserContext, HttpUserContext>();
+        services.AddScoped<PartnerAccess>();
         services.AddScoped<ITokenVersionValidator, UserTokenVersionValidator>();
         services.AddCoreDataAccess();
         services.AddScoped<IAuthBusiness, AuthBusiness>();

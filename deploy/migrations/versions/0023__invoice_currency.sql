@@ -1,0 +1,1 @@
+-- @include ../../database/022_invoice_currency.sql

@@ -47,7 +47,8 @@ public sealed class FraudResultProjectionRepository(IDbExecutor dbExecutor) : IF
             set fraud_score = @riskScore,
                 fraud_evaluation_id = @evaluationId,
                 fraud_evaluated_at = @evaluatedAt,
-                updated_at = greatest(coalesce(updated_at, created_at), @evaluatedAt)
+                updated_at = greatest(coalesce(updated_at, created_at), @evaluatedAt),
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @objectId
               and is_deleted = false
               and (fraud_evaluated_at is null or fraud_evaluated_at <= @evaluatedAt)

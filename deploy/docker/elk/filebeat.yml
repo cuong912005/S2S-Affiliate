@@ -1,0 +1,34 @@
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      host: unix:///var/run/docker.sock
+      labels.dedot: true
+      templates:
+        - condition:
+            and:
+              - equals:
+                  docker.container.labels.com.docker.compose.project.value: s2s-affiliate
+              - not:
+                  regexp:
+                    docker.container.name: 's2s-(elasticsearch.*|logstash|kibana.*|filebeat|apm-server)'
+          config:
+            - type: filestream
+              id: container-${data.docker.container.id}
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*.log
+              parsers:
+                - container:
+                    stream: all
+                    format: docker
+              fields_under_root: true
+              fields:
+                service:
+                  name: ${data.docker.container.labels.com.docker.compose.service}
+                  environment: Development
+                logType: container
+
+output.logstash:
+  hosts: ['logstash:5044']
+
+logging.level: warning
+logging.to_files: false

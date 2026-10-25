@@ -1,5 +1,7 @@
 using System.Text.Json;
+using S2S.Contracts.Common;
 using S2S.Core.Business.Auditing;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Contexts;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.DataAccess.Repositories;
@@ -19,6 +21,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
     IUserContext userContext)
     : IBaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewDto>, IAuditableBusiness
     where TEntity : BaseEntity<TKey>
+    where TUpdateDto : VersionedRequest
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -81,6 +84,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         {
             var entity = await repository.GetByIdAsync(id, cancellationToken)
                 ?? throw NotFound(id);
+            ConcurrencyGuard.EnsureCurrent(entity, dto.RowVersion);
             var before = CloneForAudit(entity);
 
             ApplyUpdate(entity, dto);
@@ -103,7 +107,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         }
     }
 
-    public virtual async Task DeleteAsync(TKey id, CancellationToken cancellationToken = default)
+    public virtual async Task DeleteAsync(TKey id, string? rowVersion, CancellationToken cancellationToken = default)
     {
         await AuthorizeDeleteAsync(id, cancellationToken);
 
@@ -113,6 +117,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         {
             var entity = await repository.GetByIdAsync(id, cancellationToken)
                 ?? throw NotFound(id);
+            ConcurrencyGuard.EnsureCurrent(entity, rowVersion);
             var before = CloneForAudit(entity);
 
             await repository.SoftDeleteAsync(entity, unitOfWork.Transaction, cancellationToken);

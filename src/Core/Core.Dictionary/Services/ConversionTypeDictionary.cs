@@ -1,5 +1,6 @@
 using S2S.Contracts.Dictionaries;
 using S2S.Core.Business.Contexts;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Services;
 using S2S.Core.DataAccess.Repositories.Audit;
 using S2S.Core.DataAccess.Repositories.Dictionaries;
@@ -57,7 +58,8 @@ public sealed class ConversionTypeDictionary
     protected override ConversionTypeView ToViewDto(ConversionTypeEntity entity) => new(
         entity.Id, entity.AdvertiserId, entity.Code, entity.Name, entity.Description,
         entity.Category, entity.AttributionWindowDays, entity.DefaultValue,
-        entity.Currency, entity.IsActive, entity.CreatedAt, entity.UpdatedAt);
+        entity.Currency, entity.IsActive, entity.CreatedAt, entity.UpdatedAt)
+        { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
 
     public override Task<S2S.SharedKernel.Results.PagedResult<ConversionTypeView>> GetPagedAsync(
         QueryFilter filter, CancellationToken cancellationToken = default)

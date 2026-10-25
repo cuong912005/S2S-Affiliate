@@ -1,0 +1,9 @@
+﻿# Local build fallback: GHCR authentication succeeds but package pulls are denied.
+# Preserve the existing database volume while running this full baseline.
+services:
+  postgres-core:
+    volumes: !override
+      - postgres_core_baseline2_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_core_baseline2_data:

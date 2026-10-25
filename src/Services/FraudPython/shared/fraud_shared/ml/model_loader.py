@@ -154,6 +154,17 @@ def _materialize(uri: str) -> tuple[Path, bool]:
         return Path(raw_path).resolve(), False
     if parsed.scheme != "s3":
         raise ValueError("Only file:// and s3:// model artifacts are supported")
+    if os.getenv("S3_BACKEND", "minio") == "aws":
+        from fraud_shared.aws_s3 import s3_client
+
+        temporary = NamedTemporaryFile(prefix="fraud-model-", suffix=".skops", delete=False)
+        temporary.close()
+        try:
+            s3_client().download_file(parsed.netloc, parsed.path.lstrip("/"), temporary.name)
+        except Exception:
+            Path(temporary.name).unlink(missing_ok=True)
+            raise
+        return Path(temporary.name), True
     from minio import Minio
 
     endpoint = os.environ["MINIO_ENDPOINT"]

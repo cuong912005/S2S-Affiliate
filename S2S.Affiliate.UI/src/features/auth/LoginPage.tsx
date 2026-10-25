@@ -1,5 +1,6 @@
-import { LockOutlined, MailOutlined, SafetyOutlined } from '@ant-design/icons'
-import { App, Button, Form, Input, Space, Tag } from 'antd'
+import { errorMessage } from '../../shared/utils/errors'
+import { CheckCircleOutlined, LockOutlined, MailOutlined, SafetyOutlined } from '@ant-design/icons'
+import { App, Button, Form, Input } from 'antd'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -33,7 +34,7 @@ export function LoginPage() {
       message.success('Đăng nhập thành công.')
       navigate(redirectTo, { replace: true })
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Đăng nhập thất bại.')
+      message.error(errorMessage(error, 'Đăng nhập thất bại.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -42,26 +43,22 @@ export function LoginPage() {
   return (
     <main className="login-page">
       <section className="login-hero">
-        <Space size="small" wrap>
-          <Tag color="blue">S2S Tracking</Tag>
-          <Tag color="cyan">Affiliate</Tag>
-          <Tag color="green">Dashboard</Tag>
-        </Space>
-        <h1>Quản lý click, chuyển đổi, đối soát và hoa hồng trong một bảng điều khiển.</h1>
+        <div className="login-brand"><span className="app-logo-mark">S2S</span>Affiliate</div>
+        <h1>Mọi kết quả tiếp thị.<br />Một góc nhìn rõ ràng.</h1>
         <p>
-          Hệ thống hỗ trợ đăng nhập, lưu token, làm mới phiên và bảo vệ chức năng theo quyền người dùng.
+          Theo dõi chuyển đổi, quản lý chiến dịch và đối soát hoa hồng trong một không gian làm việc thống nhất.
         </p>
+        <div className="login-benefits"><span><CheckCircleOutlined />Báo cáo trực quan</span><span><CheckCircleOutlined />Đối soát thuận tiện</span><span><CheckCircleOutlined />Kiểm soát gian lận</span></div>
       </section>
 
       <section className="login-panel">
         <div className="login-form-wrap">
-          <SafetyOutlined style={{ color: '#2563eb', fontSize: 32, marginBottom: 16 }} />
+          <SafetyOutlined style={{ color: '#0f766e', fontSize: 32, marginBottom: 24 }} />
           <h2 className="login-title">Đăng nhập hệ thống</h2>
           <p className="login-caption">Sử dụng tài khoản đã có trong hệ thống quản trị.</p>
 
           <Form<LoginFormValue>
             layout="vertical"
-            initialValues={{ email: 'admin@example.com', password: '123456' }}
             onFinish={handleFinish}
           >
             <Form.Item
@@ -72,17 +69,18 @@ export function LoginPage() {
                 { type: 'email', message: 'Email không hợp lệ' },
               ]}
             >
-              <Input prefix={<MailOutlined />} placeholder="admin@example.com" size="large" />
+              <Input prefix={<MailOutlined />} placeholder="Nhập địa chỉ email" autoComplete="username" size="large" />
             </Form.Item>
 
             <Form.Item label="Mật khẩu" name="password" rules={[{ required: true, message: 'Nhập mật khẩu' }]}>
-              <Input.Password prefix={<LockOutlined />} placeholder="Nhập mật khẩu" size="large" />
+              <Input.Password prefix={<LockOutlined />} placeholder="Nhập mật khẩu" autoComplete="current-password" size="large" />
             </Form.Item>
 
             <Button type="primary" htmlType="submit" block size="large" loading={isSubmitting}>
               Đăng nhập
             </Button>
           </Form>
+          <p className="login-security"><LockOutlined /> Chỉ người dùng được cấp quyền mới có thể truy cập.</p>
         </div>
       </section>
     </main>

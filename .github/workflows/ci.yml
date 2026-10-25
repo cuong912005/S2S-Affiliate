@@ -2,14 +2,31 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/trial-*']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  deployment-config:
+    name: Validate Helm and deployment contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - run: pip install 'PyYAML>=6,<7'
+      - run: helm lint deploy/helm/s2s-affiliate
+      - run: helm lint deploy/helm/s2s-secrets
+      - run: python deploy/scripts/validate_deployment.py
+
   fast-tests:
     name: Build and fast tests
     runs-on: ubuntu-latest
@@ -52,7 +69,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Start isolated integration environment
-        run: docker compose -f deploy/docker/docker-compose.integration.yml up -d --wait
+        run: |
+          docker compose -f deploy/docker/docker-compose.integration.yml up -d --wait --wait-timeout 240 \
+            postgres redis kafka debezium-connect
+          docker compose -f deploy/docker/docker-compose.integration.yml run --rm --no-deps debezium-init
       - name: Run integration tests
         run: dotnet test tests/Core.IntegrationTests/Core.IntegrationTests.csproj --configuration Release
       - name: Capture service logs on failure
@@ -64,8 +84,10 @@ jobs:
 
   publish-images:
     name: Build and publish immutable images
-    needs: integration-tests
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [integration-tests, deployment-config]
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/trial-'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -74,6 +96,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: frontend
+            dockerfile: S2S.Affiliate.UI/Dockerfile.kubernetes
+            context: S2S.Affiliate.UI
           - name: gateway
             dockerfile: deploy/docker/api/Dockerfile
             project: src/Services/Gateway/S2S.Gateway/S2S.Gateway.csproj
@@ -131,9 +156,41 @@ jobs:
               --build-arg ENTRY_DLL="${{ matrix.entry_dll }}" \
               --tag "$IMAGE" .
           else
-            docker build --file "${{ matrix.dockerfile }}" --tag "$IMAGE" .
+            docker build --file "${{ matrix.dockerfile }}" --tag "$IMAGE" "${{ matrix.context || '.' }}"
           fi
           docker push "$IMAGE"
+
+  trial-deploy:
+    name: Deploy trial image and verify Fraud API
+    needs: publish-images
+    if: startsWith(github.ref, 'refs/heads/ci/trial-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull and start published trial image
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/s2s/fraud-api:${{ github.sha }}
+        run: |
+          docker pull "$IMAGE"
+          docker run -d --name s2s-fraud-trial -p 127.0.0.1:18080:8080 \
+            -e LLM_ENABLED=false "$IMAGE"
+      - name: Verify health, evaluation and input validation
+        run: python deploy/scripts/fraud_image_smoke.py http://127.0.0.1:18080
+      - name: Capture trial logs on failure
+        if: failure()
+        run: docker logs s2s-fraud-trial
+      - name: Remove trial container
+        if: always()
+        run: docker rm -f s2s-fraud-trial
 
   update-gitops:
     name: Commit image tags to GitOps repository
@@ -160,6 +217,7 @@ jobs:
           content = path.read_text(encoding='utf-8')
           tag = os.environ['IMAGE_TAG']
           names = [
+              'frontend',
               'gateway', 'core-tracking-api', 'core-postback-api',
               'core-management-api', 'core-dashboard-api', 'fraud-api',
               'notification-api',
@@ -174,6 +232,9 @@ jobs:
               )
               if count != 1:
                   raise SystemExit(f'Could not update imageTags.{name} in {path}')
+          content, count = re.subn(r'(?m)^imageTag:.*$', f'imageTag: {tag}', content, count=1)
+          if count != 1:
+              raise SystemExit(f'Could not update imageTag in {path}')
           content, count = re.subn(r'(?m)^  imageTag:.*$', f'  imageTag: {tag}', content, count=1)
           if count != 1:
               raise SystemExit(f'Could not update migration.imageTag in {path}')

@@ -6,6 +6,8 @@ namespace S2S.Core.DataAccess.Repositories.Campaigns;
 
 public interface ICampaignRepository : IBaseRepository<CampaignEntity, Guid>
 {
+    Task<S2S.SharedKernel.Results.PagedResult<CampaignEntity>> GetPublisherCatalogAsync(S2S.SharedKernel.Filtering.QueryFilter filter, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<CampaignEntity>> GetActiveByAdvertiserAsync(Guid advertiserId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CampaignEntity>> GetByAdvertiserAsync(Guid advertiserId, CancellationToken cancellationToken = default);

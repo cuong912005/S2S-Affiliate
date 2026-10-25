@@ -1,4 +1,5 @@
 using S2S.SharedKernel.Enums;
+using S2S.Contracts.Common;
 
 namespace S2S.Contracts.Campaigns;
 
@@ -14,7 +15,7 @@ public sealed record UpdateCampaignRequest(
     string Name,
     string LandingUrl,
     DateOnly StartDate,
-    DateOnly? EndDate);
+    DateOnly? EndDate) : VersionedRequest;
 
 public sealed record CampaignView(
     Guid Id,
@@ -26,11 +27,11 @@ public sealed record CampaignView(
     CommissionType CommissionType,
     decimal CommissionValue,
     DateOnly StartDate,
-    DateOnly? EndDate);
+    DateOnly? EndDate) : VersionedView;
 
 public sealed record UpdateCommissionRequest(
     CommissionType CommissionType,
-    decimal CommissionValue);
+    decimal CommissionValue) : VersionedRequest;
 
 public sealed record CommissionView(
     Guid CampaignId,

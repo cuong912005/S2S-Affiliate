@@ -1,5 +1,5 @@
-import type { ApiResponse, PagedResult, QueryFilter } from '../shared/types/api'
-import { unwrapApiResponse } from './apiResponse'
+import type { Versioned, ApiResponse, PagedResult, QueryFilter } from '../shared/types/api'
+import { ensureApiSuccess, unwrapApiResponse } from './apiResponse'
 import { managementHttpClient } from './httpClient'
 
 export type ConversionStatus =
@@ -25,7 +25,7 @@ export type ConversionItemView = {
   currency: string
 }
 
-export type ConversionView = {
+export type ConversionView = Versioned & {
   id: string
   clickId?: string | null
   campaignId: string
@@ -53,15 +53,15 @@ export type ConversionView = {
   items?: ConversionItemView[] | null
 }
 
-export type ApproveConversionRequest = {
+export type ApproveConversionRequest = Versioned & {
   note?: string | null
 }
 
-export type RejectConversionRequest = {
+export type RejectConversionRequest = Versioned & {
   reason: string
 }
 
-export type ConversionReasonRequest = {
+export type ConversionReasonRequest = Versioned & {
   reason: string
 }
 
@@ -74,6 +74,7 @@ export type AdjustConversionAmountRequest = ConversionReasonRequest & {
 }
 
 export type BulkApproveConversionsRequest = {
+  rowVersions: Record<string, string>
   conversionIds: string[]
   note?: string | null
 }
@@ -94,41 +95,41 @@ export const conversionsApi = {
 
   async approve(id: string, request: ApproveConversionRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/conversions/${id}/approve`, request)
-    return unwrapApiResponse(response.data, 'Không thể duyệt chuyển đổi.')
+    return ensureApiSuccess(response.data, 'Không thể duyệt chuyển đổi.')
   },
 
   async reject(id: string, request: RejectConversionRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/conversions/${id}/reject`, request)
-    return unwrapApiResponse(response.data, 'Không thể từ chối chuyển đổi.')
+    return ensureApiSuccess(response.data, 'Không thể từ chối chuyển đổi.')
   },
 
   async markFraud(id: string, request: ConversionReasonRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/conversions/${id}/mark-fraud`, request)
-    return unwrapApiResponse(response.data, 'Không thể đánh dấu conversion gian lận.')
+    return ensureApiSuccess(response.data, 'Không thể đánh dấu chuyển đổi gian lận.')
   },
 
   async cancel(id: string, request: ConversionReasonRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/conversions/${id}/cancel`, request)
-    return unwrapApiResponse(response.data, 'Không thể hủy conversion.')
+    return ensureApiSuccess(response.data, 'Không thể hủy chuyển đổi.')
   },
 
   async refund(id: string, request: RefundConversionRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/conversions/${id}/refund`, request)
-    return unwrapApiResponse(response.data, 'Không thể hoàn tiền conversion.')
+    return ensureApiSuccess(response.data, 'Không thể hoàn tiền chuyển đổi.')
   },
 
   async adjustRevenue(id: string, request: AdjustConversionAmountRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/conversions/${id}/adjust-revenue`, request)
-    return unwrapApiResponse(response.data, 'Không thể điều chỉnh doanh thu hoa hồng.')
+    return ensureApiSuccess(response.data, 'Không thể điều chỉnh doanh thu hoa hồng.')
   },
 
   async adjustSaleAmount(id: string, request: AdjustConversionAmountRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/conversions/${id}/adjust-sale-amount`, request)
-    return unwrapApiResponse(response.data, 'Không thể điều chỉnh giá trị đơn hàng.')
+    return ensureApiSuccess(response.data, 'Không thể điều chỉnh giá trị đơn hàng.')
   },
 
   async bulkApprove(request: BulkApproveConversionsRequest) {
     const response = await managementHttpClient.post<ApiResponse<null>>('/api/v1/conversions/bulk-approve', request)
-    return unwrapApiResponse(response.data, 'Không thể duyệt nhiều chuyển đổi.')
+    return ensureApiSuccess(response.data, 'Không thể duyệt nhiều chuyển đổi.')
   },
 }

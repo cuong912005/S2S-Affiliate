@@ -16,6 +16,10 @@ using S2S.SharedKernel.Exceptions;
 using S2S.SharedKernel.Filtering;
 using S2S.SharedKernel.Results;
 using S2S.SharedKernel.Events;
+using S2S.Core.Business.Authorization;
+using S2S.Core.Model.Conversions;
+using S2S.Contracts.Events;
+using System.Text.Json;
 
 namespace S2S.Core.Business.Services;
 
@@ -27,17 +31,19 @@ public sealed class InvoiceBusiness(
     IAuditLogRepository auditLogRepository,
     IOutboxMessageRepository outboxMessageRepository,
     IUnitOfWorkFactory unitOfWorkFactory,
-    IUserContext userContext) : IInvoiceBusiness
+    IUserContext userContext,
+    PartnerAccess access) : IInvoiceBusiness
 {
     public async Task<InvoiceView?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var invoice = await invoiceRepository.GetByIdAsync(id, cancellationToken);
+        if (invoice is not null) await access.EnsureOwnerAsync(invoice.PublisherId, SystemRole.Publisher, "invoice_not_found");
         return invoice is null ? null : ToView(invoice);
     }
 
     public async Task<PagedResult<InvoiceView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
-        var result = await invoiceRepository.GetPagedAsync(filter, cancellationToken);
+        var result = await invoiceRepository.GetPagedAsync(access.Scope(filter, nameof(InvoiceEntity.PublisherId), SystemRole.Publisher), cancellationToken);
         return new PagedResult<InvoiceView>(
             result.Items.Select(ToView).ToArray(),
             result.PageIndex,
@@ -48,6 +54,7 @@ public sealed class InvoiceBusiness(
     public async Task<Guid> GenerateAsync(GenerateInvoiceRequest request, CancellationToken cancellationToken = default)
     {
         ValidatePeriod(request.PeriodFrom, request.PeriodTo);
+        var currency = NormalizeCurrency(request.Currency);
         var publisher = await userRepository.GetByIdAsync(request.PublisherId, cancellationToken)
             ?? throw new DomainException("publisher_not_found", "Khong tim thay publisher.");
 
@@ -56,10 +63,14 @@ public sealed class InvoiceBusiness(
             throw new DomainException("invalid_publisher", "Nguoi dung duoc chon khong phai Publisher.");
         }
 
-        var existed = await invoiceRepository.GetByPublisherPeriodAsync(request.PublisherId, request.PeriodFrom, request.PeriodTo, cancellationToken);
+        await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+        // Serialize invoice generation for the same publisher.
+        await invoiceRepository.LockPublisherAsync(request.PublisherId, unitOfWork.Transaction, cancellationToken);
+        var existed = await invoiceRepository.GetByPublisherPeriodAsync(request.PublisherId, request.PeriodFrom, request.PeriodTo, currency, unitOfWork.Transaction, cancellationToken);
 
         if (existed is not null)
         {
+            await unitOfWork.CommitAsync(cancellationToken);
             return existed.Id;
         }
 
@@ -67,6 +78,8 @@ public sealed class InvoiceBusiness(
             request.PublisherId,
             request.PeriodFrom,
             request.PeriodTo,
+            currency,
+            unitOfWork.Transaction,
             cancellationToken);
 
         if (conversions.Count == 0)
@@ -82,6 +95,7 @@ public sealed class InvoiceBusiness(
             PeriodTo = request.PeriodTo,
             Status = InvoiceStatus.Draft,
             TotalAmount = conversions.Sum(item => item.CommissionAmount),
+            Currency = currency,
             CreatedAt = DateTime.UtcNow,
             CreatedBy = userContext.UserId
         };
@@ -93,11 +107,10 @@ public sealed class InvoiceBusiness(
             OrderId = conversion.OrderId,
             OrderAmount = conversion.OrderAmount,
             CommissionAmount = conversion.CommissionAmount,
+            Currency = currency,
             CreatedAt = DateTime.UtcNow,
             CreatedBy = userContext.UserId
         }).ToArray();
-
-        await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
 
         try
         {
@@ -128,17 +141,19 @@ public sealed class InvoiceBusiness(
 
     public async Task MarkPaidAsync(Guid id, MarkInvoicePaidRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.PaidAt == default || request.PaidAt > DateTime.UtcNow.AddMinutes(5))
+            throw new DomainException("invalid_paid_at", "Thoi diem thanh toan khong hop le.");
         await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
 
         try
         {
-            var invoice = await invoiceRepository.GetByIdAsync(id, cancellationToken)
+            var invoice = await invoiceRepository.GetForUpdateAsync(id, unitOfWork.Transaction, cancellationToken)
                 ?? throw new DomainException("invoice_not_found", "Khong tim thay hoa don.");
             EnsureStatus(invoice, InvoiceStatus.Issued, "Chi co the ghi nhan thanh toan hoa don da phat hanh.");
             var before = ToView(invoice);
-            var lines = await invoiceLineRepository.GetByInvoiceIdAsync(id, cancellationToken);
+            var conversions = await ValidateSnapshotAsync(invoice, unitOfWork.Transaction, cancellationToken);
 
-            await invoiceRepository.ChangeStatusAsync(
+            var changed = await invoiceRepository.ChangeStatusAsync(
                 id,
                 InvoiceStatus.Paid,
                 invoice.IssuedAt,
@@ -147,7 +162,11 @@ public sealed class InvoiceBusiness(
                 userContext.UserId,
                 unitOfWork.Transaction,
                 cancellationToken);
-            await conversionRepository.MarkPaidAsync(lines.Select(line => line.ConversionId).ToArray(), userContext.UserId, unitOfWork.Transaction, cancellationToken);
+            if (changed != 1) throw DomainException.Conflict("invoice_changed", "Hoa don da thay doi.");
+            var paid = await conversionRepository.MarkPaidAsync(conversions.Select(item => item.Id).ToArray(), userContext.UserId, unitOfWork.Transaction, cancellationToken);
+            if (paid != conversions.Count) throw DomainException.Conflict("invoice_conversion_changed", "Du lieu don hang da thay doi.");
+            foreach (var conversion in conversions)
+                await QueueConversionPaidAsync(conversion, unitOfWork.Transaction, cancellationToken);
 
             invoice.Status = InvoiceStatus.Paid;
             invoice.PaidAt = request.PaidAt;
@@ -170,6 +189,7 @@ public sealed class InvoiceBusiness(
 
     public async Task<IReadOnlyList<InvoiceLineView>> GetLinesAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        _ = await GetAsync(id, cancellationToken) ?? throw DomainException.NotFound("invoice_not_found", "Khong tim thay hoa don.");
         var lines = await invoiceLineRepository.GetByInvoiceIdAsync(id, cancellationToken);
         return lines.Select(line => new InvoiceLineView(
             line.Id,
@@ -177,7 +197,7 @@ public sealed class InvoiceBusiness(
             line.ConversionId,
             line.OrderId,
             line.OrderAmount,
-            line.CommissionAmount)).ToArray();
+            line.CommissionAmount, line.Currency)).ToArray();
     }
 
     private async Task ChangeStatusAsync(
@@ -193,12 +213,14 @@ public sealed class InvoiceBusiness(
 
         try
         {
-            var invoice = await invoiceRepository.GetByIdAsync(id, cancellationToken)
+            var invoice = await invoiceRepository.GetForUpdateAsync(id, unitOfWork.Transaction, cancellationToken)
                 ?? throw new DomainException("invoice_not_found", "Khong tim thay hoa don.");
             ValidateStatusTransition(invoice, status);
+            if (status == InvoiceStatus.Issued)
+                await ValidateSnapshotAsync(invoice, unitOfWork.Transaction, cancellationToken);
             var before = ToView(invoice);
 
-            await invoiceRepository.ChangeStatusAsync(
+            var changed = await invoiceRepository.ChangeStatusAsync(
                 id,
                 status,
                 issuedAt,
@@ -208,6 +230,9 @@ public sealed class InvoiceBusiness(
                 unitOfWork.Transaction,
                 cancellationToken);
 
+            if (changed != 1) throw DomainException.Conflict("invoice_changed", "Hoa don da thay doi.");
+            if (status == InvoiceStatus.Cancelled)
+                await invoiceLineRepository.ReleaseAsync(id, unitOfWork.Transaction, cancellationToken);
             invoice.Status = status;
             invoice.IssuedAt = issuedAt ?? invoice.IssuedAt;
             invoice.PaidAt = paidAt ?? invoice.PaidAt;
@@ -300,6 +325,51 @@ public sealed class InvoiceBusiness(
         }, transaction, cancellationToken);
     }
 
+    private async Task<IReadOnlyList<ConversionEntity>> ValidateSnapshotAsync(
+        InvoiceEntity invoice, System.Data.IDbTransaction transaction, CancellationToken cancellationToken)
+    {
+        var lines = await invoiceLineRepository.GetForInvoiceAsync(invoice.Id, transaction, cancellationToken);
+        var conversions = await conversionRepository.GetForUpdateAsync(lines.Select(line => line.ConversionId).ToArray(), transaction, cancellationToken);
+        var byId = conversions.ToDictionary(item => item.Id);
+        var valid = lines.Count > 0 && lines.Count == conversions.Count
+            && lines.Select(line => line.ConversionId).Distinct().Count() == lines.Count
+            && invoice.TotalAmount == lines.Sum(line => line.CommissionAmount)
+            && lines.All(line => byId.TryGetValue(line.ConversionId, out var conversion)
+                && conversion.PublisherId == invoice.PublisherId
+                && conversion.Status is ConversionStatus.Approved or ConversionStatus.PartiallyRefunded
+                && conversion.CommissionAmount > 0
+                && conversion.OrderId == line.OrderId
+                && conversion.OrderAmount == line.OrderAmount
+                && conversion.CommissionAmount == line.CommissionAmount
+                && conversion.Currency == invoice.Currency && line.Currency == invoice.Currency);
+        if (!valid) throw DomainException.Conflict("invoice_snapshot_mismatch", "So tien, tien te hoac trang thai don hang khong khop hoa don. Hay huy va lap lai hoa don.");
+        return conversions;
+    }
+
+    private Task QueueConversionPaidAsync(ConversionEntity conversion, System.Data.IDbTransaction transaction, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var message = new ConversionChangedEvent(conversion.Id, conversion.CampaignId, conversion.PublisherId,
+            conversion.OrderId, AuditActions.MarkPaid, conversion.Status, ConversionStatus.Paid,
+            conversion.OrderAmount, conversion.OrderAmount, conversion.CommissionAmount, conversion.CommissionAmount,
+            conversion.RefundedAmount, conversion.Currency, "Invoice paid", userContext.UserId, now)
+            { CorrelationId = userContext.CorrelationId };
+        return outboxMessageRepository.AddAsync(new OutboxMessageEntity
+        {
+            Id = message.EventId, Topic = KafkaTopics.ConversionPaid, MessageKey = conversion.Id.ToString(),
+            PayloadJson = JsonSerializer.Serialize(message, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
+            OccurredAt = now, CreatedAt = now, CreatedBy = userContext.UserId
+        }, transaction, cancellationToken);
+    }
+
+    private static string NormalizeCurrency(string? currency)
+    {
+        var normalized = currency?.Trim().ToUpperInvariant();
+        if (normalized is null || normalized.Length is < 3 or > 10 || normalized.Any(ch => ch is < 'A' or > 'Z'))
+            throw new DomainException("invalid_currency", "Ma tien te khong hop le.");
+        return normalized;
+    }
+
     private static void ValidatePeriod(DateOnly periodFrom, DateOnly periodTo)
     {
         if (periodTo < periodFrom)
@@ -325,7 +395,7 @@ public sealed class InvoiceBusiness(
     {
         if (invoice.Status != expectedStatus)
         {
-            throw new DomainException("invalid_invoice_status", message);
+            throw DomainException.Conflict("invalid_invoice_status", message);
         }
     }
 
@@ -340,6 +410,6 @@ public sealed class InvoiceBusiness(
             entity.Status,
             entity.IssuedAt,
             entity.PaidAt,
-            entity.PaymentReference);
+            entity.PaymentReference, entity.Currency);
     }
 }

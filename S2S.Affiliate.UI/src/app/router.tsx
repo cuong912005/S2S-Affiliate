@@ -3,29 +3,18 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { RequireAuth } from '../auth/RequireAuth'
 import { RequirePermission } from '../auth/RequirePermission'
 import { DashboardLayout } from './layout/DashboardLayout'
-import { CampaignsPage } from '../features/campaigns/CampaignsPage'
-import { ConversionsPage } from '../features/conversions/ConversionsPage'
-import { DashboardHomePage } from '../features/dashboard/DashboardHomePage'
-import { InvoicesPage } from '../features/invoices/InvoicesPage'
-import { LoginPage } from '../features/auth/LoginPage'
-import { ReconciliationsPage } from '../features/reconciliations/ReconciliationsPage'
-import { ReportsPage } from '../features/reports/ReportsPage'
-import { AuditLogsPage } from '../features/audit-logs/AuditLogsPage'
-import { FraudPage } from '../features/fraud/FraudPage'
-import { ForbiddenPage } from '../features/system/ForbiddenPage'
-import { TrackingLinksPage } from '../features/tracking-links/TrackingLinksPage'
-import { UsersPage } from '../features/users/UsersPage'
-import { ProfilePage } from '../features/profile/ProfilePage'
 import { appRoutes } from '../shared/constants/routes'
+
+import { CampaignsPage, ConversionsPage, DashboardHomePage, InvoicesPage, LoginPage, ReconciliationsPage, ReportsPage, AuditLogsPage, FraudPage, ForbiddenPage, TrackingLinksPage, UsersPage, ProfilePage, PageLoading } from './pages'
 
 export const router = createBrowserRouter([
   {
     path: appRoutes.login,
-    element: <LoginPage />,
+    element: <PageLoading><LoginPage /></PageLoading>,
   },
   {
     path: appRoutes.forbidden,
-    element: <ForbiddenPage />,
+    element: <PageLoading><ForbiddenPage /></PageLoading>,
   },
   {
     path: appRoutes.dashboard,
@@ -37,13 +26,13 @@ export const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <DashboardHomePage />,
+        element: <PageLoading><DashboardHomePage /></PageLoading>,
       },
       {
         path: 'campaigns',
         element: (
           <RequirePermission permissions={['campaigns.read']}>
-            <CampaignsPage />
+            <PageLoading><CampaignsPage /></PageLoading>
           </RequirePermission>
         ),
       },
@@ -51,7 +40,7 @@ export const router = createBrowserRouter([
         path: 'tracking-links',
         element: (
           <RequirePermission permissions={['tracking-links.read']}>
-            <TrackingLinksPage />
+            <PageLoading><TrackingLinksPage /></PageLoading>
           </RequirePermission>
         ),
       },
@@ -59,7 +48,7 @@ export const router = createBrowserRouter([
         path: 'conversions',
         element: (
           <RequirePermission permissions={['conversions.read']}>
-            <ConversionsPage />
+            <PageLoading><ConversionsPage /></PageLoading>
           </RequirePermission>
         ),
       },
@@ -67,7 +56,7 @@ export const router = createBrowserRouter([
         path: 'reconciliations',
         element: (
           <RequirePermission permissions={['reconciliations.read']}>
-            <ReconciliationsPage />
+            <PageLoading><ReconciliationsPage /></PageLoading>
           </RequirePermission>
         ),
       },
@@ -75,7 +64,7 @@ export const router = createBrowserRouter([
         path: 'reports',
         element: (
           <RequirePermission permissions={['reports.admin', 'reports.advertiser', 'reports.publisher']}>
-            <ReportsPage />
+            <PageLoading><ReportsPage /></PageLoading>
           </RequirePermission>
         ),
       },
@@ -83,7 +72,7 @@ export const router = createBrowserRouter([
         path: 'invoices',
         element: (
           <RequirePermission permissions={['invoices.read']}>
-            <InvoicesPage />
+            <PageLoading><InvoicesPage /></PageLoading>
           </RequirePermission>
         ),
       },
@@ -91,7 +80,7 @@ export const router = createBrowserRouter([
         path: 'fraud',
         element: (
           <RequirePermission permissions={['fraud-rules.read', 'fraud-rules.test']}>
-            <FraudPage />
+            <PageLoading><FraudPage /></PageLoading>
           </RequirePermission>
         ),
       },
@@ -99,19 +88,19 @@ export const router = createBrowserRouter([
         path: 'users',
         element: (
           <RequirePermission permissions={['users.read']}>
-            <UsersPage />
+            <PageLoading><UsersPage /></PageLoading>
           </RequirePermission>
         ),
       },
       {
         path: 'profile',
-        element: <ProfilePage />,
+        element: <PageLoading><ProfilePage /></PageLoading>,
       },
       {
         path: 'audit-logs',
         element: (
           <RequirePermission permissions={['audit-logs.read']}>
-            <AuditLogsPage />
+            <PageLoading><AuditLogsPage /></PageLoading>
           </RequirePermission>
         ),
       },

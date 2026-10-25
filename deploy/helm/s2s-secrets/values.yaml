@@ -1,0 +1,8 @@
+region: ap-southeast-1
+# The External Secrets Operator controller uses EKS Pod Identity or IRSA.
+# Install ESO and authorize only the secret ARNs used by this release first.
+secrets: {}
+# core:
+#   targetName: s2s-core-runtime
+#   remoteKey: arn:aws:secretsmanager:REGION:ACCOUNT:secret:s2s/production/core-runtime-SUFFIX
+#   requiredKeys: [ConnectionStrings__CoreDatabase]

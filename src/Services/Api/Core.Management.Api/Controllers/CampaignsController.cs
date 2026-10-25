@@ -11,12 +11,17 @@ using S2S.SharedKernel.Enums;
 namespace S2S.Core.Management.Api.Controllers;
 
 [Route("api/v1/campaigns")]
-[AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
+[AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
 [AuthorizePermission(Permissions.Campaigns.Read)]
 public sealed class CampaignsController
     : BaseRestController<CampaignEntity, Guid, CreateCampaignRequest, UpdateCampaignRequest, CampaignView, ICampaignBusiness>
 {
     private readonly ICampaignBusiness _campaignBusiness;
+
+    [HttpDelete("{id}")]
+    [AuthorizePermission(Permissions.Campaigns.Delete)]
+    public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken) =>
+        DeleteCoreAsync(id, rowVersion, cancellationToken);
 
     public CampaignsController(ICampaignBusiness campaignBusiness)
         : base(campaignBusiness)
@@ -47,9 +52,10 @@ public sealed class CampaignsController
     [AuthorizePermission(Permissions.Campaigns.ChangeStatus)]
     public async Task<ActionResult<ApiResponse<object?>>> ActivateAsync(
         [FromRoute] Guid id,
+        [FromBody] VersionedRequest request,
         CancellationToken cancellationToken)
     {
-        await _campaignBusiness.ActivateAsync(id, cancellationToken);
+        await _campaignBusiness.ActivateAsync(id, request.RowVersion, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Kich hoat chien dich thanh cong."));
     }
 
@@ -57,9 +63,10 @@ public sealed class CampaignsController
     [AuthorizePermission(Permissions.Campaigns.ChangeStatus)]
     public async Task<ActionResult<ApiResponse<object?>>> PauseAsync(
         [FromRoute] Guid id,
+        [FromBody] VersionedRequest request,
         CancellationToken cancellationToken)
     {
-        await _campaignBusiness.PauseAsync(id, cancellationToken);
+        await _campaignBusiness.PauseAsync(id, request.RowVersion, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Tam dung chien dich thanh cong."));
     }
 
@@ -67,9 +74,10 @@ public sealed class CampaignsController
     [AuthorizePermission(Permissions.Campaigns.ChangeStatus)]
     public async Task<ActionResult<ApiResponse<object?>>> EndAsync(
         [FromRoute] Guid id,
+        [FromBody] VersionedRequest request,
         CancellationToken cancellationToken)
     {
-        await _campaignBusiness.EndAsync(id, cancellationToken);
+        await _campaignBusiness.EndAsync(id, request.RowVersion, cancellationToken);
         return Ok(ApiResponse<object?>.Ok(null, "Ket thuc chien dich thanh cong."));
     }
 
@@ -88,9 +96,10 @@ public sealed class CampaignsController
     [AuthorizePermission(Permissions.Campaigns.Update)]
     public async Task<ActionResult<ApiResponse<RotatePostbackCredentialResponse>>> RotatePostbackCredentialAsync(
         [FromRoute] Guid id,
+        [FromBody] VersionedRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _campaignBusiness.RotatePostbackCredentialAsync(id, cancellationToken);
+        var result = await _campaignBusiness.RotatePostbackCredentialAsync(id, request.RowVersion, cancellationToken);
         return Ok(ApiResponse<RotatePostbackCredentialResponse>.Ok(result, "Tao lai thong tin postback thanh cong."));
     }
 }

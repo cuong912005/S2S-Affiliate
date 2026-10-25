@@ -2,11 +2,15 @@ using System.Text;
 using Dapper;
 using S2S.Core.DataAccess.Mapping;
 using S2S.SharedKernel.Filtering;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using S2S.SharedKernel.Exceptions;
 
 namespace S2S.Core.DataAccess.Query;
 
 public sealed class SqlQueryBuilder(EntityMap map)
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { Converters = { new JsonStringEnumConverter() } };
     public SqlQuery BuildSelect(QueryFilter filter, bool includePaging = true)
     {
         var parameters = new DynamicParameters();
@@ -47,7 +51,8 @@ public sealed class SqlQueryBuilder(EntityMap map)
             }
 
             var parameterName = $"p{index++}";
-            var clause = BuildCondition(columnName, parameterName, condition, parameters);
+            var normalized = condition with { Value = NormalizeValue(condition, columnName) };
+            var clause = BuildCondition(columnName, parameterName, normalized, parameters);
 
             if (!string.IsNullOrWhiteSpace(clause))
             {
@@ -59,6 +64,24 @@ public sealed class SqlQueryBuilder(EntityMap map)
         {
             sql.Append(" where ");
             sql.Append(string.Join(" and ", clauses));
+        }
+    }
+
+    private object? NormalizeValue(FilterCondition condition, string columnName)
+    {
+        if (condition.Value is not JsonElement json) return condition.Value;
+        var property = map.Properties.First(item => map.GetColumnName(item.Name) == columnName);
+        var targetType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+        try
+        {
+            if (condition.Operator == FilterOperator.Between)
+                return json.EnumerateArray().Select(item => JsonSerializer.Deserialize(item.GetRawText(), targetType, JsonOptions)).ToArray();
+            if (condition.Operator == FilterOperator.In) targetType = targetType.MakeArrayType();
+            return JsonSerializer.Deserialize(json.GetRawText(), targetType, JsonOptions);
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException)
+        {
+            throw new DomainException("invalid_filter_value", "Gia tri bo loc khong hop le.");
         }
     }
 

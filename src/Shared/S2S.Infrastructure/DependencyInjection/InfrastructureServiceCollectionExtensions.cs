@@ -51,7 +51,7 @@ public static class InfrastructureServiceCollectionExtensions
                     Acks = Acks.All
                 };
 
-                return new ProducerBuilder<string, string>(producerConfig).Build();
+                return new ProducerBuilder<string, string>(KafkaSecurityConfig.Apply(producerConfig, configuration)).Build();
             });
 
             services.AddSingleton<IEventPublisher, KafkaEventPublisher>();

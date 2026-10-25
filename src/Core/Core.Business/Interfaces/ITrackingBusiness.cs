@@ -9,5 +9,5 @@ public interface ITrackingBusiness : IBaseBusiness<TrackingLinkEntity, Guid, Cre
 {
     Task<ClickRedirectResult> TrackClickAsync(string trackingCode, ClickRequestContext context, CancellationToken cancellationToken = default);
 
-    Task DisableAsync(Guid trackingLinkId, CancellationToken cancellationToken = default);
+    Task DisableAsync(Guid trackingLinkId, string? rowVersion, CancellationToken cancellationToken = default);
 }

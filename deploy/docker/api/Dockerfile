@@ -18,4 +18,5 @@ WORKDIR /app
 COPY --from=build /app/publish .
 ARG ENTRY_DLL
 ENV ENTRY_DLL=${ENTRY_DLL}
-ENTRYPOINT ["sh", "-c", "dotnet $ENTRY_DLL"]
+USER 10001:10001
+ENTRYPOINT ["sh", "-c", "exec dotnet \"$ENTRY_DLL\""]

@@ -1,0 +1,32 @@
+version: llm-research-f1-v1
+seed: 20261010
+source_path: tests/fraud_python/data/external/digital-advertising/raw/train.csv
+snapshot_path: artifacts/fraud-training/datasets/times-digital-advertising-poc-v1.jsonl
+output: artifacts/fraud-training/llm-research/v1
+protocols: [record, unseen_site]
+outer_folds: 5
+inner_folds: 3
+minimum_partition_positives: 5
+minimum_partition_negatives: 5
+minimum_test_samples: 30
+fitting_fraction: 0.6
+calibration_fraction: 0.2
+threshold_fraction: 0.2
+feature_set_by_protocol: {record: engineered, unseen_site: duration_browser}
+catboost_parameters: {depth: 4, iterations: 200, learning_rate: 0.1, l2_leaf_reg: 10}
+agent_rounds: 4
+reflection_rounds: 3
+llm_max_calls: 120
+llm_max_cost_usd: 1.0
+local_model: Qwen/Qwen2.5-0.5B-Instruct
+sft_steps: 48
+rl_steps: 48
+local_batch_size: 2
+local_train_cap: 256
+group_size: 8
+rl_clip: 0.2
+rl_kl: 0.02
+learning_rate: 0.0001
+temporal_source: tests/fraud_python/data/external/fraud-ecommerce/Fraud_Data.csv
+temporal_start: '2015-06-01T00:00:00+00:00'
+label_delay_days: 7

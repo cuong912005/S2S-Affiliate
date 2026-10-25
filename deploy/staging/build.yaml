@@ -1,0 +1,85 @@
+services:
+  gateway:
+    image: local/s2s/gateway:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Gateway/S2S.Gateway/S2S.Gateway.csproj
+        ENTRY_DLL: S2S.Gateway.dll
+  core-tracking-api:
+    image: local/s2s/core-tracking-api:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Api/Core.Tracking.Api/Core.Tracking.Api.csproj
+        ENTRY_DLL: Core.Tracking.Api.dll
+  core-postback-api:
+    image: local/s2s/core-postback-api:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Api/Core.Postback.Api/Core.Postback.Api.csproj
+        ENTRY_DLL: Core.Postback.Api.dll
+  core-management-api:
+    image: local/s2s/core-management-api:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Api/Core.Management.Api/Core.Management.Api.csproj
+        ENTRY_DLL: Core.Management.Api.dll
+  core-dashboard-api:
+    image: local/s2s/core-dashboard-api:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Api/Core.Dashboard.Api/Core.Dashboard.Api.csproj
+        ENTRY_DLL: Core.Dashboard.Api.dll
+  notification-api:
+    image: local/s2s/notification-api:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Notification/S2S.Notification.Api/S2S.Notification.Api.csproj
+        ENTRY_DLL: S2S.Notification.Api.dll
+  core-report-worker:
+    image: local/s2s/core-report-worker:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Worker/Core.Report.Worker/Core.Report.Worker.csproj
+        ENTRY_DLL: Core.Report.Worker.dll
+  core-reconciliation-worker:
+    image: local/s2s/core-reconciliation-worker:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Worker/Core.Reconciliation.Worker/Core.Reconciliation.Worker.csproj
+        ENTRY_DLL: Core.Reconciliation.Worker.dll
+  fraud-api:
+    image: local/s2s/fraud-api:staging
+    build:
+      context: ../..
+      dockerfile: src/Services/FraudPython/fraud-api/Dockerfile
+  fraud-worker:
+    image: local/s2s/fraud-worker:staging
+    build:
+      context: ../..
+      dockerfile: src/Services/FraudPython/fraud-worker/Dockerfile
+  frontend:
+    image: local/s2s/frontend:staging
+    build:
+      context: ../../S2S.Affiliate.UI
+      dockerfile: Dockerfile.kubernetes
+  business-migration:
+    image: local/s2s/business-migration:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/migration/Dockerfile

@@ -1,3 +1,5 @@
+import { QueryError } from '../../shared/components/QueryError'
+import { errorMessage } from '../../shared/utils/errors'
 import {
   EditOutlined,
   LockOutlined,
@@ -100,7 +102,7 @@ export function UsersPage() {
       form.resetFields()
       await invalidateUsers()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Tạo người dùng thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Tạo người dùng thất bại.')),
   })
 
   const updateMutation = useMutation({
@@ -112,25 +114,25 @@ export function UsersPage() {
       form.resetFields()
       await invalidateUsers()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Cập nhật người dùng thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Cập nhật người dùng thất bại.')),
   })
 
   const roleMutation = useMutation({
-    mutationFn: ({ id, role }: { id: string; role: SystemRole }) => usersApi.changeRole(id, { role }),
+    mutationFn: ({ id, role, rowVersion }: { id: string; role: SystemRole; rowVersion: string }) => usersApi.changeRole(id, { role, rowVersion }),
     onSuccess: async () => {
       message.success('Đổi vai trò thành công.')
       await invalidateUsers()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Đổi vai trò thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Đổi vai trò thất bại.')),
   })
 
   const lockMutation = useMutation({
-    mutationFn: ({ id, locked }: { id: string; locked: boolean }) => (locked ? usersApi.unlock(id) : usersApi.lock(id)),
+    mutationFn: ({ id, locked, rowVersion }: { id: string; locked: boolean; rowVersion: string }) => (locked ? usersApi.unlock(id, rowVersion) : usersApi.lock(id, rowVersion)),
     onSuccess: async (_data, variables) => {
       message.success(variables.locked ? 'Mở khóa tài khoản thành công.' : 'Khóa tài khoản thành công.')
       await invalidateUsers()
     },
-    onError: (error) => message.error(error instanceof Error ? error.message : 'Thao tác tài khoản thất bại.'),
+    onError: (error) => message.error(errorMessage(error, 'Thao tác tài khoản thất bại.')),
   })
 
   const openCreateModal = () => {
@@ -166,6 +168,7 @@ export function UsersPage() {
         request: {
           displayName: values.displayName || null,
           status: values.status,
+          rowVersion: editingUser.rowVersion,
         },
       })
       return
@@ -200,7 +203,7 @@ export function UsersPage() {
             value={value}
             options={roleOptions}
             style={{ width: 150 }}
-            onChange={(role) => roleMutation.mutate({ id: row.id, role })}
+            onChange={(role) => roleMutation.mutate({ id: row.id, role, rowVersion: row.rowVersion })}
             disabled={roleMutation.isPending}
           />
         ) : (
@@ -241,7 +244,7 @@ export function UsersPage() {
               title={row.status === 'Locked' ? 'Mở khóa tài khoản?' : 'Khóa tài khoản?'}
               okText="Đồng ý"
               cancelText="Hủy"
-              onConfirm={() => lockMutation.mutate({ id: row.id, locked: row.status === 'Locked' })}
+              onConfirm={() => lockMutation.mutate({ id: row.id, locked: row.status === 'Locked', rowVersion: row.rowVersion })}
             >
               <Button
                 danger={row.status !== 'Locked'}
@@ -283,6 +286,7 @@ export function UsersPage() {
         </Space>
       </div>
 
+      {usersQuery.isError && <QueryError onRetry={() => usersQuery.refetch()} />}
       <Card style={{ marginTop: 16 }}>
         <Space.Compact style={{ width: '100%', maxWidth: 520 }}>
           <Input

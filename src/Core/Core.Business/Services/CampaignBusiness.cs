@@ -1,5 +1,6 @@
 using S2S.Contracts.Campaigns;
 using S2S.Core.Business.Auditing;
+using S2S.Core.Business.Concurrency;
 using S2S.Core.Business.Contexts;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.DataAccess.Repositories.Audit;
@@ -12,6 +13,9 @@ using S2S.SharedKernel.Enums;
 using S2S.SharedKernel.Exceptions;
 using System.Security.Cryptography;
 using System.Text;
+using S2S.Core.Business.Authorization;
+using S2S.SharedKernel.Filtering;
+using S2S.SharedKernel.Results;
 
 namespace S2S.Core.Business.Services;
 
@@ -21,19 +25,55 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
     private readonly IUnitOfWorkFactory _unitOfWorkFactory;
     private readonly IUserContext _userContext;
     private readonly IRedisCacheService? _redisCacheService;
+    private readonly PartnerAccess _access;
 
     public CampaignBusiness(
         ICampaignRepository campaignRepository,
         IAuditLogRepository auditLogRepository,
         IUnitOfWorkFactory unitOfWorkFactory,
         IUserContext userContext,
-        IEnumerable<IRedisCacheService> redisCacheServices)
+        IEnumerable<IRedisCacheService> redisCacheServices,
+        PartnerAccess access)
         : base(campaignRepository, auditLogRepository, unitOfWorkFactory, userContext)
     {
         _campaignRepository = campaignRepository;
         _unitOfWorkFactory = unitOfWorkFactory;
         _userContext = userContext;
         _redisCacheService = redisCacheServices.FirstOrDefault();
+        _access = access;
+    }
+
+    public override async Task<PagedResult<CampaignView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
+    {
+        if (_access.Role != SystemRole.Publisher)
+            return await base.GetPagedAsync(_access.Scope(filter, nameof(CampaignEntity.AdvertiserId), SystemRole.Advertiser), cancellationToken);
+
+        var result = await _campaignRepository.GetPublisherCatalogAsync(filter, cancellationToken);
+        return new(result.Items.Select(ToViewDto).ToArray(), result.PageIndex, result.PageSize, result.TotalItems);
+    }
+
+    protected override async Task AuthorizeReadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var entity = await _campaignRepository.GetByIdAsync(id, cancellationToken)
+            ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
+        if (_access.Role == SystemRole.Publisher)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (entity.Status != CampaignStatus.Active || entity.StartDate > today || entity.EndDate < today)
+                throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
+            return;
+        }
+        await _access.EnsureOwnerAsync(entity.AdvertiserId, SystemRole.Advertiser, "campaign_not_found");
+    }
+
+    protected override Task AuthorizeUpdateAsync(Guid id, UpdateCampaignRequest dto, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
+    protected override Task AuthorizeDeleteAsync(Guid id, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
+
+    private async Task EnsureOwnerAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var entity = await _campaignRepository.GetByIdAsync(id, cancellationToken)
+            ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
+        await _access.EnsureOwnerAsync(entity.AdvertiserId, SystemRole.Advertiser, "campaign_not_found");
     }
 
     protected override CampaignEntity CreateEntity(CreateCampaignRequest dto)
@@ -73,11 +113,12 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
             entity.CommissionType,
             entity.CommissionValue,
             entity.StartDate,
-            entity.EndDate);
+            entity.EndDate) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
     }
 
     protected override Task ValidateCreateAsync(CreateCampaignRequest dto, CancellationToken cancellationToken)
     {
+        _access.RequireRole(SystemRole.Advertiser);
         ValidateCampaignInfo(dto.Name, dto.LandingUrl, dto.StartDate, dto.EndDate);
         return Task.CompletedTask;
     }
@@ -103,38 +144,36 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         await RemoveCampaignCacheAsync(entity.Id, cancellationToken);
     }
 
-    public Task ActivateAsync(Guid campaignId, CancellationToken cancellationToken = default)
+    public Task ActivateAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
-        return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Active, AuditActions.Activate, cancellationToken);
+        return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Active, AuditActions.Activate, rowVersion, cancellationToken);
     }
 
-    public Task PauseAsync(Guid campaignId, CancellationToken cancellationToken = default)
+    public Task PauseAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
-        return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Paused, AuditActions.Pause, cancellationToken);
+        return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Paused, AuditActions.Pause, rowVersion, cancellationToken);
     }
 
-    public Task EndAsync(Guid campaignId, CancellationToken cancellationToken = default)
+    public Task EndAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
-        return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Ended, AuditActions.End, cancellationToken);
+        return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Ended, AuditActions.End, rowVersion, cancellationToken);
     }
 
     public async Task<CommissionView> UpdateCommissionAsync(Guid campaignId, UpdateCommissionRequest request, CancellationToken cancellationToken = default)
     {
+        await EnsureOwnerAsync(campaignId, cancellationToken);
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
 
         try
         {
             var campaign = await _campaignRepository.GetByIdAsync(campaignId, cancellationToken)
                 ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
+            ConcurrencyGuard.EnsureCurrent(campaign, request.RowVersion);
             var before = ToViewDto(campaign);
             campaign.ConfigureCommission(request.CommissionType, request.CommissionValue);
 
-            await _campaignRepository.UpdateCommissionAsync(
-                campaignId,
-                campaign.CommissionType,
-                campaign.CommissionValue,
-                unitOfWork.Transaction,
-                cancellationToken);
+            campaign.UpdatedBy = _userContext.UserId;
+            await _campaignRepository.UpdateAsync(campaign, unitOfWork.Transaction, cancellationToken);
 
             campaign.UpdatedAt = DateTime.UtcNow;
 
@@ -154,28 +193,25 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         }
     }
 
-    public async Task<RotatePostbackCredentialResponse> RotatePostbackCredentialAsync(Guid campaignId, CancellationToken cancellationToken = default)
+    public async Task<RotatePostbackCredentialResponse> RotatePostbackCredentialAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
+        await EnsureOwnerAsync(campaignId, cancellationToken);
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
 
         try
         {
             var campaign = await _campaignRepository.GetByIdAsync(campaignId, cancellationToken)
                 ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
+            ConcurrencyGuard.EnsureCurrent(campaign, rowVersion);
             var before = ToViewDto(campaign);
             var apiKey = CreateSecret("ak", 24);
             var secret = CreateSecret("sk", 32);
             var apiKeyHash = Sha256Hex(apiKey);
 
-            await _campaignRepository.UpdatePostbackCredentialAsync(
-                campaignId,
-                apiKeyHash,
-                secret,
-                unitOfWork.Transaction,
-                cancellationToken);
-
             campaign.PostbackApiKeyHash = apiKeyHash;
-            campaign.PostbackSecret = "***";
+            campaign.PostbackSecret = secret;
+            campaign.UpdatedBy = _userContext.UserId;
+            await _campaignRepository.UpdateAsync(campaign, unitOfWork.Transaction, cancellationToken);
             campaign.UpdatedAt = DateTime.UtcNow;
 
             await WriteAuditAsync(
@@ -197,19 +233,23 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         Guid campaignId,
         CampaignStatus status,
         string action,
+        string? rowVersion,
         CancellationToken cancellationToken)
     {
+        await EnsureOwnerAsync(campaignId, cancellationToken);
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
 
         try
         {
             var campaign = await _campaignRepository.GetByIdAsync(campaignId, cancellationToken)
                 ?? throw DomainException.NotFound("campaign_not_found", "Khong tim thay chien dich.");
+            ConcurrencyGuard.EnsureCurrent(campaign, rowVersion);
             var before = ToViewDto(campaign);
 
             campaign.TransitionTo(status, DateOnly.FromDateTime(DateTime.UtcNow));
 
-            await _campaignRepository.ChangeStatusAsync(campaignId, status, unitOfWork.Transaction, cancellationToken);
+            campaign.UpdatedBy = _userContext.UserId;
+            await _campaignRepository.UpdateAsync(campaign, unitOfWork.Transaction, cancellationToken);
             campaign.UpdatedAt = DateTime.UtcNow;
 
             await WriteAuditAsync(

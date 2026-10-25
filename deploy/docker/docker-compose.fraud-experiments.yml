@@ -1,0 +1,11 @@
+services:
+  fraud-experiments:
+    build:
+      context: ../..
+      dockerfile: src/Services/FraudPython/training/Dockerfile.experiments
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace
+    mem_limit: 6g
+    cpus: 2
+

@@ -24,6 +24,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Core\Core.DataAccess\Core.DataAccess.csproj" />
     <ProjectReference Include="..\..\src\Core\Core.Business\Core.Business.csproj" />
+    <ProjectReference Include="..\..\src\Services\Api\Core.Management.Api\Core.Management.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Api\Core.Dashboard.Api\Core.Dashboard.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Notification\S2S.Notification.Api\S2S.Notification.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\deploy\database\020_notification.sql" Link="Database\020_notification.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

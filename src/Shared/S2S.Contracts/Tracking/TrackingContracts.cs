@@ -1,4 +1,5 @@
 using S2S.SharedKernel.Enums;
+using S2S.Contracts.Common;
 
 namespace S2S.Contracts.Tracking;
 
@@ -10,7 +11,7 @@ public sealed record CreateTrackingLinkRequest(
 public sealed record UpdateTrackingLinkRequest(
     string? Source,
     string? SubId,
-    TrackingLinkStatus Status);
+    TrackingLinkStatus Status) : VersionedRequest;
 
 public sealed record TrackingLinkView(
     Guid Id,
@@ -20,7 +21,7 @@ public sealed record TrackingLinkView(
     string Url,
     string? Source,
     TrackingLinkStatus Status,
-    DateTime CreatedAt);
+    DateTime CreatedAt) : VersionedView;
 
 public sealed record ClickView(
     Guid Id,

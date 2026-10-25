@@ -13,5 +13,5 @@ public interface IBaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewDto>
 
     Task UpdateAsync(TKey id, TUpdateDto dto, CancellationToken cancellationToken = default);
 
-    Task DeleteAsync(TKey id, CancellationToken cancellationToken = default);
+    Task DeleteAsync(TKey id, string? rowVersion, CancellationToken cancellationToken = default);
 }

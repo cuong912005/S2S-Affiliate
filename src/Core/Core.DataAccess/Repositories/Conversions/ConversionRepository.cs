@@ -44,18 +44,24 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
         Guid publisherId,
         DateOnly periodFrom,
         DateOnly periodTo,
+        string currency,
+        IDbTransaction transaction,
         CancellationToken cancellationToken = default)
     {
         const string sql = """
             select c.*
-            from vw_core_conversions c
+            from conversions c
             where c.publisher_id = @publisherId
-              and c.status = @status
+              and c.status in (@status, @partiallyRefunded)
+              and c.commission_amount > 0
+              and c.currency = @currency
               and c.converted_at >= @fromDate
               and c.converted_at < @toDateExclusive
               and c.is_deleted = false
-              and c.is_invoiced = false
-            order by c.converted_at asc
+              and not exists (select 1 from invoice_lines il join invoices i on i.id = il.invoice_id
+                  where il.conversion_id = c.id and not il.is_deleted and not i.is_deleted and i.status <> 4)
+            order by c.id
+            for update of c
             """;
 
         return _dbExecutor.QueryAsync<ConversionEntity>(
@@ -64,11 +70,22 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
             {
                 publisherId,
                 status = ConversionStatus.Approved,
+                partiallyRefunded = ConversionStatus.PartiallyRefunded,
+                currency,
                 fromDate = periodFrom.ToDateTime(TimeOnly.MinValue),
                 toDateExclusive = periodTo.AddDays(1).ToDateTime(TimeOnly.MinValue)
             },
-            cancellationToken: cancellationToken);
+            transaction, cancellationToken);
     }
+
+    public Task<IReadOnlyList<ConversionEntity>> GetForUpdateAsync(IReadOnlyList<Guid> ids, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
+        _dbExecutor.QueryAsync<ConversionEntity>("select * from conversions where id = any(@ids) and not is_deleted order by id for update", new { ids = ids.ToArray() }, transaction, cancellationToken);
+
+    public async Task<bool> IsInvoicedAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
+        await _dbExecutor.QuerySingleAsync<bool>("""
+            select exists(select 1 from invoice_lines il join invoices i on i.id = il.invoice_id
+                where il.conversion_id = @id and not il.is_deleted and not i.is_deleted and i.status <> 4)
+            """, new { id }, transaction, cancellationToken);
 
     public Task<int> ChangeStatusAsync(
         Guid conversionId,
@@ -87,7 +104,8 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
                 approval_note = @approvalNote,
                 rejection_reason = @rejectionReason,
                 updated_at = @reviewedAt,
-                updated_by = @reviewedBy
+                updated_by = @reviewedBy,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
             where id = @conversionId
             """;
 
@@ -112,8 +130,9 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
             update conversions
             set status = @status,
                 updated_at = @updatedAt,
-                updated_by = @updatedBy
-            where id = any(@conversionIds)
+                updated_by = @updatedBy,
+                row_version = decode(md5(random()::text || clock_timestamp()::text), 'hex')
+            where id = any(@conversionIds) and not is_deleted and status in (2, 8)
             """;
 
         return _dbExecutor.ExecuteCommandAsync(

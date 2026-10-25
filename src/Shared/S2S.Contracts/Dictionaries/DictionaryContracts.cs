@@ -1,3 +1,5 @@
+using S2S.Contracts.Common;
+
 namespace S2S.Contracts.Dictionaries;
 
 public sealed record CreateProductRequest(
@@ -20,7 +22,7 @@ public sealed record UpdateProductRequest(
     string Currency,
     string? ImageUrl,
     string? ProductUrl,
-    bool IsActive);
+    bool IsActive) : VersionedRequest;
 
 public sealed record ProductView(
     Guid Id,
@@ -35,7 +37,7 @@ public sealed record ProductView(
     string? ProductUrl,
     bool IsActive,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt) : VersionedView;
 
 public sealed record CreateConversionTypeRequest(
     string Code,
@@ -55,7 +57,7 @@ public sealed record UpdateConversionTypeRequest(
     int AttributionWindowDays,
     decimal? DefaultValue,
     string? Currency,
-    bool IsActive);
+    bool IsActive) : VersionedRequest;
 
 public sealed record ConversionTypeView(
     Guid Id,
@@ -69,4 +71,4 @@ public sealed record ConversionTypeView(
     string? Currency,
     bool IsActive,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt) : VersionedView;

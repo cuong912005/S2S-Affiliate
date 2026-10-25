@@ -1,0 +1,30 @@
+region: ap-southeast-1
+secrets:
+  core:
+    targetName: s2s-core-runtime
+    remoteKey: REPLACE_WITH_CORE_RUNTIME_SECRET_ARN
+    requiredKeys: [ConnectionStrings__CoreDatabase]
+  fraud:
+    targetName: s2s-fraud-runtime
+    remoteKey: REPLACE_WITH_FRAUD_RUNTIME_SECRET_ARN
+    requiredKeys: [DATABASE_URL, FRAUD_HASH_SALT]
+  jwt:
+    targetName: s2s-jwt
+    remoteKey: REPLACE_WITH_JWT_SECRET_ARN
+    requiredKeys: [Jwt__Secret]
+  redis:
+    targetName: s2s-redis
+    remoteKey: REPLACE_WITH_REDIS_SECRET_ARN
+    requiredKeys: [ConnectionStrings__Redis, REDIS_URL]
+  kafka:
+    targetName: s2s-kafka
+    remoteKey: REPLACE_WITH_KAFKA_SECRET_ARN
+    requiredKeys: [Kafka__SaslUsername, Kafka__SaslPassword, KAFKA_SASL_USERNAME, KAFKA_SASL_PASSWORD]
+  core-migration:
+    targetName: s2s-core-migration
+    remoteKey: REPLACE_WITH_CORE_MIGRATION_SECRET_ARN
+    requiredKeys: [MIGRATOR_CONNECTION_STRING]
+  fraud-migration:
+    targetName: s2s-fraud-migration
+    remoteKey: REPLACE_WITH_FRAUD_MIGRATION_SECRET_ARN
+    requiredKeys: [MIGRATOR_CONNECTION_STRING]

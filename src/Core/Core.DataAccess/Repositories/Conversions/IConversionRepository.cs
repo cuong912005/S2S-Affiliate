@@ -9,11 +9,15 @@ public interface IConversionRepository : IBaseRepository<ConversionEntity, Guid>
     Task<ConversionEntity?> GetByCampaignAndOrderAsync(Guid campaignId, string orderId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ConversionEntity>> GetByIdsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ConversionEntity>> GetForUpdateAsync(IReadOnlyList<Guid> ids, IDbTransaction transaction, CancellationToken cancellationToken = default);
+    Task<bool> IsInvoicedAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<ConversionEntity>> GetApprovedUnpaidByPublisherAsync(
         Guid publisherId,
         DateOnly periodFrom,
         DateOnly periodTo,
+        string currency,
+        IDbTransaction transaction,
         CancellationToken cancellationToken = default);
 
     Task<int> ChangeStatusAsync(
