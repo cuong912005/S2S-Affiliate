@@ -1,0 +1,23 @@
+{{- if eq .Values.environment "production" }}
+{{- $tags := list .Values.imageTag (default .Values.imageTag .Values.migration.imageTag) }}
+{{- range $name, $tag := .Values.imageTags }}
+{{- $tags = append $tags (default $.Values.imageTag $tag) }}
+{{- end }}
+{{- range $tag := $tags }}
+{{- if not (regexMatch "^[a-f0-9]{40}$" $tag) }}
+{{- fail "production requires immutable 40-character Git SHA image tags" }}
+{{- end }}
+{{- end }}
+{{- if contains "REPLACE_" (toYaml .Values) }}
+{{- fail "production values still contain REPLACE_ placeholders" }}
+{{- end }}
+{{- if ne .Values.config.pythonKafkaSecurityProtocol "SASL_SSL" }}
+{{- fail "production requires Kafka SASL_SSL" }}
+{{- end }}
+{{- if ne .Values.config.kafkaSecurityProtocol "SaslSsl" }}
+{{- fail "production requires .NET Kafka SaslSsl" }}
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+{{- fail "production requires networkPolicy.enabled" }}
+{{- end }}
+{{- end }}

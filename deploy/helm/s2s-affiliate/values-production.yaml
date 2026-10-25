@@ -1,0 +1,40 @@
+environment: production
+imageTag: REPLACE_WITH_RELEASE_SHA
+config:
+  kafkaBootstrapServers: REPLACE_WITH_MSK_SCRAM_ENDPOINTS
+  kafkaSecurityProtocol: SaslSsl
+  pythonKafkaSecurityProtocol: SASL_SSL
+  trackingBaseUrl: https://REPLACE_WITH_API_DOMAIN/tracking/click
+storage:
+  enabled: true
+  backend: aws
+  region: ap-southeast-1
+  rawBucket: REPLACE_WITH_RAW_BUCKET
+databaseCa:
+  configMapName: rds-ca
+reconciliationStorage:
+  storageClassName: efs-sc
+networkPolicy:
+  enabled: true
+ingress:
+  enabled: true
+  className: alb
+  host: REPLACE_WITH_API_DOMAIN
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/certificate-arn: REPLACE_WITH_ACM_CERTIFICATE_ARN
+    alb.ingress.kubernetes.io/healthcheck-path: /
+# Add eks.amazonaws.com/role-arn annotations for IRSA, or create EKS Pod Identity
+# associations for the fraud-api and fraud-worker ServiceAccounts out of band.
+workloads:
+  fraud-api:
+    resources:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {cpu: "2", memory: 2Gi}
+  fraud-worker:
+    resources:
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {cpu: "2", memory: 2Gi}

@@ -1,0 +1,18 @@
+{{- if .Values.reconciliationStorage.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: reconciliation-storage
+  namespace: {{ include "s2s.namespace" . }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    {{- toYaml .Values.reconciliationStorage.accessModes | nindent 4 }}
+  {{- with .Values.reconciliationStorage.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.reconciliationStorage.size }}
+{{- end }}

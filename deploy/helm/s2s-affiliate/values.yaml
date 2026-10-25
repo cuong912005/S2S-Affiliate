@@ -1,0 +1,159 @@
+environment: development
+namespace: ""
+imageRegistry: ghcr.io/cuong912005
+imageTag: latest
+imageTags:
+  gateway: ""
+  core-tracking-api: ""
+  core-postback-api: ""
+  core-management-api: ""
+  core-dashboard-api: ""
+  notification-api: ""
+  fraud-api: ""
+  core-report-worker: ""
+  core-reconciliation-worker: ""
+  fraud-worker: ""
+  frontend: ""
+imagePullSecrets: []
+rollout:
+  revisionHistoryLimit: 5
+  terminationGracePeriodSeconds: 60
+  # Existing releases remain available if the new version cannot become ready.
+  maxUnavailable: 0
+  maxSurge: 1
+config:
+  kafkaBootstrapServers: kafka:9092
+  kafkaSecurityProtocol: Plaintext
+  kafkaSaslMechanism: ScramSha512
+  pythonKafkaSecurityProtocol: PLAINTEXT
+  pythonKafkaSaslMechanism: SCRAM-SHA-512
+  trackingBaseUrl: https://tracking.example.com/tracking/click
+  jwtIssuer: s2s-affiliate
+  jwtAudience: s2s-affiliate
+  objectStorageRoot: /data/reconciliation-objects
+  reconciliationRetentionDays: 90
+  reconciliationLeaseTimeoutMinutes: 30
+  llmEnabled: false
+  extra: {}
+storage:
+  enabled: false
+  backend: aws
+  region: ap-southeast-1
+  endpoint: ""
+  secure: true
+  rawBucket: ""
+databaseCa:
+  configMapName: ""
+  key: global-bundle.pem
+secrets:
+  core: {name: s2s-core-runtime}
+  fraud: {name: s2s-fraud-runtime}
+  jwt: {name: s2s-jwt}
+  redis: {name: s2s-redis}
+  kafka: {name: s2s-kafka}
+  storage: {name: s2s-storage}
+  coreMigration: {name: s2s-core-migration}
+  fraudMigration: {name: s2s-fraud-migration}
+migration:
+  enabled: true
+  fraudEnabled: true
+  imageRepository: s2s/business-migration
+  imageTag: ""
+  activeDeadlineSeconds: 900
+  backoffLimit: 0
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+reconciliationStorage:
+  enabled: true
+  size: 10Gi
+  storageClassName: ""
+  accessModes: [ReadWriteMany]
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}
+defaultResources:
+  requests: {cpu: 100m, memory: 192Mi}
+  limits: {cpu: "1", memory: 768Mi}
+ingress:
+  enabled: false
+  className: alb
+  host: ""
+  annotations: {}
+  tls: []
+networkPolicy:
+  enabled: false
+workloads:
+  frontend:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /
+    secretGroups: []
+  gateway:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /health
+    secretGroups: [core, jwt, redis]
+  core-tracking-api:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /api/v1/system/health
+    secretGroups: [core, jwt, redis, kafka]
+  core-postback-api:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /api/v1/system/health
+    secretGroups: [core, jwt, redis, kafka]
+  core-management-api:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /api/v1/system/health
+    secretGroups: [core, jwt, redis, kafka]
+    reconciliationVolume: true
+  core-dashboard-api:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /api/v1/system/health
+    secretGroups: [core, jwt, redis, kafka]
+  notification-api:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /health
+    secretGroups: [core, jwt, redis, kafka]
+  fraud-api:
+    kind: api
+    replicas: 2
+    port: 8080
+    healthPath: /ready
+    secretGroups: [fraud, redis]
+  core-report-worker:
+    kind: worker
+    replicas: 1
+    secretGroups: [core, redis, kafka]
+  core-reconciliation-worker:
+    kind: worker
+    replicas: 1
+    port: 9091
+    healthPath: /metrics
+    secretGroups: [core, redis, kafka]
+    reconciliationVolume: true
+  fraud-worker:
+    kind: worker
+    replicas: 1
+    port: 9091
+    healthPath: /metrics
+    secretGroups: [fraud, redis, kafka]

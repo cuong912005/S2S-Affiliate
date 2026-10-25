@@ -1,0 +1,85 @@
+{{- if .Values.migration.enabled }}
+{{- $root := . }}
+{{- range $database := list "core" "fraud" }}
+{{- if or (eq $database "core") $root.Values.migration.fraudEnabled }}
+{{- $name := ternary "business-migration" "fraud-migration" (eq $database "core") }}
+{{- $group := printf "%sMigration" $database }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "s2s.namespace" $root }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-20"
+    helm.sh/hook-delete-policy: before-hook-creation
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-20"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "s2s.namespace" $root }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-10"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: {{ $root.Values.migration.backoffLimit }}
+  activeDeadlineSeconds: {{ $root.Values.migration.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels: {app: {{ $name }}}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migration
+          image: {{ include "s2s.migrationImage" $root }}
+          securityContext:
+            {{- toYaml $root.Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml $root.Values.migration.resources | nindent 12 }}
+          env:
+            - name: MIGRATOR_CONNECTION_STRING
+              valueFrom:
+                secretKeyRef:
+                  name: {{ (index $root.Values.secrets $group).name }}
+                  key: MIGRATOR_CONNECTION_STRING
+            - name: MIGRATIONS_PATH
+              value: {{ ternary "/app/migrations/versions" "/app/migrations/fraud" (eq $database "core") }}
+            - name: MIGRATION_APPLICATION_NAME
+              value: {{ $name }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if $root.Values.databaseCa.configMapName }}
+            - {name: database-ca, mountPath: /app/certs, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if $root.Values.databaseCa.configMapName }}
+        - name: database-ca
+          configMap:
+            name: {{ $root.Values.databaseCa.configMapName }}
+            items:
+              - key: {{ $root.Values.databaseCa.key }}
+                path: global-bundle.pem
+        {{- end }}
+---
+{{- end }}
+{{- end }}
+{{- end }}

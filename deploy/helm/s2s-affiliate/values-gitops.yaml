@@ -1,0 +1,16 @@
+imageRegistry: local
+imageTag: staging
+imageTags:
+  core-dashboard-api: staging
+  core-management-api: staging
+  core-postback-api: staging
+  core-reconciliation-worker: staging
+  core-report-worker: staging
+  core-tracking-api: staging
+  fraud-api: staging
+  fraud-worker: staging
+  frontend: staging
+  gateway: staging
+  notification-api: fix-null-filters-20261025
+migration:
+  imageTag: staging
