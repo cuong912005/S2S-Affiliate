@@ -22,10 +22,11 @@ jobs:
       - uses: azure/setup-helm@v4
         with:
           version: v3.19.0
-      - run: pip install 'PyYAML>=6,<7'
+      - run: pip install 'PyYAML>=6,<7' 'pytest>=8,<9'
       - run: helm lint deploy/helm/s2s-affiliate
       - run: helm lint deploy/helm/s2s-secrets
       - run: python deploy/scripts/validate_deployment.py
+      - run: pytest tests/deployment -q
 
   fast-tests:
     name: Build and fast tests
@@ -50,14 +51,42 @@ jobs:
           --results-directory TestResults/dotnet
       - name: Install Fraud test dependencies
         run: pip install -r tests/fraud_python/requirements.txt
-      - name: Run Fraud rule E2E tests
-        run: pytest tests/fraud_python -q
+      - name: Run Fraud application tests
+        run: >-
+          pytest tests/fraud_python -q
+          --ignore=tests/fraud_python/test_experiments.py
+          --ignore=tests/fraud_python/test_llm_experiments.py
+          --ignore=tests/fraud_python/test_llm_research.py
       - name: Publish coverage artifacts
         uses: actions/upload-artifact@v4
         with:
           name: dotnet-coverage
           path: TestResults/dotnet/**/coverage.cobertura.xml
           if-no-files-found: error
+
+  research-tests:
+    name: Offline research regression tests (CPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            tests/fraud_python/requirements-research.txt
+            src/Services/FraudPython/training/requirements-experiments.txt
+      - name: Install CPU research dependencies
+        run: |
+          pip install 'torch>=2.5,<3' --index-url https://download.pytorch.org/whl/cpu
+          pip install -r tests/fraud_python/requirements-research.txt
+      - name: Run offline research tests without model downloads
+        env:
+          HF_HUB_OFFLINE: "1"
+          TABPFN_DISABLE_TELEMETRY: "1"
+        run: >-
+          pytest -q tests/fraud_python/test_experiments.py
+          tests/fraud_python/test_llm_experiments.py tests/fraud_python/test_llm_research.py
 
   integration-tests:
     name: Infrastructure integration tests
@@ -84,7 +113,7 @@ jobs:
 
   publish-images:
     name: Build and publish immutable images
-    needs: [integration-tests, deployment-config]
+    needs: [integration-tests, deployment-config, research-tests]
     if: >-
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/trial-'))
@@ -193,60 +222,57 @@ jobs:
         run: docker rm -f s2s-fraud-trial
 
   update-gitops:
-    name: Commit image tags to GitOps repository
+    name: Promote tested release to GitOps branch
     needs: publish-images
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.GITOPS_REPO != ''
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gitops-staging
+      cancel-in-progress: false
     steps:
-      - name: Checkout GitOps repository
-        env:
-          GITOPS_REPO: ${{ vars.GITOPS_REPO }}
-          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
-        run: git clone "https://x-access-token:${GITOPS_TOKEN}@github.com/${GITOPS_REPO}.git" gitops
-      - name: Update immutable image tags
+      - uses: actions/checkout@v4
+      - name: Check release is still current
+        id: current
+        run: |
+          current=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$current" = "$GITHUB_SHA" ]; then
+            echo 'promote=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Skipping superseded application release'
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.current.outputs.promote == 'true'
+        with:
+          python-version: "3.13"
+      - run: pip install 'PyYAML>=6,<7'
+        if: steps.current.outputs.promote == 'true'
+      - name: Checkout GitOps branch
+        if: steps.current.outputs.promote == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.GITOPS_REPO || github.repository }}
+          ref: ${{ vars.GITOPS_BRANCH || 'gitops' }}
+          token: ${{ secrets.GITOPS_TOKEN || github.token }}
+          path: gitops
+      - name: Promote chart and immutable image tags together
+        if: steps.current.outputs.promote == 'true'
         env:
           IMAGE_TAG: ${{ github.sha }}
-          VALUES_FILE: ${{ vars.GITOPS_VALUES_FILE || 'deploy/helm/s2s-affiliate/values.yaml' }}
+          IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
         run: |
-          python - <<'PY'
-          import os
-          import re
-          from pathlib import Path
-
-          path = Path('gitops') / os.environ['VALUES_FILE']
-          content = path.read_text(encoding='utf-8')
-          tag = os.environ['IMAGE_TAG']
-          names = [
-              'frontend',
-              'gateway', 'core-tracking-api', 'core-postback-api',
-              'core-management-api', 'core-dashboard-api', 'fraud-api',
-              'notification-api',
-              'core-report-worker', 'core-reconciliation-worker', 'fraud-worker',
-          ]
-          for name in names:
-              content, count = re.subn(
-                  rf'(?m)^  {re.escape(name)}:.*$',
-                  f'  {name}: {tag}',
-                  content,
-                  count=1,
-              )
-              if count != 1:
-                  raise SystemExit(f'Could not update imageTags.{name} in {path}')
-          content, count = re.subn(r'(?m)^imageTag:.*$', f'imageTag: {tag}', content, count=1)
-          if count != 1:
-              raise SystemExit(f'Could not update imageTag in {path}')
-          content, count = re.subn(r'(?m)^  imageTag:.*$', f'  imageTag: {tag}', content, count=1)
-          if count != 1:
-              raise SystemExit(f'Could not update migration.imageTag in {path}')
-          path.write_text(content, encoding='utf-8')
-          PY
+          python deploy/scripts/promote_gitops.py --destination gitops \
+            --tag "$IMAGE_TAG" --registry "$IMAGE_REGISTRY"
       - name: Commit and push GitOps change
+        if: steps.current.outputs.promote == 'true'
         working-directory: gitops
         env:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add "${{ vars.GITOPS_VALUES_FILE || 'deploy/helm/s2s-affiliate/values.yaml' }}"
-          git commit -m "chore(images): promote ${IMAGE_TAG}" || exit 0
-          git push origin "${{ vars.GITOPS_BRANCH || 'main' }}"
+          git add deploy/helm/s2s-affiliate deploy/staging/values-local.yaml
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore(release): promote ${IMAGE_TAG}"
+          git push origin "HEAD:${{ vars.GITOPS_BRANCH || 'gitops' }}"

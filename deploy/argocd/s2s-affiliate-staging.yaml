@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: s2s-staging
+  namespace: argocd
+spec:
+  sourceRepos: [ssh://git@github.com/cuong912005/S2S-Affiliate.git]
+  destinations:
+    - namespace: s2s-staging
+      server: https://kubernetes.default.svc
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: s2s-affiliate-staging
+  namespace: argocd
+spec:
+  project: s2s-staging
+  source:
+    repoURL: ssh://git@github.com/cuong912005/S2S-Affiliate.git
+    targetRevision: gitops
+    path: deploy/helm/s2s-affiliate
+    helm:
+      releaseName: s2s
+      valueFiles:
+        - ../../staging/values-local.yaml
+        - values-gitops.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: s2s-staging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - FailOnSharedResource=true
+    retry:
+      limit: 3
+      backoff: {duration: 10s, factor: 2, maxDuration: 2m}

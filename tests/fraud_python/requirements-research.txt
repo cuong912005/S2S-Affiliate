@@ -1,0 +1,4 @@
+# Research uses the existing isolated sklearn/TabPFN contract, separately from serving.
+-r ../../src/Services/FraudPython/training/requirements-experiments.txt
+httpx==0.28.1
+pydantic>=2.7,<3
