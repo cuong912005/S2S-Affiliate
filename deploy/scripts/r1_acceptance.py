@@ -63,7 +63,7 @@ class Acceptance:
 
     def postback(self, suffix, amount=100):
         # Matches the existing legacy protocol; no T02 policy changes.
-        request={'clickId':self.click,'orderId':self.prefix+'-'+suffix,'orderAmount':amount,'currency':'VND','status':'success','convertedAt':datetime.now(timezone.utc).isoformat(),'timestamp':int(time.time()),'metadata':None}
+        request={'clickId':self.click,'orderId':self.prefix+'-'+suffix,'orderAmount':amount,'currency':'VND','status':'success','convertedAt':datetime.now(timezone.utc).isoformat(),'timestamp':int(time.time()),'metadataJson':None}
         canonical=f"{self.click}|{request['orderId']}|{amount}|VND|success|{request['timestamp']}"
         request['signature']=hmac.new(self.credentials['secret'].encode(),canonical.encode(),hashlib.sha256).hexdigest()
         result=self.call('POST',f"/postback/api/v1/postbacks/{self.credentials['campaignCode']}",request,actor=None,headers={'X-Api-Key':self.credentials['apiKey']})
