@@ -40,3 +40,12 @@ def test_invalid_release_does_not_modify_gitops_checkout(tmp_path, tag):
 def test_source_checkout_cannot_be_used_as_destination():
     with pytest.raises(ValueError, match="separate"):
         promote(ROOT, ROOT, "a" * 40, "ghcr.io/test-owner")
+
+
+def test_release_pins_two_api_replicas_without_changing_immutable_images(tmp_path):
+    destination = tmp_path / "gitops"
+    promote(ROOT, destination, "c" * 40, "ghcr.io/test-owner", replicas={"core-dashboard-api": 2, "core-management-api": 2})
+    release = yaml.safe_load((destination / "deploy/helm/s2s-affiliate/values-gitops.yaml").read_text())
+    assert release["workloads"]["core-dashboard-api"]["replicas"] == 2
+    assert release["workloads"]["core-management-api"]["replicas"] == 2
+    assert set(release["imageTags"].values()) == {"c" * 40}

@@ -15,7 +15,7 @@ spec:
           ports: [{containerPort: 8083}]
           resources:
             requests: {cpu: 100m, memory: 256Mi}
-            limits: {cpu: "1", memory: 768Mi}
+            limits: {cpu: "1", memory: 1536Mi}
           envFrom: [{secretRef: {name: s2s-core-cdc}}]
           env:
             - {name: BOOTSTRAP_SERVERS, value: "kafka:9092"}
@@ -30,7 +30,8 @@ spec:
             - {name: CONNECT_STATUS_STORAGE_PARTITIONS, value: "1"}
             - {name: CONNECT_CONFIG_PROVIDERS, value: "env"}
             - {name: CONNECT_CONFIG_PROVIDERS_ENV_CLASS, value: "org.apache.kafka.common.config.provider.EnvVarConfigProvider"}
-            - {name: HEAP_OPTS, value: "-Xms128m -Xmx512m"}
+            - {name: KAFKA_HEAP_OPTS, value: "-Xms128m -Xmx512m"}
+            - {name: CONNECT_PLUGIN_PATH, value: "/kafka/connect/debezium-connector-postgres"}
           startupProbe:
             httpGet: {path: /connectors, port: 8083}
             periodSeconds: 5
