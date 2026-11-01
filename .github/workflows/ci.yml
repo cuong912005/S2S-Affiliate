@@ -216,6 +216,18 @@ jobs:
             docker build --file "${{ matrix.dockerfile }}" --tag "$IMAGE" "${{ matrix.context || '.' }}"
           fi
           docker push "$IMAGE"
+      - name: Export tested image for local kind staging
+        if: startsWith(github.ref, 'refs/heads/ci/trial-r1-')
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/s2s/${{ matrix.name }}:${{ github.sha }}
+        run: docker image save "$IMAGE" | gzip > "$RUNNER_TEMP/${{ matrix.name }}.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/heads/ci/trial-r1-')
+        with:
+          name: r1-image-${{ matrix.name }}
+          path: ${{ runner.temp }}/${{ matrix.name }}.tar.gz
+          compression-level: 0
+          retention-days: 3
 
   trial-deploy:
     name: Deploy trial image and verify Fraud API
