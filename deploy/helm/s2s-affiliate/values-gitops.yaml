@@ -1,16 +1,24 @@
-imageRegistry: local
-imageTag: staging
+# Written by CI after all tests and image publishes succeed.
+imageRegistry: ghcr.io/cuong912005
+imagePullSecrets:
+- name: s2s-ghcr
+imageTag: 501e910d357606e0ebbc94d30485edc013e07da0
 imageTags:
-  core-dashboard-api: staging
-  core-management-api: staging
-  core-postback-api: staging
-  core-reconciliation-worker: staging
-  core-report-worker: staging
-  core-tracking-api: staging
-  fraud-api: staging
-  fraud-worker: staging
-  frontend: staging
-  gateway: staging
-  notification-api: fix-null-filters-20261025
+  gateway: 501e910d357606e0ebbc94d30485edc013e07da0
+  core-tracking-api: 501e910d357606e0ebbc94d30485edc013e07da0
+  core-postback-api: 501e910d357606e0ebbc94d30485edc013e07da0
+  core-management-api: 501e910d357606e0ebbc94d30485edc013e07da0
+  core-dashboard-api: 501e910d357606e0ebbc94d30485edc013e07da0
+  notification-api: 501e910d357606e0ebbc94d30485edc013e07da0
+  fraud-api: 501e910d357606e0ebbc94d30485edc013e07da0
+  core-report-worker: 501e910d357606e0ebbc94d30485edc013e07da0
+  core-reconciliation-worker: 501e910d357606e0ebbc94d30485edc013e07da0
+  fraud-worker: 501e910d357606e0ebbc94d30485edc013e07da0
+  frontend: 501e910d357606e0ebbc94d30485edc013e07da0
 migration:
-  imageTag: staging
+  imageTag: 501e910d357606e0ebbc94d30485edc013e07da0
+workloads:
+  core-dashboard-api:
+    replicas: 2
+  core-management-api:
+    replicas: 2
