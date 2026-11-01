@@ -1,0 +1,1 @@
+-- @include ../../database/025_publisher_conversion_audit.sql

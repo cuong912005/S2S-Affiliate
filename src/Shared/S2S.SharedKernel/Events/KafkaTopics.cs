@@ -11,6 +11,9 @@ public static class KafkaTopics
     public const string ConversionRefunded = "conversion.refunded";
     public const string ConversionAdjusted = "conversion.adjusted";
     public const string ConversionPaid = "conversion.paid";
+    public const string ConversionReopened = "conversion.reopened";
+    public const string FraudReviewResolved = "fraud.review.resolved.v1";
+    public const string FraudReviewApplied = "fraud.review.applied.v1";
     public const string FraudEvaluated = "fraud.evaluated";
     public const string ReconciliationReadRequested = "reconciliation.read.requested";
     public const string ReconciliationReadCompleted = "reconciliation.read.completed";
@@ -31,6 +34,7 @@ public static class KafkaTopics
         ConversionCancelled,
         ConversionRefunded,
         ConversionAdjusted,
-        ConversionPaid
+        ConversionPaid,
+        ConversionReopened
     ];
 }

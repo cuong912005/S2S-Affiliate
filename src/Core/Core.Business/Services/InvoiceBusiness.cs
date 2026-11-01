@@ -82,6 +82,13 @@ public sealed class InvoiceBusiness(
             unitOfWork.Transaction,
             cancellationToken);
 
+        // Recheck after conversion locks have been acquired. A dispute opener
+        // takes the same row locks before deciding whether to place a hold.
+        // A fresh READ COMMITTED statement sees the winner of that race.
+        var heldIds = await unitOfWork.Transaction.Connection!.QueryDisputeHoldsAsync(
+            conversions.Select(c => c.Id).ToArray(), unitOfWork.Transaction, cancellationToken);
+        conversions = conversions.Where(c => !heldIds.Contains(c.Id)).ToArray();
+
         if (conversions.Count == 0)
         {
             throw new DomainException("no_conversion_for_invoice", "Khong co conversion da duyet chua thanh toan trong ky.");

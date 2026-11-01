@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using S2S.Contracts.Common;
 using S2S.Contracts.Reports;
 using S2S.Core.Business.Interfaces;
+using S2S.Core.Business.Reports;
 using S2S.Security.Authorization;
 using S2S.SharedKernel.Authorization;
 using S2S.SharedKernel.Enums;
@@ -10,7 +11,7 @@ namespace S2S.Core.Dashboard.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/reports")]
-public sealed class ReportsController(IReportBusiness reportBusiness) : ControllerBase
+public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvExportBusiness exports) : ControllerBase
 {
     [HttpGet("admin/overview")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
@@ -173,6 +174,23 @@ public sealed class ReportsController(IReportBusiness reportBusiness) : Controll
 
         return Ok(ApiResponse<ExportTaskView>.Ok(result));
     }
+
+    [HttpGet("export-tasks/{taskId:guid}/download")]
+    [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
+    [AuthorizePermission(Permissions.Reports.Export)]
+    public async Task<IActionResult> DownloadAsync(Guid taskId, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        var file = await exports.DownloadAsync(taskId, cancellationToken);
+        return File(file.Content, file.ContentType, file.FileName, enableRangeProcessing: false);
+    }
+
+    [HttpPost("export-tasks/{taskId:guid}/retry")]
+    [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
+    [AuthorizePermission(Permissions.Reports.Export)]
+    public async Task<ActionResult<ApiResponse<ExportTaskView>>> RetryAsync(Guid taskId, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<ExportTaskView>.Ok(await exports.RetryAsync(taskId, cancellationToken)));
 
     private async Task<ActionResult<ApiResponse<ReportMetricView>>> MetricAsync(
         string scope,

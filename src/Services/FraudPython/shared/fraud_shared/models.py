@@ -222,6 +222,16 @@ class FraudReviewUpdateRequest(BaseModel):
     model_config = {"populate_by_name": True}
 
 
+class FraudReviewResolveRequest(BaseModel):
+    resolution: str = Field(pattern="^(Valid|Fraud|Inconclusive)$")
+    action: str = Field(default="RecordOnly", pattern="^(RecordOnly|Reopen)$")
+    expected_updated_at: datetime = Field(alias="expectedUpdatedAt")
+    expected_conversion_version: str | None = Field(default=None, alias="expectedConversionVersion", max_length=200)
+    idempotency_key: str = Field(alias="idempotencyKey", min_length=1, max_length=100)
+    note: str = Field(min_length=1, max_length=2000)
+    model_config = {"populate_by_name": True}
+
+
 class FraudAlert(BaseModel):
     alert_id: UUID = Field(alias="alertId")
     evaluation_id: UUID = Field(alias="evaluationId")

@@ -71,6 +71,20 @@ export type ExportTaskView = {
   status: 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled'
   resultUrl?: string | null
   errorMessage?: string | null
+  progressPercent?: number
+  attempt?: number
+  asOf?: string | null
+  expiresAt?: string | null
+  sizeBytes?: number | null
+  canDownload?: boolean
+}
+
+type ExportTaskWire = Omit<ExportTaskView, 'status'> & { status: ExportTaskView['status'] | number }
+const exportStates: Record<number, ExportTaskView['status']> = { 1: 'Pending', 2: 'Running', 3: 'Completed', 4: 'Failed', 5: 'Cancelled' }
+function normalizeTask(task: ExportTaskWire): ExportTaskView {
+  const status = typeof task.status === 'number' ? exportStates[task.status] : task.status
+  if (!Object.values(exportStates).includes(status)) throw new Error('Trạng thái xuất báo cáo không được hỗ trợ.')
+  return { ...task, status }
 }
 
 function toQueryParams(range: ReportRangeRequest) {
@@ -153,12 +167,30 @@ export const reportsApi = {
   },
 
   async exportReport(request: ExportReportRequest) {
-    const response = await dashboardHttpClient.post<ApiResponse<ExportTaskView>>('/api/v1/reports/export', request)
-    return unwrapApiResponse(response.data, 'Không thể tạo tác vụ xuất báo cáo.')
+    const response = await dashboardHttpClient.post<ApiResponse<ExportTaskWire>>('/api/v1/reports/export', request)
+    return normalizeTask(unwrapApiResponse(response.data, 'Không thể tạo tác vụ xuất báo cáo.'))
   },
 
   async getExportTask(taskId: string) {
-    const response = await dashboardHttpClient.get<ApiResponse<ExportTaskView>>(`/api/v1/reports/export-tasks/${taskId}`)
-    return unwrapApiResponse(response.data, 'Không thể tải trạng thái tác vụ xuất báo cáo.')
+    const response = await dashboardHttpClient.get<ApiResponse<ExportTaskWire>>(`/api/v1/reports/export-tasks/${taskId}`)
+    return normalizeTask(unwrapApiResponse(response.data, 'Không thể tải trạng thái tác vụ xuất báo cáo.'))
+  },
+
+  async retryExportTask(taskId: string) {
+    const response = await dashboardHttpClient.post<ApiResponse<ExportTaskWire>>(`/api/v1/reports/export-tasks/${taskId}/retry`)
+    return normalizeTask(unwrapApiResponse(response.data, 'Không thể thử lại tác vụ.'))
+  },
+
+  async downloadExport(taskId: string) {
+    const response = await dashboardHttpClient.get<Blob>(`/api/v1/reports/export-tasks/${taskId}/download`, { responseType: 'blob' })
+    const url = URL.createObjectURL(response.data)
+    try {
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `report-${taskId}.csv`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    } finally { URL.revokeObjectURL(url) }
   },
 }

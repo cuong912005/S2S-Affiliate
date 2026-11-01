@@ -42,6 +42,24 @@ const menuItems = [
     permissions: ['conversions.read'],
   },
   {
+    key: appRoutes.publisherConversions,
+    icon: <SafetyCertificateOutlined />,
+    label: 'Đơn & hoa hồng',
+    permissions: ['publisher-conversions.read'],
+  },
+  {
+    key: appRoutes.integrations,
+    icon: <LinkOutlined />,
+    label: 'Trung tâm tích hợp',
+    permissions: ['integration-tests.run'],
+  },
+  {
+    key: appRoutes.disputes,
+    icon: <FileSearchOutlined />,
+    label: 'Khiếu nại',
+    permissions: ['disputes.read-own'],
+  },
+  {
     key: appRoutes.reconciliations,
     icon: <FileSearchOutlined />,
     label: 'Đối soát',

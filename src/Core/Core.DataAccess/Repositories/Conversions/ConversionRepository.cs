@@ -40,6 +40,19 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
         return _dbExecutor.QueryAsync<ConversionEntity>(sql, new { ids = ids.ToArray() }, cancellationToken: cancellationToken);
     }
 
+    public async Task<ConversionEntity?> GetByCampaignAndOrderForUpdateAsync(
+        Guid campaignId, string orderId, IDbTransaction transaction, CancellationToken cancellationToken = default)
+    {
+        // Lock the business key even before the first row exists. A second postback
+        // waits for the first commit, then reads its result under ReadCommitted.
+        await _dbExecutor.ExecuteCommandAsync(
+            "select pg_advisory_xact_lock(hashtextextended(@lockKey, 0))",
+            new { lockKey = $"postback:{campaignId:D}:{orderId}" }, transaction, cancellationToken);
+        return await _dbExecutor.QuerySingleAsync<ConversionEntity>(
+            "select * from conversions where campaign_id = @campaignId and order_id = @orderId and not is_deleted for update",
+            new { campaignId, orderId }, transaction, cancellationToken);
+    }
+
     public Task<IReadOnlyList<ConversionEntity>> GetApprovedUnpaidByPublisherAsync(
         Guid publisherId,
         DateOnly periodFrom,

@@ -7,6 +7,11 @@ using S2S.Core.DataAccess.DependencyInjection;
 using S2S.Security.Tokens;
 using S2S.Core.Business.Reconciliations;
 using S2S.Core.Business.Authorization;
+using S2S.Core.Business.PublisherAudit;
+using S2S.Core.Business.Participation;
+using S2S.Core.Business.Integrations;
+using S2S.Core.Business.Reports;
+using S2S.Core.Business.Disputes;
 
 namespace S2S.Core.Business.DependencyInjection;
 
@@ -19,6 +24,12 @@ public static class BusinessServiceCollectionExtensions
         services.AddScoped<PartnerAccess>();
         services.AddScoped<ITokenVersionValidator, UserTokenVersionValidator>();
         services.AddCoreDataAccess();
+        services.AddPublisherAuditBusiness();
+        services.AddCampaignParticipationBusiness();
+        services.AddIntegrationSandboxBusiness();
+        services.AddReconciliationResolutions();
+        services.AddReportCsvExport();
+        services.AddDisputeBusiness();
         services.AddScoped<IAuthBusiness, AuthBusiness>();
         services.AddScoped<IUserBusiness, UserBusiness>();
         services.AddScoped<ICampaignBusiness, CampaignBusiness>();

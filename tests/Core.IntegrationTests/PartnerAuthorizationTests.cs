@@ -25,6 +25,7 @@ public sealed class PartnerAuthorizationTests : PartnerApiFixture
     public async Task Advertiser_CannotSearchReadOrMutateAnotherCampaign()
     {
         var data = await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/campaigns/search", new { }, Advertiser, SystemRole.Advertiser));
+        Assert.Single(data.GetProperty("items").EnumerateArray());
         Assert.All(data.GetProperty("items").EnumerateArray(), row => Assert.Equal(Advertiser, row.GetProperty("advertiserId").GetGuid()));
         var forgedFilter = await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/campaigns/search",
             new { Conditions = new[] { new { Field = "advertiserId", Operator = 0, Value = OtherAdvertiser } } }, Advertiser, SystemRole.Advertiser));
@@ -72,6 +73,7 @@ public sealed class PartnerAuthorizationTests : PartnerApiFixture
     public async Task Publisher_CannotReadUpdateDisableOrDeleteAnotherLink_AdminCanRead()
     {
         var data = await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/tracking-links/search", new { }, Publisher, SystemRole.Publisher));
+        Assert.Single(data.GetProperty("items").EnumerateArray());
         Assert.All(data.GetProperty("items").EnumerateArray(), row => Assert.Equal(Publisher, row.GetProperty("publisherId").GetGuid()));
         var forgedFilter = await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/tracking-links/search",
             new { Conditions = new[] { new { Field = "publisherId", Operator = 0, Value = OtherPublisher } } }, Publisher, SystemRole.Publisher));
@@ -85,6 +87,43 @@ public sealed class PartnerAuthorizationTests : PartnerApiFixture
             $"/api/v1/tracking-links/{OtherLink.Id}?rowVersion={Version(OtherLink.RowVersion)}", user: Publisher, role: SystemRole.Publisher)).StatusCode);
         await DataAsync(await SendAsync(HttpMethod.Get, $"/api/v1/tracking-links/{OtherLink.Id}"));
         Assert.Equal(TrackingLinkStatus.Active, (await new TrackingLinkRepository(Db).GetByIdAsync(OtherLink.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task Advertiser_CanCreateUpdateAndDeleteOwnCampaign()
+    {
+        var data = await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/campaigns", new
+        {
+            Name = "Owned campaign", LandingUrl = "https://merchant.example/offer", StartDate = Campaign.StartDate,
+            CommissionType = 1, CommissionValue = 10
+        }, Advertiser, SystemRole.Advertiser));
+        var id = data.GetProperty("id").GetGuid();
+        var detail = await DataAsync(await SendAsync(HttpMethod.Get, $"/api/v1/campaigns/{id}", user: Advertiser, role: SystemRole.Advertiser));
+        await DataAsync(await SendAsync(HttpMethod.Put, $"/api/v1/campaigns/{id}", new
+        {
+            Name = "Updated own campaign", LandingUrl = "https://merchant.example/updated", StartDate = Campaign.StartDate,
+            RowVersion = detail.GetProperty("rowVersion").GetString()
+        }, Advertiser, SystemRole.Advertiser));
+        var updated = await DataAsync(await SendAsync(HttpMethod.Get, $"/api/v1/campaigns/{id}", user: Advertiser, role: SystemRole.Advertiser));
+        Assert.Equal("Updated own campaign", updated.GetProperty("name").GetString());
+        var version = Uri.EscapeDataString(updated.GetProperty("rowVersion").GetString()!);
+        await DataAsync(await SendAsync(HttpMethod.Delete, $"/api/v1/campaigns/{id}?rowVersion={version}", user: Advertiser, role: SystemRole.Advertiser));
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, $"/api/v1/campaigns/{id}", user: Advertiser, role: SystemRole.Advertiser)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Publisher_CanUpdateDisableAndDeleteOwnLink()
+    {
+        await DataAsync(await SendAsync(HttpMethod.Put, $"/api/v1/tracking-links/{Link.Id}",
+            new { Source = "Own edit", Status = 1, RowVersion = Version(Link.RowVersion) }, Publisher, SystemRole.Publisher));
+        var updated = (await new TrackingLinkRepository(Db).GetByIdAsync(Link.Id))!;
+        await DataAsync(await SendAsync(HttpMethod.Post, $"/api/v1/tracking-links/{Link.Id}/disable",
+            new { RowVersion = Version(updated.RowVersion) }, Publisher, SystemRole.Publisher));
+        updated = (await new TrackingLinkRepository(Db).GetByIdAsync(Link.Id))!;
+        Assert.Equal(TrackingLinkStatus.Disabled, updated.Status);
+        await DataAsync(await SendAsync(HttpMethod.Delete,
+            $"/api/v1/tracking-links/{Link.Id}?rowVersion={Uri.EscapeDataString(Version(updated.RowVersion))}", user: Publisher, role: SystemRole.Publisher));
+        Assert.Null(await new TrackingLinkRepository(Db).GetByIdAsync(Link.Id));
     }
 
     [Fact]

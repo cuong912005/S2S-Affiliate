@@ -16,6 +16,7 @@ data:
   Reconciliation__RetentionDays: "90"
   Reconciliation__LeaseTimeoutMinutes: "30"
   Gateway__ManagementUrl: http://core-management-api
+  AUTH_MANAGEMENT_URL: http://core-management-api
   Gateway__DashboardUrl: http://core-dashboard-api
   Gateway__TrackingUrl: http://core-tracking-api
   Gateway__PostbackUrl: http://core-postback-api

@@ -8,6 +8,8 @@ public interface IConversionRepository : IBaseRepository<ConversionEntity, Guid>
 {
     Task<ConversionEntity?> GetByCampaignAndOrderAsync(Guid campaignId, string orderId, CancellationToken cancellationToken = default);
 
+    Task<ConversionEntity?> GetByCampaignAndOrderForUpdateAsync(Guid campaignId, string orderId, IDbTransaction transaction, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ConversionEntity>> GetByIdsAsync(IReadOnlyList<Guid> ids, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ConversionEntity>> GetForUpdateAsync(IReadOnlyList<Guid> ids, IDbTransaction transaction, CancellationToken cancellationToken = default);
     Task<bool> IsInvoicedAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default);

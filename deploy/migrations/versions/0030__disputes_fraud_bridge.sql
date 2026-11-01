@@ -1,0 +1,1 @@
+-- @include ../../database/029_disputes_fraud_bridge.sql

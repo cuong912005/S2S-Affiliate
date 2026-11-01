@@ -14,6 +14,9 @@ export const ForbiddenPage = lazy(() => import('../features/system/ForbiddenPage
 export const TrackingLinksPage = lazy(() => import('../features/tracking-links/TrackingLinksPage').then((module) => ({ default: module.TrackingLinksPage })))
 export const UsersPage = lazy(() => import('../features/users/UsersPage').then((module) => ({ default: module.UsersPage })))
 export const ProfilePage = lazy(() => import('../features/profile/ProfilePage').then((module) => ({ default: module.ProfilePage })))
+export const PublisherConversionsPage = lazy(() => import('../features/publisher-conversions/PublisherConversionsPage').then((module) => ({ default: module.PublisherConversionsPage })))
+export const IntegrationCenterPage = lazy(() => import('../features/integrations/IntegrationCenterPage').then((module) => ({ default: module.IntegrationCenterPage })))
+export const DisputesPage = lazy(() => import('../features/disputes/DisputesPage').then((module) => ({ default: module.DisputesPage })))
 
 export function PageLoading({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<div className="route-loading"><Spin description="Đang tải giao diện…" /></div>}>{children}</Suspense>

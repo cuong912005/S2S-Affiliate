@@ -23,6 +23,7 @@ export type TrackingLinkView = Versioned & {
   trackingCode: string
   url: string
   source?: string | null
+  subId?: string | null
   status: TrackingLinkStatus
   createdAt: string
 }

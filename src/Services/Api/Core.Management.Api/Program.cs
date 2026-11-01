@@ -1,4 +1,7 @@
 using S2S.Core.Business.DependencyInjection;
+using S2S.Core.Business.Integrations;
+using S2S.Core.Business.Disputes;
+using S2S.Core.Management.Api.Workers;
 using S2S.Core.Business.Tracking;
 using S2S.Core.Dictionary.DependencyInjection;
 using S2S.Infrastructure.DependencyInjection;
@@ -23,6 +26,13 @@ builder.Services.AddS2SInfrastructure(builder.Configuration);
 builder.Services.AddS2SSecurity(builder.Configuration);
 builder.Services.Configure<TrackingOptions>(builder.Configuration.GetSection("Tracking"));
 builder.Services.AddCoreBusiness();
+builder.Services.AddHostedService<IntegrationRetentionService>();
+builder.Services.AddHostedService<DisputeDeadlineService>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Kafka:BootstrapServers"]))
+{
+    builder.Services.AddSingleton<FraudReviewCommandConsumer>();
+    builder.Services.AddHostedService<FraudReviewCommandWorker>();
+}
 builder.Services.AddCoreDictionary();
 
 builder.Services.AddS2SJwtAuthentication(builder.Configuration);

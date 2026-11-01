@@ -27,6 +27,7 @@ from .models import (
     FraudRuleWriteRequest,
 )
 from .rule_engine import default_rules
+from .review_bridge import ReviewBridgeMixin
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class RepositoryNotFoundError(RuntimeError):
     pass
 
 
-class FraudRepository:
+class FraudRepository(ReviewBridgeMixin):
     def __init__(self, database_url: str) -> None:
         self._database_url = database_url
         self._connect_timeout_seconds = int(os.getenv("DATABASE_CONNECT_TIMEOUT_SECONDS", "3"))

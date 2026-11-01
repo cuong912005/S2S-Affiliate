@@ -128,6 +128,7 @@ workloads:
     port: 8080
     healthPath: /api/v1/system/health
     secretGroups: [core, jwt, redis, kafka]
+    reconciliationVolume: true
   notification-api:
     kind: api
     replicas: 2
@@ -144,6 +145,7 @@ workloads:
     kind: worker
     replicas: 1
     secretGroups: [core, redis, kafka]
+    reconciliationVolume: true
   core-reconciliation-worker:
     kind: worker
     replicas: 1

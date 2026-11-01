@@ -27,7 +27,11 @@ public sealed record CampaignView(
     CommissionType CommissionType,
     decimal CommissionValue,
     DateOnly StartDate,
-    DateOnly? EndDate) : VersionedView;
+    DateOnly? EndDate) : VersionedView
+{
+    public CampaignParticipationMode ParticipationMode { get; init; } = CampaignParticipationMode.Open;
+    public int TermsVersion { get; init; } = 1;
+}
 
 public sealed record UpdateCommissionRequest(
     CommissionType CommissionType,

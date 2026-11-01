@@ -21,7 +21,8 @@ public sealed record TrackingLinkView(
     string Url,
     string? Source,
     TrackingLinkStatus Status,
-    DateTime CreatedAt) : VersionedView;
+    DateTime CreatedAt,
+    string? SubId = null) : VersionedView;
 
 public sealed record ClickView(
     Guid Id,

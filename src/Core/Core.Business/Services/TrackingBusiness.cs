@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Data;
+using System.Text.Json;
 using S2S.Contracts.Events;
 using S2S.Contracts.Tracking;
 using S2S.Core.Business.Auditing;
@@ -9,12 +11,12 @@ using S2S.Core.Business.Tracking;
 using S2S.Core.DataAccess.Repositories.Audit;
 using S2S.Core.DataAccess.Repositories.Campaigns;
 using S2S.Core.DataAccess.Repositories.Tracking;
+using S2S.Core.DataAccess.Repositories.Messaging;
+using S2S.Core.Model.Messaging;
 using S2S.Core.Model.Audit;
 using S2S.Core.Model.Campaigns;
 using S2S.Core.Model.Tracking;
 using S2S.Infrastructure.Database;
-using S2S.Infrastructure.Kafka;
-using S2S.Infrastructure.Redis;
 using S2S.SharedKernel.Enums;
 using S2S.SharedKernel.Events;
 using S2S.SharedKernel.Exceptions;
@@ -22,6 +24,7 @@ using Microsoft.Extensions.Options;
 using S2S.Core.Business.Authorization;
 using S2S.SharedKernel.Filtering;
 using S2S.SharedKernel.Results;
+using S2S.Core.Business.Participation;
 
 namespace S2S.Core.Business.Services;
 
@@ -32,10 +35,11 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
     private readonly ICampaignRepository _campaignRepository;
     private readonly IUnitOfWorkFactory _unitOfWorkFactory;
     private readonly IUserContext _userContext;
-    private readonly IEventPublisher? _eventPublisher;
-    private readonly IRedisCacheService? _redisCacheService;
+    private readonly IOutboxMessageRepository _outboxMessageRepository;
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly TrackingOptions _trackingOptions;
     private readonly PartnerAccess _access;
+    private readonly CampaignParticipationBusiness _participation;
 
     public TrackingBusiness(
         ITrackingLinkRepository trackingLinkRepository,
@@ -44,10 +48,10 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         IAuditLogRepository auditLogRepository,
         IUnitOfWorkFactory unitOfWorkFactory,
         IUserContext userContext,
-        IEnumerable<IEventPublisher> eventPublishers,
-        IEnumerable<IRedisCacheService> redisCacheServices,
+        IOutboxMessageRepository outboxMessageRepository,
         IOptions<TrackingOptions> trackingOptions,
-        PartnerAccess access)
+        PartnerAccess access,
+        CampaignParticipationBusiness participation)
         : base(trackingLinkRepository, auditLogRepository, unitOfWorkFactory, userContext)
     {
         _trackingLinkRepository = trackingLinkRepository;
@@ -55,10 +59,10 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         _campaignRepository = campaignRepository;
         _unitOfWorkFactory = unitOfWorkFactory;
         _userContext = userContext;
-        _eventPublisher = eventPublishers.FirstOrDefault();
-        _redisCacheService = redisCacheServices.FirstOrDefault();
+        _outboxMessageRepository = outboxMessageRepository;
         _trackingOptions = trackingOptions.Value;
         _access = access;
+        _participation = participation;
     }
 
     public override Task<PagedResult<TrackingLinkView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default) =>
@@ -106,7 +110,8 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
             BuildTrackingUrl(entity.TrackingCode),
             entity.Source,
             entity.Status,
-            entity.CreatedAt) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
+            entity.CreatedAt,
+            entity.SubId) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
     }
 
     protected override async Task ValidateCreateAsync(CreateTrackingLinkRequest dto, CancellationToken cancellationToken)
@@ -130,6 +135,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         try
         {
             var entity = CreateEntity(dto);
+            await _participation.EnsureTrackingAllowedAsync(entity.CampaignId, entity.PublisherId, unitOfWork.Transaction, cancellationToken);
             entity.TrackingCode = await CreateUniqueTrackingCodeAsync(cancellationToken);
             entity.CreatedAt = DateTime.UtcNow;
             entity.CreatedBy = _userContext.UserId;
@@ -164,6 +170,9 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
             TrackingLinkId = trackingLink.Id,
             CampaignId = trackingLink.CampaignId,
             PublisherId = trackingLink.PublisherId,
+            Source = trackingLink.Source,
+            SubId = trackingLink.SubId,
+            SourceSnapshotCaptured = true,
             ClickCode = await CreateUniqueClickCodeAsync(cancellationToken),
             IpAddress = context.IpAddress,
             UserAgent = context.UserAgent,
@@ -173,8 +182,11 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
             CreatedAt = DateTime.UtcNow
         };
 
-        await _clickRepository.InsertAsync(click, cancellationToken: cancellationToken);
-        await PublishClickReceivedAsync(click, context.CorrelationId, cancellationToken);
+        await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+        await _participation.EnsureTrackingAllowedAsync(click.CampaignId, click.PublisherId, unitOfWork.Transaction, cancellationToken);
+        await _clickRepository.InsertAsync(click, unitOfWork.Transaction, cancellationToken);
+        await QueueClickReceivedAsync(click, context.CorrelationId, unitOfWork.Transaction, cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
         var redirectUrl = AppendClickCode(campaign.LandingUrl, click.ClickCode);
         return new ClickRedirectResult(click.Id, click.ClickCode, redirectUrl);
     }
@@ -210,34 +222,14 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
 
     private async Task<TrackingLinkEntity> GetTrackingLinkForClickAsync(string trackingCode, CancellationToken cancellationToken)
     {
-        if (_redisCacheService is not null)
-        {
-            var cached = await _redisCacheService.GetAsync<TrackingLinkEntity>($"tracking:code:{trackingCode}", cancellationToken);
-
-            if (cached is not null)
-            {
-                return cached;
-            }
-        }
-
-        var trackingLink = await _trackingLinkRepository.GetByTrackingCodeAsync(trackingCode, cancellationToken)
+        // Mutable status/source/SubId must come from the authoritative row for
+        // each click, including when an older deployment left a cached copy.
+        return await _trackingLinkRepository.GetByTrackingCodeAsync(trackingCode, cancellationToken)
             ?? throw new DomainException("tracking_link_not_found", "Tracking link khong hop le.");
-
-        if (_redisCacheService is not null)
-        {
-            await _redisCacheService.SetAsync($"tracking:code:{trackingCode}", trackingLink, TimeSpan.FromMinutes(5), cancellationToken);
-        }
-
-        return trackingLink;
     }
 
-    private async Task PublishClickReceivedAsync(ClickEntity click, string correlationId, CancellationToken cancellationToken)
+    private Task QueueClickReceivedAsync(ClickEntity click, string correlationId, IDbTransaction transaction, CancellationToken cancellationToken)
     {
-        if (_eventPublisher is null)
-        {
-            return;
-        }
-
         var message = new ClickReceivedEvent(
             click.Id,
             click.TrackingLinkId,
@@ -250,7 +242,15 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
             CorrelationId = correlationId
         };
 
-        await _eventPublisher.PublishAsync(KafkaTopics.ClickReceived, message, click.Id.ToString(), cancellationToken);
+        return _outboxMessageRepository.AddAsync(new OutboxMessageEntity
+        {
+            Id = message.EventId,
+            Topic = KafkaTopics.ClickReceived,
+            MessageKey = click.Id.ToString(),
+            PayloadJson = JsonSerializer.Serialize(message, JsonOptions),
+            OccurredAt = message.OccurredAt,
+            CreatedAt = message.OccurredAt
+        }, transaction, cancellationToken);
     }
 
     private static void ValidateClickTarget(TrackingLinkEntity trackingLink, CampaignEntity campaign)

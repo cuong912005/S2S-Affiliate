@@ -40,6 +40,7 @@ public static class Permissions
         public const string Cancel = "conversions.cancel";
         public const string Refund = "conversions.refund";
         public const string Adjust = "conversions.adjust";
+        public const string Reopen = "conversions.reopen";
     }
 
     public static class Products
@@ -67,6 +68,7 @@ public static class Permissions
         public const string Download = "reconciliations.download";
         public const string Retry = "reconciliations.retry";
         public const string Cancel = "reconciliations.cancel";
+        public const string Resolve = "reconciliations.resolve";
     }
 
     public static class ReconciliationProfiles
@@ -100,10 +102,46 @@ public static class Permissions
         public const string ChangeStatus = "fraud-rules.change-status";
     }
 
+    public static class Disputes
+    {
+        public const string Create = "disputes.create";
+        public const string ReadOwn = "disputes.read-own";
+        public const string Respond = "disputes.respond";
+        public const string Assign = "disputes.assign";
+        public const string Resolve = "disputes.resolve";
+    }
+
+    public static class FraudReviews
+    {
+        public const string Resolve = "fraud-reviews.resolve";
+    }
+
     public static class FraudModels
     {
         public const string Read = "fraud-models.read";
         public const string Manage = "fraud-models.manage";
+    }
+
+    public static class CampaignParticipation
+    {
+        public const string Submit = "campaign-applications.submit";
+        public const string ReadOwn = "campaign-applications.read-own";
+        public const string Review = "campaign-applications.review";
+        public const string ReadMemberships = "campaign-memberships.read";
+        public const string ManageOwn = "campaign-memberships.manage-own";
+        public const string Manage = "campaign-memberships.suspend";
+        public const string Configure = "campaign-participation.configure";
+    }
+
+    public static class PublisherConversions
+    {
+        public const string Read = "publisher-conversions.read";
+    }
+
+    public static class Integrations
+    {
+        public const string Run = "integration-tests.run";
+        public const string ReadLogs = "postback-logs.read";
     }
 
     public static class AuditLogs

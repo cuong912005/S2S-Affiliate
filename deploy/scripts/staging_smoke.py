@@ -1,6 +1,7 @@
 """Smoke the actual local deployment and save only non-secret evidence."""
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
 import socket
@@ -23,9 +24,12 @@ def kubectl(*args, input=None, check=True):
     return result
 
 
-def http(url, body=None):
+def http(url, body=None, token=None):
     payload = json.dumps(body).encode() if body is not None else None
-    request = Request(url, data=payload, headers={"Content-Type": "application/json"} if payload else {})
+    headers = {"Content-Type": "application/json"} if payload else {}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = Request(url, data=payload, headers=headers)
     try:
         with urlopen(request, timeout=10) as response:
             return response.status, response.read()
@@ -36,6 +40,17 @@ def http(url, body=None):
 def main():
     if kubectl("config", "current-context").stdout.strip() != "kind-s2s-staging":
         raise SystemExit("Smoke writes are restricted to kind-s2s-staging")
+    token = os.getenv("FRAUD_BEARER_TOKEN")
+    if not token:
+        # This account belongs to the explicit local demo seed, never production.
+        status, login = http("http://127.0.0.1:18000/management/api/v1/auth/login", {
+            "email": os.getenv("STAGING_SMOKE_EMAIL", "admin@example.com"),
+            "password": os.getenv("STAGING_SMOKE_PASSWORD", "123456"),
+        })
+        if status != 200:
+            raise SystemExit("Local demo login failed; supply FRAUD_BEARER_TOKEN or STAGING_SMOKE_EMAIL/STAGING_SMOKE_PASSWORD")
+        token = json.loads(login)["data"]["accessToken"]
+        checks["authenticatedLoginThroughGateway"] = True
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -63,10 +78,15 @@ def main():
                          {"email": "staging-probe@example.invalid", "password": "invalid-test-password"})
         checks["loginProxiedThroughGateway"] = status == 400 and json.loads(login_body).get("errorCode") == "invalid_login"
         object_id = str(uuid4())
-        status, response = http(f"http://127.0.0.1:{port}/api/v1/fraud/evaluate", {
+        unauthenticated_status, _ = http(f"http://127.0.0.1:{port}/api/v1/fraud/evaluate", {
             "objectType": "Conversion", "objectId": object_id,
             "orderAmount": 100000, "occurredAt": datetime.now(timezone.utc).isoformat(),
         })
+        checks["fraudRejectsUnauthenticatedEvaluation"] = unauthenticated_status == 401
+        status, response = http(f"http://127.0.0.1:{port}/api/v1/fraud/evaluate", {
+            "objectType": "Conversion", "objectId": object_id,
+            "orderAmount": 100000, "occurredAt": datetime.now(timezone.utc).isoformat(),
+        }, token=token)
         checks["fraudEvaluation"] = status == 200 and "decision" in json.loads(response)
         result = kubectl("-n", "s2s-staging", "exec", "-i", "deployment/fraud-worker", "--", "python", "-",
                          input=(ROOT / "deploy/scripts/staging_kafka_probe.py").read_text())

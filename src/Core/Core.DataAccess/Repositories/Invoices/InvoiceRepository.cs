@@ -17,7 +17,9 @@ public sealed class InvoiceRepository : BaseRepository<InvoiceEntity, Guid>, IIn
 
     public async Task LockPublisherAsync(Guid publisherId, IDbTransaction transaction, CancellationToken cancellationToken = default)
     {
-        await _dbExecutor.QuerySingleAsync<Guid>("select id from users where id = @publisherId for update", new { publisherId }, transaction, cancellationToken);
+        // Invoice generators still serialize with each other, while foreign-key
+        // references from a dispute can take KEY SHARE without a lock inversion.
+        await _dbExecutor.QuerySingleAsync<Guid>("select id from users where id = @publisherId for no key update", new { publisherId }, transaction, cancellationToken);
     }
 
     public Task<InvoiceEntity?> GetForUpdateAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default) =>

@@ -1,0 +1,69 @@
+using Microsoft.AspNetCore.Mvc;
+using S2S.Contracts.Common;
+using S2S.Contracts.Integrations;
+using S2S.Contracts.Postbacks;
+using S2S.Core.Business.Integrations;
+using S2S.Infrastructure.Middleware;
+using S2S.Security.Authorization;
+using S2S.SharedKernel.Authorization;
+using S2S.SharedKernel.Enums;
+
+namespace S2S.Core.Management.Api.Controllers;
+
+[ApiController]
+[Route("api/v1")]
+[AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
+public sealed class IntegrationTestsController(IIntegrationSandboxBusiness business) : ControllerBase
+{
+    [HttpPost("campaigns/{campaignId:guid}/integration-tests")]
+    [AuthorizePermission(Permissions.Integrations.Run)]
+    public async Task<ActionResult<ApiResponse<IntegrationSessionCreated>>> CreateSession(Guid campaignId, CreateIntegrationSessionRequest request, CancellationToken ct)
+    {
+        NoStore();
+        return Ok(ApiResponse<IntegrationSessionCreated>.Ok(await business.CreateSessionAsync(campaignId, request, ct)));
+    }
+
+    [HttpGet("campaigns/{campaignId:guid}/integration-tests")]
+    [AuthorizePermission(Permissions.Integrations.Run)]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<IntegrationSessionView>>>> Sessions(Guid campaignId, CancellationToken ct)
+    {
+        NoStore();
+        return Ok(ApiResponse<IReadOnlyList<IntegrationSessionView>>.Ok(await business.ListSessionsAsync(campaignId, ct)));
+    }
+
+    [HttpPost("integration-tests/{id:guid}/revoke")]
+    [AuthorizePermission(Permissions.Integrations.Run)]
+    public async Task<ActionResult<ApiResponse<object?>>> Revoke(Guid id, CancellationToken ct)
+    {
+        NoStore(); await business.RevokeSessionAsync(id, ct);
+        return Ok(ApiResponse<object?>.Ok(null));
+    }
+
+    [HttpPost("integration-tests/{id:guid}/clicks")]
+    [AuthorizePermission(Permissions.Integrations.Run)]
+    public async Task<ActionResult<ApiResponse<SandboxClickView>>> Click(Guid id, CreateSandboxClickRequest request, CancellationToken ct)
+    {
+        NoStore();
+        return Ok(ApiResponse<SandboxClickView>.Ok(await business.CreateClickAsync(id, request, ct)));
+    }
+
+    [HttpPost("integration-tests/{id:guid}/postbacks")]
+    [AuthorizePermission(Permissions.Integrations.Run)]
+    public async Task<ActionResult<ApiResponse<SandboxPostbackResult>>> Postback(Guid id, PostbackConversionRequest request,
+        [FromHeader(Name = "X-Sandbox-Api-Key")] string? apiKey, CancellationToken ct)
+    {
+        NoStore();
+        var correlation = HttpContext.Items[CorrelationIdMiddleware.ItemName]?.ToString() ?? Guid.NewGuid().ToString("N");
+        return Ok(ApiResponse<SandboxPostbackResult>.Ok(await business.PostbackAsync(id, apiKey ?? "", request, correlation, ct)));
+    }
+
+    [HttpPost("campaigns/{campaignId:guid}/postback-attempts/search")]
+    [AuthorizePermission(Permissions.Integrations.ReadLogs)]
+    public async Task<ActionResult<ApiResponse<IntegrationPage<PostbackAttemptView>>>> Attempts(Guid campaignId, PostbackAttemptSearch request, CancellationToken ct)
+    {
+        NoStore();
+        return Ok(ApiResponse<IntegrationPage<PostbackAttemptView>>.Ok(await business.SearchAttemptsAsync(campaignId, request, ct)));
+    }
+
+    private void NoStore() => Response.Headers.CacheControl = "no-store";
+}

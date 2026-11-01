@@ -86,7 +86,8 @@ public sealed record ReconciliationItemDetailView(
     string? UploadedCurrency,
     DateTime? SystemConvertedAt,
     DateTime? UploadedConvertedAt,
-    decimal? AmountDifference);
+    decimal? AmountDifference,
+    string? SystemRowVersion = null);
 
 public sealed record ReconciliationImportRowView(
     Guid Id,

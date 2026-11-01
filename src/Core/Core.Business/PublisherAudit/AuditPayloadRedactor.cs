@@ -1,0 +1,40 @@
+using System.Text.Json;
+
+namespace S2S.Core.Business.PublisherAudit;
+
+public static class AuditPayloadRedactor
+{
+    // Fail closed for legacy payloads and future DTO fields. Free-text and nested payloads are never public.
+    private static readonly HashSet<string> IdFields = new(StringComparer.OrdinalIgnoreCase)
+        { "id", "campaignId", "publisherId", "advertiserId", "conversionId", "invoiceId", "productId", "conversionTypeId" };
+    private static readonly HashSet<string> NumberFields = new(StringComparer.OrdinalIgnoreCase)
+        { "orderAmount", "commissionAmount", "refundedAmount", "totalAmount", "commissionValue", "quantity", "unitPrice" };
+    private static readonly HashSet<string> EnumFields = new(StringComparer.OrdinalIgnoreCase)
+        { "status", "role", "commissionType", "participationMode" };
+    private static readonly HashSet<string> EnumValues = new(StringComparer.OrdinalIgnoreCase)
+        { "Pending", "Approved", "Rejected", "Fraud", "Paid", "Cancelled", "Refunded", "PartiallyRefunded", "Draft", "Issued",
+          "Active", "Paused", "Ended", "Disabled", "Suspended", "Left", "Admin", "Advertiser", "Publisher", "Percent", "Fixed", "Open", "ApprovalRequired" };
+
+    public static JsonElement? Redact(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        var safe = new Dictionary<string, JsonElement>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 32 });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return JsonSerializer.SerializeToElement(safe);
+            foreach (var field in doc.RootElement.EnumerateObject())
+            {
+                var value = field.Value;
+                var text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+                if (IdFields.Contains(field.Name) && (value.ValueKind == JsonValueKind.Null || Guid.TryParse(text, out _)) ||
+                    NumberFields.Contains(field.Name) && value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out _) ||
+                    EnumFields.Contains(field.Name) && (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number is >= 0 and <= 100 || text is not null && EnumValues.Contains(text)) ||
+                    field.Name.Equals("currency", StringComparison.OrdinalIgnoreCase) && text is { Length: >= 3 and <= 10 } && text.All(ch => ch is >= 'A' and <= 'Z'))
+                    safe[field.Name] = value.Clone();
+            }
+        }
+        catch (JsonException) { /* Malformed historical payloads remain redacted. */ }
+        return JsonSerializer.SerializeToElement(safe);
+    }
+}

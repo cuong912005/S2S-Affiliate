@@ -1,0 +1,52 @@
+using S2S.Core.Business.Contexts;
+using S2S.Contracts.Reports;
+using S2S.SharedKernel.Authorization;
+using S2S.SharedKernel.Exceptions;
+
+namespace S2S.Core.Business.Reports;
+
+public static class ReportExportPolicy
+{
+    private static readonly IReadOnlyDictionary<string, string> Reports = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["admin:overview"] = Permissions.Reports.Admin, ["admin:fraud"] = Permissions.Reports.Admin,
+        ["admin:revenue"] = Permissions.Reports.Admin, ["admin:audit-summary"] = Permissions.Reports.Admin,
+        ["advertiser:campaign-performance"] = Permissions.Reports.Advertiser,
+        ["advertiser:conversions"] = Permissions.Reports.Advertiser,
+        ["advertiser:products"] = Permissions.Reports.Advertiser,
+        ["advertiser:product-categories"] = Permissions.Reports.Advertiser,
+        ["advertiser:reconciliation"] = Permissions.Reports.Advertiser,
+        ["publisher:performance"] = Permissions.Reports.Publisher,
+        ["publisher:earnings"] = Permissions.Reports.Publisher
+    };
+
+    public static string Authorize(string reportType, IUserContext actor)
+    {
+        // The old tasks used a hyphen before the report name. New tasks use the UI's colon.
+        var canonical = reportType.StartsWith("publisher-", StringComparison.Ordinal)
+            ? "publisher:" + reportType[10..] : reportType;
+        if (!actor.UserId.HasValue || !Reports.TryGetValue(canonical, out var permission))
+            throw new DomainException("unsupported_report_type", "Loai bao cao khong duoc ho tro.");
+        var rolePrefix = actor.Role.ToLowerInvariant() + ":";
+        if (!actor.Permissions.Contains(Permissions.Reports.Export) || !actor.Permissions.Contains(permission)
+            || (actor.Role != "Admin" && !canonical.StartsWith(rolePrefix, StringComparison.Ordinal)))
+            throw new DomainException("report_export_forbidden", "Khong co quyen xuat bao cao nay.", 403);
+        return canonical;
+    }
+
+    public static ExportReportRequest ValidateAndScope(ExportReportRequest request, IUserContext actor)
+    {
+        var type = Authorize(request.ReportType, actor);
+        if (!string.Equals(request.Format, "csv", StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("unsupported_export_format", "Chi ho tro dinh dang CSV.");
+        if (request.Range.ToDate < request.Range.FromDate || request.Range.ToDate == DateOnly.MaxValue)
+            throw new DomainException("invalid_report_range", "Khoang ngay bao cao khong hop le.");
+        var scoped = actor.Role switch
+        {
+            "Publisher" => request.Range with { PublisherId = actor.UserId, AdvertiserId = null },
+            "Advertiser" => request.Range with { AdvertiserId = actor.UserId },
+            _ => request.Range
+        };
+        return request with { ReportType = type, Format = "csv", Range = scoped };
+    }
+}

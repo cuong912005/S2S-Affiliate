@@ -37,6 +37,8 @@ export type CampaignView = Versioned & {
   commissionValue: number
   startDate: string
   endDate?: string | null
+  participationMode?: 'Open' | 'ApprovalRequired'
+  termsVersion?: number
 }
 
 export type CommissionView = {

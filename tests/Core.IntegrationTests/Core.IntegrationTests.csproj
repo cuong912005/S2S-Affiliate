@@ -26,6 +26,8 @@
     <ProjectReference Include="..\..\src\Core\Core.Business\Core.Business.csproj" />
     <ProjectReference Include="..\..\src\Services\Api\Core.Management.Api\Core.Management.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\Api\Core.Dashboard.Api\Core.Dashboard.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Api\Core.Tracking.Api\Core.Tracking.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Api\Core.Postback.Api\Core.Postback.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\Notification\S2S.Notification.Api\S2S.Notification.Api.csproj" />
   </ItemGroup>
 

@@ -63,7 +63,7 @@ public sealed class ReconciliationItemRepository : BaseRepository<Reconciliation
                 where r.id=@reconciliationId
             ),
             system_rows as (
-                select c.id conversion_id,c.order_id,c.order_amount,c.currency,c.converted_at,
+                select c.id conversion_id,c.row_version system_row_version,c.order_id,c.order_amount,c.currency,c.converted_at,
                        case c.status when 1 then 'Pending' when 2 then 'Approved' when 3 then 'Rejected'
                          when 4 then 'Fraud' when 5 then 'Paid' when 6 then 'Cancelled'
                          when 7 then 'Refunded' when 8 then 'PartiallyRefunded' else c.status::text end system_status
@@ -75,7 +75,7 @@ public sealed class ReconciliationItemRepository : BaseRepository<Reconciliation
                 where i.reconciliation_id=@reconciliationId and i.validation_status='Valid' and i.is_deleted=false
             ),
             joined as (
-                select s.conversion_id,u.row_number,coalesce(s.order_id,u.normalized_order_id,'') order_id,
+                select s.conversion_id,s.system_row_version,u.row_number,coalesce(s.order_id,u.normalized_order_id,'') order_id,
                        s.system_status,u.normalized_status uploaded_status,s.order_amount system_amount,u.normalized_amount uploaded_amount,
                        s.currency system_currency,u.normalized_currency uploaded_currency,s.converted_at system_converted_at,
                        u.normalized_converted_at uploaded_converted_at,(u.normalized_amount-s.order_amount) amount_difference,
@@ -102,10 +102,10 @@ public sealed class ReconciliationItemRepository : BaseRepository<Reconciliation
                 from joined
             )
             insert into reconciliation_items
-              (id,reconciliation_id,order_id,conversion_id,source_row_number,outcome,reason_codes,match_status,reason,
+              (id,reconciliation_id,order_id,conversion_id,system_row_version,source_row_number,outcome,reason_codes,match_status,reason,
                system_amount,uploaded_amount,system_status,uploaded_status,system_currency,uploaded_currency,
                system_converted_at,uploaded_converted_at,amount_difference,created_at,is_deleted,row_version)
-            select gen_random_uuid(),@reconciliationId,order_id,conversion_id,row_number,outcome,to_jsonb(reasons),
+            select gen_random_uuid(),@reconciliationId,order_id,conversion_id,system_row_version,row_number,outcome,to_jsonb(reasons),
               case outcome when 1 then 'Matched' when 2 then 'AmountMismatch' when 3 then 'StatusMismatch'
                 when 4 then 'CurrencyMismatch' when 5 then 'DateOutOfRange' when 6 then 'OnlyInSystem'
                 when 7 then 'OnlyInAdvertiser' else 'MultipleDifferences' end,

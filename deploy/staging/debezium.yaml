@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: debezium-connect, namespace: s2s-staging}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: debezium-connect}}
+  template:
+    metadata: {labels: {app: debezium-connect}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: connect
+          image: quay.io/debezium/connect:3.6.2.Final
+          ports: [{containerPort: 8083}]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          envFrom: [{secretRef: {name: s2s-core-cdc}}]
+          env:
+            - {name: BOOTSTRAP_SERVERS, value: "kafka:9092"}
+            - {name: GROUP_ID, value: "s2s-staging-debezium"}
+            - {name: CONFIG_STORAGE_TOPIC, value: "s2s.connect.configs"}
+            - {name: OFFSET_STORAGE_TOPIC, value: "s2s.connect.offsets"}
+            - {name: STATUS_STORAGE_TOPIC, value: "s2s.connect.status"}
+            - {name: CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR, value: "1"}
+            - {name: CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR, value: "1"}
+            - {name: CONNECT_STATUS_STORAGE_REPLICATION_FACTOR, value: "1"}
+            - {name: CONNECT_OFFSET_STORAGE_PARTITIONS, value: "1"}
+            - {name: CONNECT_STATUS_STORAGE_PARTITIONS, value: "1"}
+            - {name: CONNECT_CONFIG_PROVIDERS, value: "env"}
+            - {name: CONNECT_CONFIG_PROVIDERS_ENV_CLASS, value: "org.apache.kafka.common.config.provider.EnvVarConfigProvider"}
+            - {name: HEAP_OPTS, value: "-Xms128m -Xmx512m"}
+          startupProbe:
+            httpGet: {path: /connectors, port: 8083}
+            periodSeconds: 5
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: {path: /connectors, port: 8083}
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata: {name: debezium-connect, namespace: s2s-staging}
+spec:
+  selector: {app: debezium-connect}
+  ports: [{port: 8083, targetPort: 8083}]

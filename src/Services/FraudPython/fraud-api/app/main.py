@@ -4,7 +4,7 @@ import os
 from time import perf_counter
 from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response, Request
 
 from app.authorization import Permission
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +23,7 @@ from fraud_shared.models import (
     FraudModelVersion,
     FraudReviewCase,
     FraudReviewUpdateRequest,
+    FraudReviewResolveRequest,
     FraudRulePublishRequest,
     FraudRuleRollbackRequest,
     FraudRuleSnapshot,
@@ -170,10 +171,39 @@ def get_reviews(
 
 
 @app.patch("/api/v1/fraud/reviews/{review_id}", dependencies=[Depends(Permission("fraud-rules.change-status"))], response_model=FraudReviewCase, response_model_by_alias=True)
-def update_review(review_id: UUID, request: FraudReviewUpdateRequest) -> FraudReviewCase:
+def update_review(review_id: UUID, request: FraudReviewUpdateRequest, http_request: Request) -> FraudReviewCase:
     try:
-        return _require_repository().update_review(review_id, request)
+        if request.status == "Resolved":
+            raise HTTPException(409, "Use the resolution endpoint with fraud-reviews.resolve permission")
+        actor = http_request.state.authenticated_user
+        return _require_repository().update_review(review_id, request, UUID(actor["userId"]))
     except Exception as error:
+        if isinstance(error, HTTPException):
+            raise
+        _raise_repository_error(error)
+
+
+@app.post("/api/v1/fraud/reviews/{review_id}/resolve", dependencies=[Depends(Permission("fraud-reviews.resolve"))])
+def resolve_review(review_id: UUID, request: FraudReviewResolveRequest, http_request: Request):
+    actor=http_request.state.authenticated_user
+    if actor.get("role") not in {"Admin", 1}:
+        raise HTTPException(403,"Admin role is required")
+    try:
+        return _require_repository().resolve_review(review_id,request,UUID(actor["userId"]))
+    except Exception as error:
+        _raise_repository_error(error)
+
+
+@app.get("/api/v1/fraud/reviews/{review_id}/application", dependencies=[Depends(Permission("fraud-rules.read"))])
+def review_application(review_id: UUID):
+    try:
+        result=_require_repository().review_application(review_id)
+        if result is None:
+            raise HTTPException(404,"Review application was not found")
+        return result
+    except Exception as error:
+        if isinstance(error, HTTPException):
+            raise
         _raise_repository_error(error)
 
 

@@ -18,6 +18,7 @@ public static class InfrastructureServiceCollectionExtensions
     public static IServiceCollection AddS2SInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         DefaultTypeMap.MatchNamesWithUnderscores = true;
+        SqlMapper.AddTypeHandler(new DateOnlyTypeHandler());
 
         var options = new InfrastructureOptions
         {

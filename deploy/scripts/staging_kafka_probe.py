@@ -10,9 +10,15 @@ from fraud_shared.kafka_config import common_kafka_config
 consumer = Consumer({**common_kafka_config(), "group.id": f"staging-smoke-{uuid4()}",
                      "enable.auto.commit": False, "auto.offset.reset": "latest"})
 topic = "fraud.evaluated"
-partition = TopicPartition(topic, 0)
-_, end = consumer.get_watermark_offsets(partition, timeout=15)
-consumer.assign([TopicPartition(topic, 0, end)])
+topic_metadata = consumer.list_topics(topic, timeout=15).topics[topic]
+if topic_metadata.error is not None:
+    raise RuntimeError(f"Kafka output topic unavailable: {topic_metadata.error}")
+partitions = []
+for partition_id in sorted(topic_metadata.partitions):
+    partition = TopicPartition(topic, partition_id)
+    _, end = consumer.get_watermark_offsets(partition, timeout=15)
+    partitions.append(TopicPartition(topic, partition_id, end))
+consumer.assign(partitions)
 object_id = str(uuid4())
 event = {
     "eventId": str(uuid4()), "eventType": "ConversionCreated",

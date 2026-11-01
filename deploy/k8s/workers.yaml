@@ -71,6 +71,13 @@ spec:
                 name: s2s-config
             - secretRef:
                 name: s2s-secret
+          volumeMounts:
+            - name: reconciliation-storage
+              mountPath: /data/reconciliation-objects
+      volumes:
+        - name: reconciliation-storage
+          persistentVolumeClaim:
+            claimName: reconciliation-storage
 ---
 apiVersion: apps/v1
 kind: Deployment

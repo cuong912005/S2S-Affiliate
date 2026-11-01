@@ -34,6 +34,12 @@ public static class RolePermissionMap
         Permissions.Conversions.Cancel,
         Permissions.Conversions.Refund,
         Permissions.Conversions.Adjust,
+        Permissions.Conversions.Reopen,
+        Permissions.Disputes.ReadOwn,
+        Permissions.Disputes.Respond,
+        Permissions.Disputes.Assign,
+        Permissions.Disputes.Resolve,
+        Permissions.FraudReviews.Resolve,
         Permissions.Products.Read,
         Permissions.Products.Create,
         Permissions.Products.Update,
@@ -49,6 +55,7 @@ public static class RolePermissionMap
         Permissions.Reconciliations.Download,
         Permissions.Reconciliations.Retry,
         Permissions.Reconciliations.Cancel,
+        Permissions.Reconciliations.Resolve,
         Permissions.ReconciliationProfiles.Manage,
         Permissions.Invoices.Read,
         Permissions.Invoices.Generate,
@@ -66,7 +73,14 @@ public static class RolePermissionMap
         Permissions.FraudRules.ChangeStatus,
         Permissions.FraudModels.Read,
         Permissions.FraudModels.Manage,
-        Permissions.AuditLogs.Read
+        Permissions.AuditLogs.Read,
+        Permissions.CampaignParticipation.ReadOwn,
+        Permissions.CampaignParticipation.Review,
+        Permissions.CampaignParticipation.ReadMemberships,
+        Permissions.CampaignParticipation.Manage,
+        Permissions.CampaignParticipation.Configure,
+        Permissions.Integrations.Run,
+        Permissions.Integrations.ReadLogs
     };
 
     public static readonly IReadOnlySet<string> AdvertiserPermissions = new HashSet<string>
@@ -84,6 +98,8 @@ public static class RolePermissionMap
         Permissions.Conversions.Cancel,
         Permissions.Conversions.Refund,
         Permissions.Conversions.Adjust,
+        Permissions.Disputes.ReadOwn,
+        Permissions.Disputes.Respond,
         Permissions.Products.Read,
         Permissions.Products.Create,
         Permissions.Products.Update,
@@ -99,9 +115,16 @@ public static class RolePermissionMap
         Permissions.Reconciliations.Download,
         Permissions.Reconciliations.Retry,
         Permissions.Reconciliations.Cancel,
+        Permissions.Reconciliations.Resolve,
         Permissions.ReconciliationProfiles.Manage,
         Permissions.Reports.Advertiser,
-        Permissions.Reports.Export
+        Permissions.Reports.Export,
+        Permissions.CampaignParticipation.Review,
+        Permissions.CampaignParticipation.ReadMemberships,
+        Permissions.CampaignParticipation.Manage,
+        Permissions.CampaignParticipation.Configure,
+        Permissions.Integrations.Run,
+        Permissions.Integrations.ReadLogs
     };
 
     public static readonly IReadOnlySet<string> PublisherPermissions = new HashSet<string>
@@ -114,6 +137,14 @@ public static class RolePermissionMap
         Permissions.TrackingLinks.Disable,
         Permissions.Invoices.Read,
         Permissions.Reports.Publisher,
-        Permissions.Reports.Export
+        Permissions.Reports.Export,
+        Permissions.CampaignParticipation.Submit,
+        Permissions.CampaignParticipation.ReadOwn,
+        Permissions.CampaignParticipation.ReadMemberships,
+        Permissions.CampaignParticipation.ManageOwn,
+        Permissions.PublisherConversions.Read,
+        Permissions.Disputes.Create,
+        Permissions.Disputes.ReadOwn,
+        Permissions.Disputes.Respond
     };
 }

@@ -5,7 +5,7 @@ import { RequirePermission } from '../auth/RequirePermission'
 import { DashboardLayout } from './layout/DashboardLayout'
 import { appRoutes } from '../shared/constants/routes'
 
-import { CampaignsPage, ConversionsPage, DashboardHomePage, InvoicesPage, LoginPage, ReconciliationsPage, ReportsPage, AuditLogsPage, FraudPage, ForbiddenPage, TrackingLinksPage, UsersPage, ProfilePage, PageLoading } from './pages'
+import { CampaignsPage, ConversionsPage, DashboardHomePage, InvoicesPage, LoginPage, ReconciliationsPage, ReportsPage, AuditLogsPage, FraudPage, ForbiddenPage, TrackingLinksPage, UsersPage, ProfilePage, PublisherConversionsPage, IntegrationCenterPage, DisputesPage, PageLoading } from './pages'
 
 export const router = createBrowserRouter([
   {
@@ -49,6 +49,30 @@ export const router = createBrowserRouter([
         element: (
           <RequirePermission permissions={['conversions.read']}>
             <PageLoading><ConversionsPage /></PageLoading>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'publisher-conversions',
+        element: (
+          <RequirePermission permissions={['publisher-conversions.read']}>
+            <PageLoading><PublisherConversionsPage /></PageLoading>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'integrations',
+        element: (
+          <RequirePermission permissions={['integration-tests.run']}>
+            <PageLoading><IntegrationCenterPage /></PageLoading>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'disputes',
+        element: (
+          <RequirePermission permissions={['disputes.read-own']}>
+            <PageLoading><DisputesPage /></PageLoading>
           </RequirePermission>
         ),
       },

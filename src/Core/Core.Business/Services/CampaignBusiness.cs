@@ -113,7 +113,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
             entity.CommissionType,
             entity.CommissionValue,
             entity.StartDate,
-            entity.EndDate) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
+            entity.EndDate) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion), ParticipationMode = entity.ParticipationMode, TermsVersion = entity.TermsVersion };
     }
 
     protected override Task ValidateCreateAsync(CreateCampaignRequest dto, CancellationToken cancellationToken)

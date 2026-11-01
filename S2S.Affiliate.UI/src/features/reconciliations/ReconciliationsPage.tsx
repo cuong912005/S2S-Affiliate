@@ -12,6 +12,7 @@ import { PermissionGuard } from '../../auth/PermissionGuard'
 import type { QueryFilter } from '../../shared/types/api'
 import { conversionStatusLabels, displayLabel, matchStatusLabels, reconciliationReasons, taskStatusLabels, validationStatusLabels } from '../../shared/constants/displayLabels'
 import { QueryError } from '../../shared/components/QueryError'
+import { ReconciliationResolutionPanel } from './ReconciliationResolutionPanel'
 
 type WizardValues = { campaignId: string; profileId?: string; dateRange: [Dayjs, Dayjs] }
 const terminalStages: ReconciliationStage[] = ['Validated', 'Completed', 'Failed', 'Cancelled']
@@ -105,7 +106,7 @@ export function ReconciliationsPage() {
       <Descriptions bordered size="small" column={4} items={[{ key: 'stage', label: 'Giai đoạn', children: detailStatusQuery.data ? stageLabels[detailStatusQuery.data.stage] : '-' }, { key: 'total', label: 'Tổng', children: resultQuery.data?.totalRows ?? detailStatusQuery.data?.totalRows ?? 0 }, { key: 'matched', label: 'Khớp', children: resultQuery.data?.matchedRows ?? 0 }, { key: 'mismatch', label: 'Lệch', children: resultQuery.data?.mismatchedRows ?? 0 }]} />
       {resultQuery.data && <Space style={{ margin: '16px 0' }} size="large"><Statistic title="Chỉ hệ thống" value={resultQuery.data.onlyInSystemRows} /><Statistic title="Chỉ nhà quảng cáo" value={resultQuery.data.onlyInAdvertiserRows} /><Statistic title="Dòng không hợp lệ" value={resultQuery.data.invalidRows} /></Space>}
       {detailStatusQuery.data?.errorMessage && <Alert type="error" message={detailStatusQuery.data.errorCode} description={detailStatusQuery.data.errorMessage} style={{ marginTop: 16 }} />}
-      {detailStatusQuery.data?.stage === 'Completed' && <Table rowKey="id" size="small" columns={itemColumns} dataSource={itemsQuery.data?.items ?? []} pagination={{ pageSize: 10 }} scroll={{ x: 1000 }} />}
+      {detailStatusQuery.data?.stage === 'Completed' && <><Table rowKey="id" size="small" columns={itemColumns} dataSource={itemsQuery.data?.items ?? []} pagination={{ pageSize: 10 }} scroll={{ x: 1000 }} /><ReconciliationResolutionPanel key={detailId} sessionId={detailId!} items={itemsQuery.data?.items ?? []} onReload={() => { itemsQuery.refetch(); resultQuery.refetch() }} /></>}
     </Modal>
   </>
 }

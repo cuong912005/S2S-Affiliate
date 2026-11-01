@@ -88,6 +88,62 @@ nếu contract không khớp thì migration fail-fast để điều tra.
 
 ## Chạy local
 
+Migration `0023__invoice_currency.sql` thêm currency cho invoice/line, backfill từ conversion,
+và đổi unique index thành Publisher + kỳ + currency cho hóa đơn chưa hủy.
+Migration dừng nếu một hóa đơn cũ có nhiều currency; cần đối chiếu dữ liệu đó trước khi chạy lại.
+Chi tiết quy tắc giao dịch và thứ tự cập nhật dịch vụ tại
+[AUTHORIZATION_AND_INVOICE_INTEGRITY.md](../docs/AUTHORIZATION_AND_INVOICE_INTEGRITY.md).
+
+Migration `0024__f0_tracking_delivery.sql` include `023_f0_tracking_delivery.sql`:
+thêm source/SubId snapshot cho click và fingerprint đầu vào postback cho conversion,
+đồng bộ read views; không backfill nguồn hoặc payload không biết của dữ liệu cũ.
+Apply migration trước khi cập nhật Tracking/Postback/Management API và frontend;
+Debezium Core outbox phải hoạt động để chuyển tiếp `click.received`/`conversion.created`.
+Chi tiết tương thích, rollback và kết quả kiểm thử tại [F0 implementation results](../docs/F0_IMPLEMENTATION_RESULTS_2026-11-01.md).
+
+Đợt F1–F3 thêm ba version theo thứ tự:
+
+- `0025__campaign_participation.sql` / init `024`: immutable campaign terms,
+  application/membership và command idempotency; backfill Active/Legacy từ link
+  còn hiệu lực, campaign cũ giữ Open. Kiểm tra số lượng membership trước khi
+  deploy Tracking/Management mới; membership suspension có hiệu lực tại business.
+- `0026__publisher_conversion_audit.sql` / init `025`: public history append-only,
+  trigger cùng transaction cho conversion/invoice, read view và audit indexes.
+  Legacy chỉ có snapshot trạng thái đã biết và cờ lịch sử không đầy đủ.
+- `0027__integration_sandbox.sql` / init `026`: session/credential sandbox,
+  sandbox click/order và postback attempt log; không backfill hay thay state production.
+
+Chạy migration trước app. Cập nhật Management, Tracking, Postback và Notification
+Service tương thích trước frontend; refresh/login lại để JWT nhận permission mới.
+Retention sandbox/log chỉ đăng ký ở Management API, chạy mỗi giờ, mặc định 30 ngày.
+Rollback app phải giữ enforcement đối với membership đã suspend và giữ public history;
+không drop dữ liệu mới hoặc trở về app bỏ qua suspension. Không thay HMAC/window/commission
+policy của F0 trong đợt này. Xem [kết quả F1–F3](../docs/F123_IMPLEMENTATION_RESULTS_2026-11-01.md).
+
+Đợt F4–F6 bổ sung:
+
+- Core `0028__reconciliation_resolutions.sql` / init `027`: version snapshot trên
+  compare item, immutable completed comparison và resolution theo dòng; dữ liệu cũ
+  thiếu version cần compare mới trước khi apply tiền, không backfill version hiện tại.
+- Core `0029__report_csv_export.sql` / init `028`: metadata CSV private, asOf,
+  token lease/fencing, expiry và retry. Task export legacy không có metadata không
+  được dùng ResultUrl để tải; tạo task mới.
+- Core `0030__disputes_fraud_bridge.sql` / init `029`: case/message/evidence,
+  hold/deadline, decision application và inbox Fraud command.
+- Fraud `0004__review_commands.sql` / init `fraud/013_review_commands.sql`:
+  durable review command/delivery/application status. Init 013 phải chạy sau 011/012.
+
+Apply cả hai DB trước producer mới. Tạo topic conversion.reopened,
+fraud.review.resolved.v1, fraud.review.applied.v1 và report.export.requested;
+deploy Management consumer/deadline, Report Worker projection/export, Fraud API/Worker
+và Notification trước UI. Dashboard/Report Worker cần cùng private storage volume;
+Compose/Helm/raw k8s đã có mount. Refresh JWT để nhận permission mới.
+Rollback app phải giữ dispute hold và invoice guards; không về app cũ bỏ qua hold,
+không sửa invoice Paid/drop command history. CSV expiry mặc định 24 giờ,
+lease 2 phút/heartbeat 20 giây, tối đa 3 retry tự động. Dispute deadline cấu hình
+qua Disputes:FilingDays/ResponseBusinessDays/Timezone/Holidays.
+Chi tiết và bằng chứng tại [F4–F6](../docs/F456_IMPLEMENTATION_RESULTS_2026-11-01.md).
+
 ```powershell
 $env:MIGRATOR_CONNECTION_STRING = 'Host=localhost;Port=5433;Database=s2s_core;Username=s2s;Password=s2s_dev_password'
 dotnet run --project src/Services/Database/Core.Database.Migrator/Core.Database.Migrator.csproj

@@ -27,6 +27,14 @@ public sealed class ClickEntity : BaseEntity<Guid>
     [MaxLengthField(80)]
     public string ClickCode { get; set; } = string.Empty;
 
+    [MaxLengthField(200)]
+    public string? Source { get; set; }
+
+    [MaxLengthField(200)]
+    public string? SubId { get; set; }
+
+    public bool SourceSnapshotCaptured { get; set; }
+
     [MaxLengthField(100)]
     public string? IpAddress { get; set; }
 

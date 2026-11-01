@@ -8,7 +8,7 @@ from app.main import app
 
 def test_every_business_endpoint_declares_a_permission():
     routes = [route for route in app.routes if isinstance(route, APIRoute) and route.path.startswith("/api/")]
-    assert len(routes) == 19
+    assert len(routes) == 21
     for route in routes:
         assert any(isinstance(dependency.dependency, Permission) for dependency in route.dependencies), route.path
 

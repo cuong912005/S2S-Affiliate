@@ -1,28 +1,21 @@
-using System.Text.Json;
-using S2S.Contracts.Events;
 using S2S.Contracts.Reports;
 using S2S.Core.Business.Contexts;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.DataAccess.Repositories.Reporting;
-using S2S.Core.Model.Tasks;
-using S2S.Infrastructure.Kafka;
+using S2S.Core.Business.Reports;
 using S2S.Infrastructure.Redis;
 using S2S.SharedKernel.Enums;
-using S2S.SharedKernel.Events;
 using S2S.SharedKernel.Exceptions;
 
 namespace S2S.Core.Business.Services;
 
 public sealed class ReportBusiness(
     IReportRepository reportRepository,
-    IAsyncTaskRepository asyncTaskRepository,
+    ReportCsvExportBusiness exports,
     IUserContext userContext,
-    IEnumerable<IRedisCacheService> redisCacheServices,
-    IEnumerable<IEventPublisher> eventPublishers) : IReportBusiness
+    IEnumerable<IRedisCacheService> redisCacheServices) : IReportBusiness
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IRedisCacheService? _redisCacheService = redisCacheServices.FirstOrDefault();
-    private readonly IEventPublisher? _eventPublisher = eventPublishers.FirstOrDefault();
 
     public async Task<ReportMetricView> GetMetricAsync(string reportScope, ReportRangeRequest request, CancellationToken cancellationToken = default)
     {
@@ -74,53 +67,9 @@ public sealed class ReportBusiness(
         return reportRepository.GetProductCategoryPerformanceAsync(ApplyRoleScope(request), cancellationToken);
     }
 
-    public async Task<ExportTaskView> CreateExportTaskAsync(ExportReportRequest request, CancellationToken cancellationToken = default)
-    {
-        ValidateRange(request.Range);
+    public Task<ExportTaskView> CreateExportTaskAsync(ExportReportRequest request, CancellationToken cancellationToken = default) => exports.CreateAsync(request, cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(request.ReportType) || string.IsNullOrWhiteSpace(request.Format))
-        {
-            throw new DomainException("invalid_export_request", "Loai bao cao va dinh dang xuat khong duoc de trong.");
-        }
-
-        var scopedRange = ApplyRoleScope(request.Range);
-        var task = new AsyncTaskEntity
-        {
-            Id = Guid.NewGuid(),
-            TaskType = $"report-export:{request.ReportType}",
-            Status = AsyncTaskStatus.Pending,
-            PayloadJson = JsonSerializer.Serialize(request with { Range = scopedRange }, JsonOptions),
-            CreatedAt = DateTime.UtcNow,
-            CreatedBy = userContext.UserId
-        };
-
-        await asyncTaskRepository.InsertAsync(task, cancellationToken: cancellationToken);
-
-        if (_eventPublisher is not null)
-        {
-            var message = new ReportExportRequestedEvent(
-                task.Id,
-                request.ReportType,
-                request.Format,
-                scopedRange.FromDate,
-                scopedRange.ToDate)
-            {
-                CorrelationId = userContext.CorrelationId
-            };
-
-            await _eventPublisher.PublishAsync(KafkaTopics.ReportExportRequested, message, task.Id.ToString(), cancellationToken);
-        }
-
-        return ToExportTaskView(task, request.ReportType);
-    }
-
-    public async Task<ExportTaskView?> GetExportTaskAsync(Guid taskId, CancellationToken cancellationToken = default)
-    {
-        var task = await asyncTaskRepository.GetByIdAsync(taskId, cancellationToken);
-        if (task is not null && (task.CreatedBy != userContext.UserId || !task.TaskType.StartsWith("report-export:", StringComparison.Ordinal)))
-            throw DomainException.NotFound("export_task_not_found", "Khong tim thay tac vu xuat bao cao.");
-        return task is null ? null : ToExportTaskView(task, ExtractReportType(task.TaskType));
-    }
+    public Task<ExportTaskView?> GetExportTaskAsync(Guid taskId, CancellationToken cancellationToken = default) => exports.GetAsync(taskId, cancellationToken);
 
     private ReportRangeRequest ApplyRoleScope(ReportRangeRequest request)
     {
@@ -155,16 +104,4 @@ public sealed class ReportBusiness(
         return $"report:summary:{scope}:{request.CampaignId}:{request.PublisherId}:{request.AdvertiserId}:{request.ProductId}:{request.ProductCategory}:{request.FromDate:yyyyMMdd}:{request.ToDate:yyyyMMdd}";
     }
 
-    private static ExportTaskView ToExportTaskView(AsyncTaskEntity task, string reportType)
-    {
-        return new ExportTaskView(task.Id, reportType, task.Status, task.ResultUrl, task.ErrorMessage);
-    }
-
-    private static string ExtractReportType(string taskType)
-    {
-        const string prefix = "report-export:";
-        return taskType.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-            ? taskType[prefix.Length..]
-            : taskType;
-    }
 }

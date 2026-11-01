@@ -39,13 +39,23 @@ export type InvoiceLineView = {
   currency: string
 }
 
+type InvoiceWireView = Omit<InvoiceView, 'status'> & { status: InvoiceStatus | number }
+const invoiceStatuses: Record<number, InvoiceStatus> = { 1: 'Draft', 2: 'Issued', 3: 'Paid', 4: 'Cancelled' }
+
+function normalizeInvoice(invoice: InvoiceWireView): InvoiceView {
+  const status = typeof invoice.status === 'number' ? invoiceStatuses[invoice.status] : invoice.status
+  if (!Object.values(invoiceStatuses).includes(status)) throw new Error('Trạng thái hóa đơn không được hỗ trợ.')
+  return { ...invoice, status }
+}
+
 export const invoicesApi = {
   async search(filter: QueryFilter) {
-    const response = await managementHttpClient.post<ApiResponse<PagedResult<InvoiceView>>>(
+    const response = await managementHttpClient.post<ApiResponse<PagedResult<InvoiceWireView>>>(
       '/api/v1/invoices/search',
       filter,
     )
-    return unwrapApiResponse(response.data, 'Không thể tải danh sách hóa đơn.')
+    const result = unwrapApiResponse(response.data, 'Không thể tải danh sách hóa đơn.')
+    return { ...result, items: result.items.map(normalizeInvoice) }
   },
 
   async getLines(id: string) {

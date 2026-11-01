@@ -7,8 +7,9 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 
 import { fraudApi, type FraudDecision, type FraudEvaluationRequest, type FraudEvaluationResponse, type FraudModelStatus, type FraudModelVersion, type FraudReviewCase, type FraudReviewStatus, type FraudReviewUpdateRequest, type FraudRuleSnapshot, type FraudRuleStatus } from '../../api/fraudApi'
-import { datasetScopeLabels, displayLabel, fraudActionLabels, fraudDecisionLabels, fraudModelStatusLabels, fraudResolutionLabels, fraudReviewStatusLabels, fraudRuleStatusLabels, objectTypeLabels, scoringModeLabels, severityLabels } from '../../shared/constants/displayLabels'
+import { datasetScopeLabels, displayLabel, fraudActionLabels, fraudDecisionLabels, fraudModelStatusLabels, fraudReviewStatusLabels, fraudRuleStatusLabels, objectTypeLabels, scoringModeLabels, severityLabels } from '../../shared/constants/displayLabels'
 import { QueryError } from '../../shared/components/QueryError'
+import { FraudReviewResolutionPanel } from './FraudReviewResolutionPanel'
 
 type FraudFormValue = {
   objectType: string
@@ -174,11 +175,10 @@ export function FraudPage() {
     {
       title: 'Xử lý',
       width: 270,
-      render: (_, row) => row.status === 'Resolved' ? <Tag>{displayLabel(fraudResolutionLabels, row.resolution)}</Tag> : (
+      render: (_, row) => (
         <Space wrap>
-          <Button size="small" type="primary" onClick={() => reviewMutation.mutate({ reviewId: row.reviewId, request: { status: 'Resolved', resolution: 'Valid' } })}>Hợp lệ</Button>
-          <Button size="small" danger onClick={() => reviewMutation.mutate({ reviewId: row.reviewId, request: { status: 'Resolved', resolution: 'Fraud' } })}>Gian lận</Button>
-          <Button size="small" onClick={() => reviewMutation.mutate({ reviewId: row.reviewId, request: { status: 'Escalated' } })}>Chuyển cấp</Button>
+          <FraudReviewResolutionPanel review={row} />
+          {row.status !== 'Resolved' && <Button size="small" onClick={() => reviewMutation.mutate({ reviewId: row.reviewId, request: { status: 'Escalated' } })}>Chuyển cấp</Button>}
         </Space>
       ),
     },

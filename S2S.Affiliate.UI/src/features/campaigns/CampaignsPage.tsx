@@ -44,6 +44,8 @@ import {
   type UpdateCommissionRequest,
 } from '../../api/campaignsApi'
 import { PermissionGuard } from '../../auth/PermissionGuard'
+import { useAuth } from '../../auth/useAuth'
+import { CampaignParticipationPanel } from './CampaignParticipationPanel'
 import { campaignStatusLabels, displayLabel } from '../../shared/constants/displayLabels'
 import type { QueryFilter } from '../../shared/types/api'
 
@@ -92,6 +94,9 @@ function formatCommission(type: CommissionType, value: number) {
 }
 
 export function CampaignsPage() {
+  const { currentUser } = useAuth()
+  const [participationCampaign, setParticipationCampaign] = useState<CampaignView | null>(null)
+  const [participationOpen, setParticipationOpen] = useState(false)
   const [campaignForm] = Form.useForm<CampaignFormValue>()
   const [commissionForm] = Form.useForm<CommissionFormValue>()
   const { message } = App.useApp()
@@ -313,6 +318,9 @@ export function CampaignsPage() {
       width: 360,
       render: (_value, row) => (
         <Space wrap>
+          <PermissionGuard permissions={['campaign-applications.read-own', 'campaign-memberships.read']}>
+            <Button onClick={() => { setParticipationCampaign(row); setParticipationOpen(true) }}>Tham gia & đối tác</Button>
+          </PermissionGuard>
           <PermissionGuard permissions={['campaigns.update']}>
             <Button icon={<EditOutlined />} onClick={() => openEditModal(row)}>
               Sửa
@@ -382,6 +390,9 @@ export function CampaignsPage() {
           </p>
         </div>
         <Space wrap>
+          <PermissionGuard permissions={['campaign-applications.read-own', 'campaign-applications.review']}>
+            <Button onClick={() => { setParticipationCampaign(null); setParticipationOpen(true) }}>{currentUser?.role === 'Publisher' ? 'Đơn đăng ký của tôi' : 'Đơn đăng ký tham gia'}</Button>
+          </PermissionGuard>
           <Button icon={<ReloadOutlined />} onClick={() => campaignsQuery.refetch()} loading={campaignsQuery.isFetching}>
             Tải lại
           </Button>
@@ -428,6 +439,8 @@ export function CampaignsPage() {
           scroll={{ x: 1250 }}
         />
       </Card>
+
+      {participationOpen && <CampaignParticipationPanel campaign={participationCampaign} onClose={() => setParticipationOpen(false)} />}
 
       <Modal
         title={editingCampaign ? 'Cập nhật chiến dịch' : 'Tạo chiến dịch'}

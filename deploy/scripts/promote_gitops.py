@@ -7,7 +7,7 @@ import shutil
 import yaml
 
 
-def promote(source: Path, destination: Path, tag: str, registry: str) -> None:
+def promote(source: Path, destination: Path, tag: str, registry: str, replicas: dict[str, int] | None = None) -> None:
     if not re.fullmatch(r"[a-f0-9]{40}", tag):
         raise ValueError("Release tag must be a full application commit SHA")
     source, destination = source.resolve(), destination.resolve()
@@ -27,6 +27,8 @@ def promote(source: Path, destination: Path, tag: str, registry: str) -> None:
     local_values.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source / "deploy/staging/values-local.yaml", local_values)
     defaults = yaml.safe_load((source_chart / "values.yaml").read_text(encoding="utf-8"))
+    if replicas and any(name not in defaults["workloads"] or not isinstance(count,int) or count < 1 or count > 10 for name,count in replicas.items()):
+        raise ValueError("Replica overrides must name existing workloads and use 1..10 replicas")
     release = {
         "imageRegistry": registry.rstrip("/"),
         "imagePullSecrets": [{"name": "s2s-ghcr"}],
@@ -34,6 +36,8 @@ def promote(source: Path, destination: Path, tag: str, registry: str) -> None:
         "imageTags": {name: tag for name in defaults["imageTags"]},
         "migration": {"imageTag": tag},
     }
+    if replicas:
+        release["workloads"] = {name: {"replicas": count} for name,count in replicas.items()}
     (target_chart / "values-gitops.yaml").write_text(
         "# Written by CI after all tests and image publishes succeed.\n"
         + yaml.safe_dump(release, sort_keys=False), encoding="utf-8")
@@ -45,6 +49,8 @@ if __name__ == "__main__":
     parser.add_argument("--destination", type=Path, required=True)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--registry", required=True)
+    parser.add_argument("--replicas", action="append", default=[], metavar="WORKLOAD=COUNT")
     options = parser.parse_args()
-    promote(options.source, options.destination, options.tag, options.registry)
+    replicas = dict((name, int(count)) for name,count in (value.split("=",1) for value in options.replicas))
+    promote(options.source, options.destination, options.tag, options.registry, replicas=replicas)
     print("GitOps chart and all application/migration image tags promoted:", options.tag)

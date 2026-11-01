@@ -37,7 +37,10 @@ public abstract class PartnerApiFixture : IAsyncLifetime
 {
     private readonly string _schema = "partner_api_" + Guid.NewGuid().ToString("N");
     private string _adminConnection = null!;
+    private string? _fixtureConnectionString;
     private WebApplication _app = null!;
+    protected IServiceProvider Services => _app.Services;
+    private readonly string _testStorageRoot = Path.Combine(Path.GetTempPath(), "s2s-partner-" + Guid.NewGuid().ToString("N"));
     protected HttpClient Client = null!;
     protected IDbExecutor Db = null!;
     protected Guid Admin = Guid.NewGuid(), Advertiser = Guid.NewGuid(), OtherAdvertiser = Guid.NewGuid();
@@ -57,6 +60,7 @@ public abstract class PartnerApiFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync();
         }
         var connectionString = new NpgsqlConnectionStringBuilder(_adminConnection) { SearchPath = _schema }.ConnectionString;
+        _fixtureConnectionString = connectionString;
         var factory = new NpgsqlConnectionFactory(connectionString);
         Db = new DapperDbExecutor(factory);
         Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
@@ -68,7 +72,10 @@ public abstract class PartnerApiFixture : IAsyncLifetime
             "007_reporting_async_task.sql", "011_user_token_version.sql", "012_user_profile_settings.sql",
             "013_dictionary_catalog_conversion_details.sql", "014_conversion_items_product_reporting.sql",
             "015_unified_reporting_views.sql", "016_core_dictionary_read_views.sql", "017_conversion_review_outbox_reporting.sql",
-            "021_fraud_result_projection.sql", "022_invoice_currency.sql"];
+            "018_reconciliation_import_pipeline.sql", "019_reconciliation_pipeline_completion.sql",
+            "021_fraud_result_projection.sql", "022_invoice_currency.sql", "023_f0_tracking_delivery.sql",
+            "024_campaign_participation.sql", "025_publisher_conversion_audit.sql", "026_integration_sandbox.sql",
+            "027_reconciliation_resolutions.sql", "028_report_csv_export.sql", "029_disputes_fraud_bridge.sql"];
         foreach (var script in scripts)
         {
             if (script == "021_fraud_result_projection.sql") await Db.ExecuteCommandAsync("drop view vw_core_conversions cascade");
@@ -81,11 +88,15 @@ public abstract class PartnerApiFixture : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:CoreDatabase"] = connectionString,
+            ["ConnectionStrings:Redis"] = "", ["Kafka:BootstrapServers"] = "",
             ["Jwt:Issuer"] = "partner-regression", ["Jwt:Audience"] = "partner-regression",
             ["Jwt:Secret"] = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
-            ["Tracking:BaseUrl"] = "https://tracking.example/click"
+            ["Tracking:BaseUrl"] = "https://tracking.example/click",
+            ["ObjectStorage:Root"] = _testStorageRoot
         });
-        builder.Services.AddControllers().AddApplicationPart(typeof(CampaignsController).Assembly).AddApplicationPart(typeof(ReportsController).Assembly);
+        builder.Services.AddControllers().AddApplicationPart(typeof(CampaignsController).Assembly).AddApplicationPart(typeof(ReportsController).Assembly)
+            .AddApplicationPart(typeof(S2S.Core.Tracking.Api.Controllers.ClicksController).Assembly)
+            .AddApplicationPart(typeof(S2S.Core.Postback.Api.Controllers.PostbacksController).Assembly);
         builder.Services.AddS2SInfrastructure(builder.Configuration);
         builder.Services.AddS2SSecurity(builder.Configuration);
         builder.Services.AddS2SJwtAuthentication(builder.Configuration);
@@ -93,12 +104,23 @@ public abstract class PartnerApiFixture : IAsyncLifetime
         builder.Services.AddCoreDictionary();
         _app = builder.Build();
         _app.UseMiddleware<ExceptionHandlingMiddleware>();
+        _app.Use(async (context, next) =>
+        {
+            try { await next(); }
+            catch (Exception error)
+            {
+                // Test diagnostics only; the production middleware still hides internals.
+                context.Response.Headers["X-Test-Exception"] = error.GetType().Name;
+                Console.WriteLine(error);
+                throw;
+            }
+        });
         _app.UseAuthentication();
         _app.UseAuthorization();
         _app.MapControllers();
         await _app.StartAsync();
         var address = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
-        Client = new HttpClient { BaseAddress = new Uri(address) };
+        Client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = new Uri(address) };
 
         await SeedUserAsync(Admin, SystemRole.Admin);
         await SeedUserAsync(Advertiser, SystemRole.Advertiser);
@@ -177,6 +199,14 @@ public abstract class PartnerApiFixture : IAsyncLifetime
     {
         Client?.Dispose();
         if (_app is not null) await _app.DisposeAsync();
+        if (Directory.Exists(_testStorageRoot)) Directory.Delete(_testStorageRoot, recursive: true);
+        // Every fixture has its own search-path pool. Release it when the schema
+        // is discarded so a growing suite cannot exhaust PostgreSQL connections.
+        if (_fixtureConnectionString is not null)
+        {
+            await using var scopedConnection = new NpgsqlConnection(_fixtureConnectionString);
+            NpgsqlConnection.ClearPool(scopedConnection);
+        }
         if (_adminConnection is not null)
         {
             await using var connection = new NpgsqlConnection(_adminConnection);

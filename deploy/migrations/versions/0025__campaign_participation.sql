@@ -1,0 +1,1 @@
+-- @include ../../database/024_campaign_participation.sql

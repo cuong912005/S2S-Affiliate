@@ -67,4 +67,10 @@ public sealed record ExportTaskView(
     string ReportType,
     AsyncTaskStatus Status,
     string? ResultUrl,
-    string? ErrorMessage);
+    string? ErrorMessage,
+    int ProgressPercent = 0,
+    int Attempt = 0,
+    DateTime? AsOf = null,
+    DateTime? ExpiresAt = null,
+    long? SizeBytes = null,
+    bool CanDownload = false);

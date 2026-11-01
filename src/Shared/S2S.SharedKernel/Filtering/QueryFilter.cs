@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace S2S.SharedKernel.Filtering;
 
 public sealed record QueryFilter
@@ -13,6 +15,7 @@ public sealed record FilterCondition(string Field, FilterOperator Operator, obje
 
 public sealed record SortCondition(string Field, SortDirection Direction = SortDirection.Asc);
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum FilterOperator
 {
     Equal,
@@ -26,6 +29,7 @@ public enum FilterOperator
     Between
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SortDirection
 {
     Asc,

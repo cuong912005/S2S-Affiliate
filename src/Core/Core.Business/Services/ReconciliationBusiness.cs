@@ -272,7 +272,8 @@ public sealed class ReconciliationBusiness(
     private static ReconciliationItemDetailView ToDetailView(ReconciliationItemEntity item) => new(
         item.Id, item.OrderId, item.Outcome, item.ReasonCodes, item.ConversionId, item.SourceRowNumber,
         item.SystemStatus, item.UploadedStatus, item.SystemAmount, item.UploadedAmount,
-        item.SystemCurrency, item.UploadedCurrency, item.SystemConvertedAt, item.UploadedConvertedAt, item.AmountDifference);
+        item.SystemCurrency, item.UploadedCurrency, item.SystemConvertedAt, item.UploadedConvertedAt, item.AmountDifference,
+        item.SystemRowVersion is null ? null : S2S.Core.Business.Concurrency.ConcurrencyGuard.Encode(item.SystemRowVersion));
 
     private static ReconciliationView ToView(ReconciliationEntity entity)
     {

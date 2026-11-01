@@ -41,6 +41,10 @@ public sealed class CampaignEntity : BaseEntity<Guid>
 
     public DateOnly? EndDate { get; set; }
 
+    public CampaignParticipationMode ParticipationMode { get; set; } = CampaignParticipationMode.Open;
+
+    public int TermsVersion { get; set; } = 1;
+
     [MaxLengthField(500)]
     public string? PostbackApiKeyHash { get; set; }
 

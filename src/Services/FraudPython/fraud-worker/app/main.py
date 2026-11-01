@@ -23,6 +23,7 @@ from fraud_shared.ml.model_loader import ModelScorer
 from fraud_shared.raw_archive import RawEventArchive
 from fraud_shared.redis_features import RedisBehaviorFeatureStore
 from fraud_shared.repository import CachedRuleProvider, FraudRepository
+from fraud_shared.review_bridge import dispatch_review_commands
 
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 GROUP_ID = os.getenv("FRAUD_WORKER_GROUP_ID", "fraud-worker")
@@ -34,6 +35,7 @@ MODEL_TOPIC = os.getenv("FRAUD_MODEL_TOPIC", "fraud.model.activated")
 POLICY_TOPIC = os.getenv("FRAUD_POLICY_TOPIC", "fraud.policy.activated")
 RETRY_TOPIC = os.getenv("FRAUD_RETRY_TOPIC", "fraud.retry")
 DEAD_LETTER_TOPIC = os.getenv("FRAUD_DEAD_LETTER_TOPIC", "fraud.dead-letter")
+REVIEW_APPLIED_TOPIC = "fraud.review.applied.v1"
 PUBLISH_TIMEOUT_SECONDS = float(os.getenv("KAFKA_PUBLISH_TIMEOUT_SECONDS", "10"))
 RETRY_DELAY_SECONDS = float(os.getenv("FRAUD_RETRY_DELAY_SECONDS", "2"))
 MAX_RETRY_ATTEMPTS = int(os.getenv("FRAUD_MAX_RETRY_ATTEMPTS", "5"))
@@ -68,7 +70,7 @@ def build_consumer() -> Consumer:
             "enable.auto.commit": False,
         }
     )
-    consumer.subscribe([CLICK_TOPIC, CONVERSION_TOPIC, RULE_TOPIC, MODEL_TOPIC, POLICY_TOPIC, RETRY_TOPIC])
+    consumer.subscribe([CLICK_TOPIC, CONVERSION_TOPIC, RULE_TOPIC, MODEL_TOPIC, POLICY_TOPIC, RETRY_TOPIC, REVIEW_APPLIED_TOPIC])
     return consumer
 
 
@@ -223,6 +225,11 @@ def run() -> None:
 
     try:
         while running:
+            if repository:
+                try:
+                    dispatch_review_commands(repository,producer,publish_and_wait)
+                except Exception:
+                    logger.exception("Review command dispatch will retry from durable storage")
             message = consumer.poll(1.0)
             if message is None:
                 continue
@@ -247,7 +254,10 @@ def run() -> None:
             try:
                 raw_payload = message.value().decode("utf-8")
                 payload = json.loads(raw_payload)
-                if message.topic() == RULE_TOPIC:
+                if message.topic() == REVIEW_APPLIED_TOPIC:
+                    if repository:
+                        repository.apply_review_ack(payload)
+                elif message.topic() == RULE_TOPIC:
                     if rule_provider:
                         rule_provider.invalidate()
                     metrics.record_event("worker", "rule-cache-invalidated")
@@ -277,6 +287,13 @@ def run() -> None:
             except Exception as error:
                 logger.exception("Transient fraud processing failure")
                 metrics.record_event("worker", "retry")
+                if message.topic() == REVIEW_APPLIED_TOPIC:
+                    # A Core acknowledgement must never enter the evaluation
+                    # retry envelope. Replay its original Kafka offset until the
+                    # Fraud DB can persist the result.
+                    consumer.seek(TopicPartition(message.topic(), message.partition(), message.offset()))
+                    sleep(RETRY_DELAY_SECONDS)
+                    continue
                 if retry_count < MAX_RETRY_ATTEMPTS:
                     sleep(RETRY_DELAY_SECONDS)
                     publish_retry(producer, source_topic, source_payload, retry_count + 1, error)

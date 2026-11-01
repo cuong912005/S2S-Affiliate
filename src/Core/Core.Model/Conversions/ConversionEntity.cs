@@ -70,6 +70,10 @@ public sealed class ConversionEntity : BaseEntity<Guid>
 
     public string? MetadataJson { get; set; }
 
+    // Immutable fingerprint of the accepted input, independent of later review/refund changes.
+    [MaxLengthField(64)]
+    public string? PostbackPayloadHash { get; set; }
+
     [MaxLengthField(500)]
     public string? ApprovalNote { get; set; }
 
@@ -87,6 +91,15 @@ public sealed class ConversionEntity : BaseEntity<Guid>
     {
         ConversionState.For(Status).TransitionTo(targetStatus);
         Status = targetStatus;
+    }
+
+    public void Reopen()
+    {
+        if (Status is not (ConversionStatus.Rejected or ConversionStatus.Fraud))
+            throw S2S.SharedKernel.Exceptions.DomainException.Conflict("conversion_not_reopenable", "Chi mo lai don bi tu choi hoac gian lan.");
+        Status = ConversionStatus.Pending;
+        RejectionReason = null;
+        ApprovalNote = null;
     }
 
     public void AdjustRevenue(decimal revenue)

@@ -124,7 +124,15 @@ export type FraudAlert = {
   createdAt: string
 }
 
+export type FraudReviewApplication = { commandId: string; resolution: string; action: string; applicationStatus: 'Pending' | 'Applied' | 'Conflict' | 'ManualAction' | 'Rejected'; deliveryStatus: string; resultCode?: string }
+
 export const fraudApi = {
+  async resolveReview(id: string, request: { resolution: FraudReviewResolution; action: 'RecordOnly' | 'Reopen'; expectedUpdatedAt: string; expectedConversionVersion?: string; idempotencyKey: string; note: string }) {
+    return (await fraudHttpClient.post<FraudReviewApplication>(`/api/v1/fraud/reviews/${id}/resolve`, request)).data
+  },
+  async getReviewApplication(id: string) {
+    return (await fraudHttpClient.get<FraudReviewApplication>(`/api/v1/fraud/reviews/${id}/application`)).data
+  },
   async health() {
     const response = await fraudHttpClient.get<{ status: string }>('/health')
     return response.data

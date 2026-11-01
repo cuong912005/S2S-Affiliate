@@ -17,6 +17,7 @@ public sealed class ReconciliationItemEntity : BaseEntity<Guid>
     public string OrderId { get; set; } = string.Empty;
 
     public Guid? ConversionId { get; set; }
+    public byte[]? SystemRowVersion { get; set; }
     public int? SourceRowNumber { get; set; }
 
     public ReconciliationOutcome Outcome { get; set; } = ReconciliationOutcome.InvalidRow;

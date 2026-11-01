@@ -130,7 +130,7 @@ export function TrackingLinksPage() {
     form.setFieldsValue({
       campaignId: link.campaignId,
       source: link.source ?? undefined,
-      subId: undefined,
+      subId: link.subId ?? undefined,
       status: link.status,
     })
     setIsModalOpen(true)

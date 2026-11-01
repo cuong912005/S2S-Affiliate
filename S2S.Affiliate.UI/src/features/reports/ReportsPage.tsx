@@ -90,7 +90,7 @@ export function ReportsPage() {
   const [reportType, setReportType] = useState(reportModes[0]?.value)
   const [campaignId, setCampaignId] = useState<string>()
   const [currency, setCurrency] = useState<string>()
-  const [format, setFormat] = useState('xlsx')
+  const [format, setFormat] = useState('csv')
   const [compare, setCompare] = useState(false)
   const [search, setSearch] = useState('')
   const [chartMetric, setChartMetric] = useState('revenue')
@@ -129,6 +129,15 @@ export function ReportsPage() {
       message.success('Đã tiếp nhận yêu cầu xuất báo cáo.')
     },
     onError: () => message.error('Không thể xuất báo cáo. Vui lòng thử lại.'),
+  })
+  const downloadMutation = useMutation({
+    mutationFn: (id: string) => reportsApi.downloadExport(id),
+    onError: () => message.error('Không thể tải tệp. Tệp có thể đã hết hạn hoặc quyền báo cáo đã thay đổi.'),
+  })
+  const retryMutation = useMutation({
+    mutationFn: (id: string) => reportsApi.retryExportTask(id),
+    onSuccess: (task) => { setExportTask(task); void taskQuery.refetch() },
+    onError: () => message.error('Không thể thử lại tác vụ xuất báo cáo.'),
   })
 
   const currencies = reportCurrencies(reportQuery.data)
@@ -202,7 +211,7 @@ export function ReportsPage() {
         <div className="report-filter-grid">
           <div className="report-filter-field"><label className="filter-label" htmlFor="report-type">Loại báo cáo</label><Select id="report-type" value={currentMode.value} options={reportModes.map((mode) => ({ label: mode.label, value: mode.value }))} onChange={(value) => { setReportType(value); setSearch('') }} /></div>
           {currentUser?.role === 'Advertiser' && <div className="report-filter-field"><label className="filter-label" htmlFor="report-campaign">Chiến dịch</label><Select id="report-campaign" allowClear showSearch placeholder="Tất cả chiến dịch" value={campaignId} loading={campaignsQuery.isLoading} options={campaignsQuery.data?.items.map((campaign) => ({ label: campaign.name, value: campaign.id })) ?? []} optionFilterProp="label" onChange={setCampaignId} /></div>}
-          <div className="report-export-controls"><div><label className="filter-label" htmlFor="report-format">Định dạng</label><Select id="report-format" value={format} options={[{ label: 'Excel', value: 'xlsx' }, { label: 'CSV', value: 'csv' }, { label: 'PDF', value: 'pdf' }]} onChange={setFormat} /></div><Button type="primary" icon={<DownloadOutlined />} disabled={!reportQuery.data || reportQuery.isError || exportBusy} loading={exportMutation.isPending} onClick={() => exportMutation.mutate({ reportType: currentMode.value, range, format })}>Xuất báo cáo</Button></div>
+          <div className="report-export-controls"><div><label className="filter-label" htmlFor="report-format">Định dạng</label><Select id="report-format" value={format} options={[{ label: 'CSV', value: 'csv' }]} onChange={setFormat} /></div><Button type="primary" icon={<DownloadOutlined />} disabled={!reportQuery.data || reportQuery.isError || exportBusy} loading={exportMutation.isPending} onClick={() => exportMutation.mutate({ reportType: currentMode.value, range, format })}>Xuất báo cáo</Button></div>
         </div>
       </Card>
       {campaignsQuery.isError && <Alert className="query-error" type="warning" showIcon title="Chưa tải được danh sách chiến dịch" action={<Button onClick={() => campaignsQuery.refetch()}>Thử lại</Button>} />}
@@ -237,9 +246,11 @@ export function ReportsPage() {
         <p className="report-note">{productReport ? 'Một đơn hàng có thể chứa nhiều sản phẩm hoặc danh mục; số đơn hàng ở từng dòng có thể trùng nhau. Tổng tiền và tỷ trọng hiển thị theo loại tiền đã chọn. Tệp xuất gồm toàn bộ dữ liệu theo loại báo cáo, chiến dịch và khoảng ngày.' : 'Doanh thu và hoa hồng gồm chuyển đổi đã duyệt, hoàn tiền một phần hoặc đã thanh toán. Đơn vị tiền theo dữ liệu nguồn. Lượt nhấp và chuyển đổi được thống kê theo ngày phát sinh.'}</p>
       </> : !reportQuery.isError && <Card className="empty-report"><Empty description="Chưa có dữ liệu báo cáo" /></Card>}
       {latestTask && <Card className="report-section report-export-card">
-        <div className="export-status"><div><h3>Yêu cầu xuất báo cáo <Tag color={taskStatusColor[latestTask.status]}>{displayLabel(taskStatusLabels, latestTask.status)}</Tag></h3><p>{getReportModes(currentUser?.role).find((mode) => mode.value === latestTask.reportType)?.label ?? 'Báo cáo'} · {exportPeriod}</p></div>{latestTask.status === 'Completed' && latestTask.resultUrl && <Button type="primary" icon={<DownloadOutlined />} href={latestTask.resultUrl} target="_blank" rel="noreferrer">Tải tệp kết quả</Button>}</div>
+        <div className="export-status"><div><h3>Yêu cầu xuất báo cáo <Tag color={taskStatusColor[latestTask.status]}>{displayLabel(taskStatusLabels, latestTask.status)}</Tag></h3><p>{getReportModes(currentUser?.role).find((mode) => mode.value === latestTask.reportType)?.label ?? 'Báo cáo'} · {exportPeriod}</p></div>{latestTask.status === 'Completed' && latestTask.canDownload && <Button type="primary" icon={<DownloadOutlined />} loading={downloadMutation.isPending} onClick={() => downloadMutation.mutate(latestTask.taskId)}>Tải tệp kết quả</Button>}</div>
         {exportBusy && <p className="report-note">Báo cáo đang được chuẩn bị. Trạng thái sẽ tự cập nhật.</p>}
-        {latestTask.status === 'Failed' && <Alert className="query-error" type="error" showIcon title="Xuất báo cáo thất bại" description="Vui lòng tạo lại yêu cầu hoặc liên hệ quản trị viên nếu lỗi tiếp tục xảy ra." />}
+        {latestTask.status === 'Failed' && <Alert className="query-error" type="error" showIcon title="Xuất báo cáo thất bại" description="Có thể thử lại tác vụ với cùng phạm vi và mốc dữ liệu." action={<Button loading={retryMutation.isPending} onClick={() => retryMutation.mutate(latestTask.taskId)}>Thử lại tác vụ</Button>} />}
+        {latestTask.status === 'Completed' && !latestTask.canDownload && <Alert type="warning" showIcon title="Tệp đã hết hạn hoặc không còn khả dụng. Hãy tạo yêu cầu xuất mới." />}
+        {latestTask.asOf && <p className="report-note">Mốc dữ liệu: {dayjs(latestTask.asOf).format('DD/MM/YYYY HH:mm:ss')} · Tệp dùng UTC và tách riêng từng loại tiền tệ. Tệp có hiệu lực 24 giờ.</p>}
         {taskQuery.isError && <Alert className="query-error" type="warning" showIcon title="Chưa cập nhật được trạng thái xuất báo cáo" action={<Button onClick={() => taskQuery.refetch()}>Thử lại</Button>} />}
       </Card>}
     </>

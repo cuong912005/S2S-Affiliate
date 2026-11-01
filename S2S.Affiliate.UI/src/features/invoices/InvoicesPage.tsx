@@ -11,10 +11,11 @@ import {
   SearchOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, DatePicker, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import {
   invoicesApi,
@@ -26,6 +27,7 @@ import {
 } from '../../api/invoicesApi'
 import { usersApi } from '../../api/usersApi'
 import { PermissionGuard } from '../../auth/PermissionGuard'
+import { useAuth } from '../../auth/useAuth'
 import { displayLabel, invoiceStatusLabels } from '../../shared/constants/displayLabels'
 import type { QueryFilter } from '../../shared/types/api'
 
@@ -69,6 +71,11 @@ function saveJsonFile(fileName: string, data: unknown) {
 }
 
 export function InvoicesPage() {
+  const { currentUser, hasPermission } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const invoiceId = searchParams.get('invoiceId')
+  const validInvoiceId = !invoiceId || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invoiceId)
+  const canReadUsers = hasPermission('users.read')
   const [generateForm] = Form.useForm<GenerateInvoiceFormValue>()
   const [paidForm] = Form.useForm<MarkPaidFormValue>()
   const { message } = App.useApp()
@@ -85,6 +92,10 @@ export function InvoicesPage() {
   const filter = useMemo<QueryFilter>(() => {
     const conditions: QueryFilter['conditions'] = []
 
+    if (invoiceId && validInvoiceId) {
+      conditions.push({ field: 'id', operator: 'Equal', value: invoiceId })
+    }
+
     if (status) {
       conditions.push({ field: 'status', operator: 'Equal', value: status })
     }
@@ -100,15 +111,16 @@ export function InvoicesPage() {
       conditions,
       sorts: [{ field: 'createdAt', direction: 'Desc' }],
     }
-  }, [pageIndex, pageSize, publisherId, search, status])
+  }, [invoiceId, validInvoiceId, pageIndex, pageSize, publisherId, search, status])
 
   const invoicesQuery = useQuery({
-    queryKey: ['invoices', filter],
+    queryKey: ['invoices', currentUser?.userId, filter],
     queryFn: () => invoicesApi.search(filter),
+    enabled: validInvoiceId,
   })
 
   const publishersQuery = useQuery({
-    queryKey: ['publisher-options'],
+    queryKey: ['publisher-options', currentUser?.userId],
     queryFn: () =>
       usersApi.search({
         pageIndex: 1,
@@ -117,6 +129,7 @@ export function InvoicesPage() {
         sorts: [{ field: 'email', direction: 'Asc' }],
       }),
     retry: false,
+    enabled: canReadUsers,
   })
 
   const linesQuery = useQuery({
@@ -337,7 +350,7 @@ export function InvoicesPage() {
           <p className="page-subtitle">Quản lý hóa đơn nhà phân phối, phát hành, ghi nhận thanh toán và tải dữ liệu hóa đơn.</p>
         </div>
         <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={() => invoicesQuery.refetch()} loading={invoicesQuery.isFetching}>
+          <Button icon={<ReloadOutlined />} disabled={!validInvoiceId} onClick={() => invoicesQuery.refetch()} loading={invoicesQuery.isFetching}>
             Tải lại
           </Button>
           <PermissionGuard permissions={['invoices.generate']}>
@@ -348,6 +361,13 @@ export function InvoicesPage() {
         </Space>
       </div>
 
+      {invoiceId && <Alert showIcon type={validInvoiceId ? 'info' : 'error'}
+        title={validInvoiceId ? 'Đang lọc theo hóa đơn được liên kết' : 'Mã hóa đơn trong liên kết không hợp lệ'}
+        description={validInvoiceId ? invoiceId : 'Bỏ lọc để quay về danh sách hóa đơn của bạn.'}
+        action={<Button onClick={() => {
+          setSearchParams((previous) => { const next = new URLSearchParams(previous); next.delete('invoiceId'); return next })
+          setPageIndex(1)
+        }}>Bỏ lọc hóa đơn</Button>} />}
       {invoicesQuery.isError && <QueryError onRetry={() => invoicesQuery.refetch()} />}
       <Card style={{ marginTop: 16 }}>
         <Space wrap>
@@ -373,7 +393,7 @@ export function InvoicesPage() {
               setPageIndex(1)
             }}
           />
-          <Select
+          {canReadUsers && <Select
             allowClear
             showSearch
             placeholder="Nhà phân phối"
@@ -386,8 +406,8 @@ export function InvoicesPage() {
               setPublisherId(value)
               setPageIndex(1)
             }}
-          />
-          <Button icon={<SearchOutlined />} onClick={() => invoicesQuery.refetch()}>
+          />}
+          <Button icon={<SearchOutlined />} disabled={!validInvoiceId} onClick={() => invoicesQuery.refetch()}>
             Tìm
           </Button>
         </Space>
@@ -397,13 +417,13 @@ export function InvoicesPage() {
         <Table<InvoiceView>
           rowKey="id"
           columns={columns}
-          dataSource={invoicesQuery.data?.items ?? []}
+          dataSource={validInvoiceId ? invoicesQuery.data?.items ?? [] : []}
           loading={invoicesQuery.isLoading || invoicesQuery.isFetching}
           onChange={handleTableChange}
           pagination={{
             current: invoicesQuery.data?.pageIndex ?? pageIndex,
             pageSize: invoicesQuery.data?.pageSize ?? pageSize,
-            total: invoicesQuery.data?.totalItems ?? 0,
+            total: validInvoiceId ? invoicesQuery.data?.totalItems ?? 0 : 0,
             showSizeChanger: true,
           }}
           scroll={{ x: 1300 }}

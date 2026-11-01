@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Text.Json;
+using System.Data;
 using S2S.Contracts.Events;
 using S2S.Contracts.Postbacks;
 using S2S.Core.DataAccess.Repositories.Campaigns;
@@ -10,8 +10,12 @@ using S2S.Core.Model.Campaigns;
 using S2S.Core.Model.Conversions;
 using S2S.Core.Model.Dictionaries;
 using S2S.Core.Model.Tracking;
+using S2S.Core.Model.Messaging;
+using S2S.Core.DataAccess.Repositories.Messaging;
+using S2S.Core.Business.Postbacks;
+using S2S.Core.Business.Integrations;
+using System.Diagnostics;
 using S2S.Infrastructure.Database;
-using S2S.Infrastructure.Kafka;
 using S2S.Security.Signatures;
 using S2S.SharedKernel.Enums;
 using S2S.SharedKernel.Events;
@@ -28,10 +32,10 @@ public sealed class PostbackBusiness(
     IConversionTypeRepository conversionTypeRepository,
     IUnitOfWorkFactory unitOfWorkFactory,
     IHmacSignatureService hmacSignatureService,
-    IEnumerable<IEventPublisher> eventPublishers) : S2S.Core.Business.Interfaces.IPostbackBusiness
+    IOutboxMessageRepository outboxMessageRepository,
+    IPostbackAttemptWriter? attemptWriter = null) : S2S.Core.Business.Interfaces.IPostbackBusiness
 {
-    private static readonly TimeSpan TimestampSkew = TimeSpan.FromMinutes(5);
-    private readonly IEventPublisher? _eventPublisher = eventPublishers.FirstOrDefault();
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<PostbackConversionResponse> ReceiveConversionAsync(
         string campaignCode,
@@ -40,8 +44,32 @@ public sealed class PostbackBusiness(
         string correlationId,
         CancellationToken cancellationToken = default)
     {
-        var campaign = await campaignRepository.GetByCampaignCodeAsync(campaignCode, cancellationToken)
-            ?? throw new DomainException("campaign_not_found", "Khong tim thay campaign code.");
+        var timer = Stopwatch.StartNew();
+        CampaignEntity? campaign = null;
+        var code = "internal_error";
+        var accepted = false;
+        try
+        {
+            campaign = await campaignRepository.GetByCampaignCodeAsync(campaignCode, cancellationToken)
+                ?? throw new DomainException("campaign_not_found", "Khong tim thay campaign code.");
+            var result = await ReceiveCoreAsync(campaign, apiKey, request, correlationId, cancellationToken);
+            code = result.Code; accepted = result.Accepted;
+            return result;
+        }
+        catch (DomainException error) { code = error.Code; throw; }
+        finally
+        {
+            if (campaign is not null && attemptWriter is not null)
+            {
+                try { await attemptWriter.WriteAsync(campaign.Id, code, accepted, correlationId, request.OrderId, timer.ElapsedMilliseconds); }
+                catch (Exception) { PostbackAttemptWriter.LogFailures.Add(1); }
+            }
+        }
+    }
+
+    private async Task<PostbackConversionResponse> ReceiveCoreAsync(CampaignEntity campaign, string apiKey,
+        PostbackConversionRequest request, string correlationId, CancellationToken cancellationToken)
+    {
 
         ValidateCampaignForPostback(campaign);
         ValidateApiKey(campaign, apiKey);
@@ -56,30 +84,35 @@ public sealed class PostbackBusiness(
             throw new DomainException("click_campaign_mismatch", "Click id khong thuoc chien dich nay.");
         }
 
-        var existed = await conversionRepository.GetByCampaignAndOrderAsync(campaign.Id, request.OrderId, cancellationToken);
-
-        if (existed is not null)
-        {
-            var existingItems = await conversionItemRepository.GetByConversionIdsAsync([existed.Id], cancellationToken);
-            return new PostbackConversionResponse(true, existed.Id, "duplicate_order", "Order da duoc ghi nhan truoc do.", existingItems.Count);
-        }
-
-        var items = await CreateItemsAsync(campaign, request, cancellationToken);
-        var product = await ResolveProductAsync(campaign, request.ProductId, cancellationToken);
-        var conversionType = await ResolveConversionTypeAsync(campaign, request.ConversionTypeId, cancellationToken);
-        var conversion = CreateConversion(campaign, click, request, product, conversionType, items.FirstOrDefault());
-        foreach (var item in items)
-        {
-            item.ConversionId = conversion.Id;
-        }
+        var payloadHash = PostbackPayloadFingerprint.Compute(request);
         await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
-
         try
         {
+            var existed = await conversionRepository.GetByCampaignAndOrderForUpdateAsync(
+                campaign.Id, request.OrderId.Trim(), unitOfWork.Transaction, cancellationToken);
+            if (existed is not null)
+            {
+                // Legacy rows have no original-input hash. Preserve their old
+                // duplicate response rather than inventing an input snapshot.
+                if (existed.PostbackPayloadHash is not null && existed.PostbackPayloadHash != payloadHash)
+                    throw DomainException.Conflict("duplicate_order_payload_mismatch", "Order da ton tai voi du lieu postback khac.");
+                var existingItems = await conversionItemRepository.GetByConversionIdsAsync([existed.Id], cancellationToken);
+                await unitOfWork.CommitAsync(cancellationToken);
+                return new PostbackConversionResponse(true, existed.Id, "duplicate_order", "Order da duoc ghi nhan truoc do.", existingItems.Count);
+            }
+
+            var items = await CreateItemsAsync(campaign, request, cancellationToken);
+            var product = await ResolveProductAsync(campaign, request.ProductId, cancellationToken);
+            var conversionType = await ResolveConversionTypeAsync(campaign, request.ConversionTypeId, cancellationToken);
+            var conversion = CreateConversion(campaign, click, request, product, conversionType, items.FirstOrDefault());
+            conversion.PostbackPayloadHash = payloadHash;
+            foreach (var item in items) item.ConversionId = conversion.Id;
             var id = await conversionRepository.InsertAsync(conversion, unitOfWork.Transaction, cancellationToken);
             conversion.Id = id;
             await conversionItemRepository.InsertManyAsync(items, unitOfWork.Transaction, cancellationToken);
+            await QueueConversionCreatedAsync(conversion, correlationId, unitOfWork.Transaction, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
+            return new PostbackConversionResponse(true, conversion.Id, "accepted", "Conversion da duoc ghi nhan.", items.Count);
         }
         catch
         {
@@ -87,23 +120,11 @@ public sealed class PostbackBusiness(
             throw;
         }
 
-        await PublishConversionCreatedAsync(conversion, correlationId, cancellationToken);
-        return new PostbackConversionResponse(true, conversion.Id, "accepted", "Conversion da duoc ghi nhan.", items.Count);
     }
 
     private void ValidateSignature(CampaignEntity campaign, PostbackConversionRequest request)
     {
-        if (string.IsNullOrWhiteSpace(campaign.PostbackSecret))
-        {
-            throw new DomainException("postback_secret_missing", "Chien dich chua cau hinh postback secret.");
-        }
-
-        var payload = BuildSignaturePayload(request);
-
-        if (!hmacSignatureService.Verify(payload, request.Signature, campaign.PostbackSecret))
-        {
-            throw new DomainException("invalid_signature", "Chu ky postback khong hop le.");
-        }
+        LegacyPostbackProtocol.ValidateSignature(campaign.PostbackSecret!, request, hmacSignatureService);
     }
 
     private static void ValidateCampaignForPostback(CampaignEntity campaign)
@@ -121,21 +142,12 @@ public sealed class PostbackBusiness(
 
     private static void ValidateApiKey(CampaignEntity campaign, string apiKey)
     {
-        if (!string.Equals(campaign.PostbackApiKeyHash, Sha256Hex(apiKey), StringComparison.OrdinalIgnoreCase))
-        {
-            throw new DomainException("invalid_api_key", "API key khong hop le.");
-        }
+        LegacyPostbackProtocol.ValidateApiKey(campaign.PostbackApiKeyHash!, apiKey);
     }
 
     private static void ValidateTimestamp(long timestamp)
     {
-        var sentAt = DateTimeOffset.FromUnixTimeSeconds(timestamp);
-        var diff = DateTimeOffset.UtcNow - sentAt;
-
-        if (diff.Duration() > TimestampSkew)
-        {
-            throw new DomainException("invalid_timestamp", "Timestamp qua cu hoac qua xa hien tai.");
-        }
+        LegacyPostbackProtocol.ValidateTimestamp(timestamp);
     }
 
     private static ConversionEntity CreateConversion(
@@ -146,20 +158,7 @@ public sealed class PostbackBusiness(
         ConversionTypeEntity? conversionType,
         ConversionItemEntity? firstItem)
     {
-        if (!IsSuccessStatus(request.Status))
-        {
-            throw new DomainException("unsupported_conversion_status", "Trang thai conversion chua duoc ho tro.");
-        }
-
-        if (request.Quantity <= 0)
-        {
-            throw new DomainException("invalid_quantity", "So luong san pham phai lon hon 0.");
-        }
-
-        if (request.UnitPrice < 0)
-        {
-            throw new DomainException("invalid_unit_price", "Don gia khong duoc am.");
-        }
+        var commission = LegacyPostbackProtocol.ValidateAndCalculate(campaign, request);
 
         return new ConversionEntity
         {
@@ -176,7 +175,7 @@ public sealed class PostbackBusiness(
             UnitPrice = firstItem?.UnitPrice ?? request.UnitPrice ?? product?.UnitPrice,
             OrderAmount = request.OrderAmount,
             Currency = request.Currency.Trim().ToUpperInvariant(),
-            CommissionAmount = campaign.CalculateCommission(request.OrderAmount),
+            CommissionAmount = commission,
             FraudScore = 0,
             Status = ConversionStatus.Pending,
             ConvertedAt = request.ConvertedAt,
@@ -213,34 +212,15 @@ public sealed class PostbackBusiness(
             var name = product?.Name ?? Clean(payload.Name);
             var currency = Clean(payload.Currency)?.ToUpperInvariant() ?? request.Currency.Trim().ToUpperInvariant();
 
-            if (string.IsNullOrWhiteSpace(sku) || string.IsNullOrWhiteSpace(name))
-            {
-                throw new DomainException("product_identity_required", "Moi dong hang phai co productId hoac SKU va ten san pham.");
-            }
-
-
-            if (sku.Length > 100 || name.Length > 250 || (payload.Category?.Trim().Length ?? 0) > 150 || currency.Length is < 3 or > 10)
-            {
-                throw new DomainException("invalid_conversion_item_text", "SKU, ten, danh muc hoac ma tien te cua dong hang vuot qua gioi han.");
-            }
-
-            if (payload.Quantity <= 0 || payload.UnitPrice < 0 || payload.DiscountAmount < 0)
-            {
-                throw new DomainException("invalid_conversion_item", "So luong, don gia hoac giam gia cua dong hang khong hop le.");
-            }
-
+            LegacyPostbackProtocol.ValidateItem(payload, sku, name, currency);
             var grossAmount = payload.Quantity * payload.UnitPrice;
-            if (payload.DiscountAmount > grossAmount)
-            {
-                throw new DomainException("invalid_item_discount", "Giam gia khong duoc lon hon thanh tien truoc giam.");
-            }
 
             result.Add(new ConversionItemEntity
             {
                 Id = Guid.NewGuid(),
                 ProductId = product?.Id,
-                Sku = sku,
-                ProductName = name,
+                Sku = sku!,
+                ProductName = name!,
                 Category = product?.Category ?? Clean(payload.Category),
                 Quantity = payload.Quantity,
                 UnitPrice = payload.UnitPrice,
@@ -288,13 +268,8 @@ public sealed class PostbackBusiness(
         return conversionType;
     }
 
-    private async Task PublishConversionCreatedAsync(ConversionEntity conversion, string correlationId, CancellationToken cancellationToken)
+    private Task QueueConversionCreatedAsync(ConversionEntity conversion, string correlationId, IDbTransaction transaction, CancellationToken cancellationToken)
     {
-        if (_eventPublisher is null)
-        {
-            return;
-        }
-
         var message = new ConversionCreatedEvent(
             conversion.Id,
             conversion.ClickId,
@@ -308,57 +283,16 @@ public sealed class PostbackBusiness(
             CorrelationId = correlationId
         };
 
-        await _eventPublisher.PublishAsync(KafkaTopics.ConversionCreated, message, conversion.Id.ToString(), cancellationToken);
-    }
-
-    private static string BuildSignaturePayload(PostbackConversionRequest request)
-    {
-        var legacyPayload = string.Join(
-            "|",
-            request.ClickId,
-            request.OrderId,
-            request.OrderAmount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
-            request.Currency.ToUpperInvariant(),
-            request.Status.ToLowerInvariant(),
-            request.Timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture));
-
-        if (request.ConversionTypeId is null && request.ProductId is null &&
-            string.IsNullOrWhiteSpace(request.ProductSku) && string.IsNullOrWhiteSpace(request.ProductName) &&
-            request.Quantity == 1 && request.UnitPrice is null && (request.Items is null || request.Items.Count == 0))
+        return outboxMessageRepository.AddAsync(new OutboxMessageEntity
         {
-            return legacyPayload;
-        }
-
-        var extendedPayload = string.Join("|", legacyPayload, request.ConversionTypeId, request.ProductId,
-            request.ProductSku?.Trim(), request.ProductName?.Trim(), request.Quantity,
-            request.UnitPrice?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
-
-        if (request.Items is null || request.Items.Count == 0)
-        {
-            return extendedPayload;
-        }
-
-        var itemsPayload = string.Join(";", request.Items.Select(item => string.Join(",",
-            item.ProductId, item.Sku?.Trim(), item.Name?.Trim(), item.Category?.Trim(), item.Quantity,
-            item.UnitPrice.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
-            item.DiscountAmount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
-            item.Currency?.Trim().ToUpperInvariant())));
-        return $"{extendedPayload}|{itemsPayload}";
-    }
-
-    private static bool IsSuccessStatus(string status)
-    {
-        return status.Equals("success", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("approved", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("confirmed", StringComparison.OrdinalIgnoreCase)
-            || status.Equals("paid", StringComparison.OrdinalIgnoreCase);
+            Id = message.EventId,
+            Topic = KafkaTopics.ConversionCreated,
+            MessageKey = conversion.Id.ToString(),
+            PayloadJson = JsonSerializer.Serialize(message, JsonOptions),
+            OccurredAt = message.OccurredAt,
+            CreatedAt = message.OccurredAt
+        }, transaction, cancellationToken);
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static string Sha256Hex(string value)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(value));
-        return Convert.ToHexString(bytes).ToLowerInvariant();
-    }
 }

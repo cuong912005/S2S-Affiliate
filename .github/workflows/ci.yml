@@ -88,6 +88,25 @@ jobs:
           pytest -q tests/fraud_python/test_experiments.py
           tests/fraud_python/test_llm_experiments.py tests/fraud_python/test_llm_research.py
 
+  frontend-tests:
+    name: Frontend lint, tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: S2S.Affiliate.UI/package-lock.json
+      - run: npm ci
+        working-directory: S2S.Affiliate.UI
+      - run: npm run lint
+        working-directory: S2S.Affiliate.UI
+      - run: npm test -- --maxWorkers=1
+        working-directory: S2S.Affiliate.UI
+      - run: npm run build
+        working-directory: S2S.Affiliate.UI
+
   integration-tests:
     name: Infrastructure integration tests
     runs-on: ubuntu-latest
@@ -97,6 +116,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
       - name: Start isolated integration environment
         run: |
           docker compose -f deploy/docker/docker-compose.integration.yml up -d --wait --wait-timeout 240 \
@@ -104,6 +126,12 @@ jobs:
           docker compose -f deploy/docker/docker-compose.integration.yml run --rm --no-deps debezium-init
       - name: Run integration tests
         run: dotnet test tests/Core.IntegrationTests/Core.IntegrationTests.csproj --configuration Release
+      - name: Verify durable Fraud review commands with PostgreSQL
+        env:
+          INTEGRATION_FRAUD_DB: postgresql://s2s:s2s_test_password@localhost:55432/s2s_core_test
+        run: |
+          pip install -r tests/fraud_python/requirements.txt
+          pytest tests/fraud_python/test_f6_review_bridge.py -q
       - name: Capture service logs on failure
         if: failure()
         run: docker compose -f deploy/docker/docker-compose.integration.yml logs
@@ -113,7 +141,7 @@ jobs:
 
   publish-images:
     name: Build and publish immutable images
-    needs: [integration-tests, deployment-config, research-tests]
+    needs: [integration-tests, deployment-config, research-tests, frontend-tests]
     if: >-
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/trial-'))
@@ -224,7 +252,9 @@ jobs:
   update-gitops:
     name: Promote tested release to GitOps branch
     needs: publish-images
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/trial-r1-'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -236,7 +266,7 @@ jobs:
       - name: Check release is still current
         id: current
         run: |
-          current=$(git ls-remote origin refs/heads/main | cut -f1)
+          current=$(git ls-remote origin "$GITHUB_REF" | cut -f1)
           if [ "$current" = "$GITHUB_SHA" ]; then
             echo 'promote=true' >> "$GITHUB_OUTPUT"
           else
@@ -263,7 +293,8 @@ jobs:
           IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
         run: |
           python deploy/scripts/promote_gitops.py --destination gitops \
-            --tag "$IMAGE_TAG" --registry "$IMAGE_REGISTRY"
+            --tag "$IMAGE_TAG" --registry "$IMAGE_REGISTRY" \
+            --replicas core-dashboard-api=2 --replicas core-management-api=2
       - name: Commit and push GitOps change
         if: steps.current.outputs.promote == 'true'
         working-directory: gitops

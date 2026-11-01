@@ -6,6 +6,8 @@ public sealed class NotificationRuleCatalog
 {
     private static readonly IReadOnlyList<NotificationRuleCatalogItem> Items =
     [
+        new("category", "campaign", "Tham gia chiến dịch", true, true, "info", false, ["campaignIds"]),
+        new("category", "dispute", "Khiếu nại", true, true, "info", false, ["campaignIds"]),
         new("category", "conversion", "Chuyển đổi", true, true, "info", false, ["minOrderAmount", "campaignIds"]),
         new("category", "fraud", "Gian lận", true, true, "warning", false, ["minRiskScore", "decisions", "campaignIds"]),
         new("category", "reconciliation", "Đối soát", true, true, "info", false, ["campaignIds"]),
