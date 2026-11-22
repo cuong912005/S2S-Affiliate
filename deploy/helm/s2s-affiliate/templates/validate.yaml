@@ -1,3 +1,11 @@
+{{- range $name, $digest := default dict .Values.imageDigests }}
+{{- if and $digest (not (regexMatch "^sha256:[a-f0-9]{64}$" $digest)) }}
+{{- fail (printf "invalid image digest for %s" $name) }}
+{{- end }}
+{{- end }}
+{{- if and .Values.migration.imageDigest (not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.migration.imageDigest)) }}
+{{- fail "invalid migration image digest" }}
+{{- end }}
 {{- if eq .Values.environment "production" }}
 {{- $tags := list .Values.imageTag (default .Values.imageTag .Values.migration.imageTag) }}
 {{- range $name, $tag := .Values.imageTags }}

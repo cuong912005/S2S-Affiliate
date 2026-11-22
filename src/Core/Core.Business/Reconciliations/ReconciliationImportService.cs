@@ -171,10 +171,16 @@ public sealed class ReconciliationImportService : IReconciliationImportService
         await using var stream = entry.Open();
         using var reader = XmlReader.Create(stream, SafeXmlSettings());
         var values = new List<string>();
-        while (await reader.ReadAsync())
+        // ReadFromAsync leaves the cursor at the next sibling. Do not advance
+        // twice or compact shared-string tables lose every second entry.
+        while (!reader.EOF)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "si") continue;
+            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "si")
+            {
+                await reader.ReadAsync();
+                continue;
+            }
             var element = (XElement)await XNode.ReadFromAsync(reader, cancellationToken);
             var value = string.Concat(element.Descendants(Ns + "t").Select(x => x.Value));
             if (value.Length > maxCellLength) throw new InvalidDataException("Shared string length exceeds the configured limit.");

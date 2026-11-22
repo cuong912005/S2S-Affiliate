@@ -17,6 +17,9 @@ imageTags:
   fraud-worker: ""
   frontend: ""
 imagePullSecrets: []
+imageDigests: {}
+extraVolumes: []
+extraVolumeMounts: []
 rollout:
   revisionHistoryLimit: 5
   terminationGracePeriodSeconds: 60
@@ -68,6 +71,7 @@ migration:
   fraudEnabled: true
   imageRepository: s2s/business-migration
   imageTag: ""
+  imageDigest: ""
   activeDeadlineSeconds: 900
   backoffLimit: 0
   resources:

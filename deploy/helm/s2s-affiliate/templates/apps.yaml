@@ -17,15 +17,19 @@ metadata:
   name: {{ $name }}
   namespace: {{ include "s2s.namespace" $ }}
   annotations:
-    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-wave: {{ default 0 $app.syncWave | quote }}
 spec:
   replicas: {{ $app.replicas }}
   revisionHistoryLimit: {{ $.Values.rollout.revisionHistoryLimit }}
   strategy:
+    {{- if eq (default "RollingUpdate" $app.strategy) "Recreate" }}
+    type: Recreate
+    {{- else }}
     type: RollingUpdate
     rollingUpdate:
       maxUnavailable: {{ $.Values.rollout.maxUnavailable }}
       maxSurge: {{ $.Values.rollout.maxSurge }}
+    {{- end }}
   selector:
     matchLabels:
       app: {{ $name }}
@@ -52,7 +56,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ $app.kind }}
-          image: {{ $.Values.imageRegistry }}/s2s/{{ $name }}:{{ default $.Values.imageTag (index $.Values.imageTags $name) }}
+          image: {{ include "s2s.workloadImage" (dict "root" $ "name" $name) }}
           imagePullPolicy: IfNotPresent
           securityContext:
             {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
@@ -91,6 +95,9 @@ spec:
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
             - {name: logs, mountPath: /app/logs}
+            {{- with $.Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
             {{- if and $app.reconciliationVolume $.Values.reconciliationStorage.enabled }}
             - name: reconciliation-storage
               mountPath: {{ $.Values.config.objectStorageRoot }}
@@ -103,6 +110,9 @@ spec:
           emptyDir: {sizeLimit: 512Mi}
         - name: logs
           emptyDir: {sizeLimit: 256Mi}
+        {{- with $.Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         {{- if and $app.reconciliationVolume $.Values.reconciliationStorage.enabled }}
         - name: reconciliation-storage
           persistentVolumeClaim: {claimName: reconciliation-storage}
