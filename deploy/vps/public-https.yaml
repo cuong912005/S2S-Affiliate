@@ -1,0 +1,53 @@
+# Apply only after certificate/s2s-ip-production is Ready.
+apiVersion: traefik.io/v1alpha1
+kind: TLSStore
+metadata:
+  name: default
+  namespace: s2s-vps
+spec:
+  defaultCertificate:
+    secretName: s2s-ip-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: s2s-public-https
+  namespace: s2s-vps
+spec:
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`103.77.208.178`)
+      kind: Rule
+      services:
+        - name: frontend
+          port: 80
+  tls:
+    secretName: s2s-ip-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: s2s-https-redirect
+  namespace: s2s-vps
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: s2s-public-http
+  namespace: s2s-vps
+spec:
+  entryPoints: [web]
+  routes:
+    - match: Host(`103.77.208.178`)
+      kind: Rule
+      # Let cert-manager's more specific ACME challenge Ingress win.
+      priority: 1
+      middlewares:
+        - name: s2s-https-redirect
+      services:
+        - name: frontend
+          port: 80

@@ -1,0 +1,22 @@
+name: VPS public health
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  https:
+    if: vars.VPS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install requests
+      - name: Verify public HTTP behavior, trust and certificate lifetime
+        env:
+          VPS_PUBLIC_ORIGIN: ${{ vars.VPS_PUBLIC_ORIGIN }}
+        run: python deploy/scripts/vps/manage.py check-public-health --origin "$VPS_PUBLIC_ORIGIN"

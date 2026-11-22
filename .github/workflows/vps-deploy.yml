@@ -30,6 +30,7 @@ jobs:
       actions: read
     env:
       RELEASE_SHA: ${{ github.event.workflow_run.head_sha || inputs.sha }}
+      VPS_PUBLIC_ORIGIN: ${{ vars.VPS_PUBLIC_ORIGIN || 'http://127.0.0.1:18000' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,7 +67,12 @@ jobs:
           for attempt in $(seq 1 90); do
             if ! result=$(printf '%s:%s\n' "$RELEASE_SHA" "$revision" | ssh -T -i "$key" -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known" "$VPS_VERIFY_USER@$VPS_HOST"); then sleep 10; continue; fi
             printf '%s\n' "$result"
-            if python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["ready"] else 1)' <<< "$result"; then exit 0; fi
+            if python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["ready"] else 1)' <<< "$result"; then
+              if [[ "$VPS_PUBLIC_ORIGIN" == https://* ]]; then
+                python deploy/scripts/vps/manage.py http-smoke --origin "$VPS_PUBLIC_ORIGIN"
+              fi
+              exit 0
+            fi
             if python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("terminal_failure") else 1)' <<< "$result"; then exit 1; fi
             sleep 10
           done

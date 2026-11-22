@@ -19,6 +19,7 @@ import shlex
 import socket
 import socketserver
 import select
+import ssl
 import subprocess
 import sys
 import time
@@ -88,6 +89,15 @@ def github_api(path, *, data=None, method=None):
             return json.loads(body) if body else {}
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"GitHub API HTTP {exc.code}") from None
+
+
+def public_origin(value):
+    parsed = urllib.parse.urlsplit(value)
+    if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
+        or parsed.path not in ("", "/") or parsed.scheme not in ("https", "http")
+        or parsed.scheme == "http" and parsed.hostname not in ("127.0.0.1", "localhost", "::1")):
+        raise RuntimeError("Public origin must be HTTPS, or HTTP on loopback")
+    return value.rstrip("/")
 
 
 def root_password(kind="root"):
@@ -212,9 +222,9 @@ def prepare_key():
     key = PRIVATE / "id_ed25519"
     if not key.exists() and not (PRIVATE / "id_ed25519.dpapi").exists():
         private = Ed25519PrivateKey.generate()
-        key.write_bytes(private.private_bytes(serialization.Encoding.PEM,
-                                             serialization.PrivateFormat.OpenSSH,
-                                             serialization.NoEncryption()))
+        private_bytes = private.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH,
+                                               serialization.NoEncryption())
+        (PRIVATE / "id_ed25519.dpapi").write_bytes(windows_dpapi(private_bytes, protect=True))
         public = private.public_key().public_bytes(serialization.Encoding.OpenSSH,
                                                    serialization.PublicFormat.OpenSSH)
         key.with_suffix(".pub").write_bytes(public + b" s2s-vps-setup\n")
@@ -362,6 +372,15 @@ def promote_release(client, sha, branch):
         files[name] = subprocess.run(["git", "show", sha + ":" + name], cwd=ROOT,
                                      capture_output=True, check=True).stdout.decode("utf-8")
     defaults = yaml.safe_load(files["deploy/helm/s2s-affiliate/values.yaml"])
+    origin = os.environ.get("VPS_PUBLIC_ORIGIN")
+    if not origin:
+        try:
+            origin = github_api(f"repos/{REPOSITORY}/actions/variables/VPS_PUBLIC_ORIGIN")["value"]
+        except RuntimeError as error:
+            if str(error) != "GitHub API HTTP 404":
+                raise
+            origin = "http://127.0.0.1:18000"
+    origin = public_origin(origin)
     fields = registry_credential()
     username = fields.get("username") or REPOSITORY.split("/")[0]
     names = [*defaults["workloads"], "business-migration"]
@@ -384,10 +403,11 @@ def promote_release(client, sha, branch):
                "imageTags": {name: sha for name in defaults["workloads"]},
                "imageDigests": {name: digests[name] for name in defaults["workloads"]},
                "migration": {"imageTag": sha, "imageDigest": digests["business-migration"]},
-               "config": {"trackingBaseUrl": "http://127.0.0.1:18000/tracking/click"},
-               "oauth": {"google": {"publicBaseUrl": "http://127.0.0.1:18000", "frontendBaseUrl": "http://127.0.0.1:18000"}}}
+               "config": {"trackingBaseUrl": origin + "/tracking/click"},
+               "oauth": {"google": {"publicBaseUrl": origin, "frontendBaseUrl": origin}}}
     files["deploy/helm/s2s-affiliate/values-gitops.yaml"] = yaml.safe_dump(release, sort_keys=False)
-    manifest = {"applicationSha": sha, "imageDigests": digests, "access": "SSH tunnel until a public domain is configured"}
+    manifest = {"applicationSha": sha, "imageDigests": digests, "publicOrigin": origin,
+                "access": "public HTTPS" if origin.startswith("https://") else "encrypted SSH tunnel"}
     files["deploy/helm/s2s-affiliate/release-manifest.json"] = json.dumps(manifest, indent=2) + "\n"
     try:
         current = github_api(f"repos/{REPOSITORY}/git/ref/heads/gitops-vps")["object"]["sha"]
@@ -627,9 +647,9 @@ def bootstrap_topics(client):
     print(out, end="")
 
 
-def http_smoke():
+def http_smoke(origin="http://127.0.0.1:18000"):
     import requests
-    origin = "http://127.0.0.1:18000"
+    origin = public_origin(origin)
     response = requests.get(origin + "/", timeout=15)
     asset = re.search(r'src="([^"]+\.js)"', response.text)
     checks = {"frontend": response.status_code == 200,
@@ -641,13 +661,29 @@ def http_smoke():
         raise RuntimeError("HTTP smoke failed")
 
 
-def fetch_captcha():
+def check_public_health(origin):
+    origin = public_origin(origin)
+    parsed = urllib.parse.urlsplit(origin)
+    if parsed.scheme != "https":
+        raise RuntimeError("Public health check requires HTTPS")
+    http_smoke(origin)
+    with socket.create_connection((parsed.hostname, parsed.port or 443), timeout=15) as connection:
+        with ssl.create_default_context().wrap_socket(connection, server_hostname=parsed.hostname) as tls:
+            certificate = tls.getpeercert()
+    hours = (ssl.cert_time_to_seconds(certificate["notAfter"]) - time.time()) / 3600
+    print(json.dumps({"public_https": True, "certificate_hours_remaining": round(hours, 1)}))
+    if hours < 24:
+        raise RuntimeError("Certificate renewal needs attention: less than 24 hours remain")
+
+
+def fetch_captcha(origin="http://127.0.0.1:18000"):
     import requests
-    response = requests.get("http://127.0.0.1:18000/management/api/v1/auth/captcha", timeout=15)
+    origin = public_origin(origin)
+    response = requests.get(origin + "/management/api/v1/auth/captcha", timeout=15)
     response.raise_for_status()
     data = response.json()["data"]
     REPORTS.mkdir(parents=True, exist_ok=True)
-    (REPORTS / "captcha-state.json").write_text(json.dumps({"captchaId": data["captchaId"]}), encoding="utf-8")
+    (REPORTS / "captcha-state.json").write_text(json.dumps({"captchaId": data["captchaId"], "origin": origin}), encoding="utf-8")
     (REPORTS / "captcha.png").write_bytes(base64.b64decode(data["imageDataUrl"].split(",", 1)[1]))
     print(json.dumps({"captcha_image": str(REPORTS / "captcha.png")}))
 
@@ -658,7 +694,7 @@ def login_check(answer):
         raise RuntimeError("A six-character CAPTCHA answer is required")
     account = json.loads(windows_dpapi((PRIVATE / "application-admin.dpapi").read_bytes()))
     challenge = json.loads((REPORTS / "captcha-state.json").read_text())
-    origin = "http://127.0.0.1:18000"
+    origin = public_origin(challenge.pop("origin", "http://127.0.0.1:18000"))
     response = requests.post(origin + "/management/api/v1/auth/login",
                              json={"email": account["email"], "password": account["password"],
                                    **challenge, "captchaAnswer": answer}, timeout=20)
@@ -709,13 +745,14 @@ def inspect_github(branch="main", workflow="ci.yml"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("inspect", "prepare-credential", "prepare-key", "secure-local-key", "install-key", "bootstrap-registry", "bootstrap-topics", "bootstrap-backup", "backup-and-verify", "bootstrap-verifier", "enable-deploy", "http-smoke", "fetch-captcha", "login-check", "open-tunnel", "configure-web-forward", "fetch-admin", "inspect-registry-access", "bootstrap-git-access", "promote-release", "promote-gitops", "inspect-github", "inspect-ci-log", "run", "upload"))
+    parser.add_argument("action", choices=("inspect", "prepare-credential", "prepare-key", "secure-local-key", "install-key", "bootstrap-registry", "bootstrap-topics", "bootstrap-backup", "backup-and-verify", "bootstrap-verifier", "enable-deploy", "configure-public-origin", "check-public-health", "dispatch-health", "http-smoke", "fetch-captcha", "login-check", "open-tunnel", "configure-web-forward", "fetch-admin", "inspect-registry-access", "bootstrap-git-access", "promote-release", "promote-gitops", "inspect-github", "inspect-ci-log", "run", "upload"))
     parser.add_argument("--port", type=int, default=22)
     parser.add_argument("--branch", default="main")
     parser.add_argument("--workflow", default="ci.yml")
     parser.add_argument("--interactive", action="store_true")
     parser.add_argument("--run-id", type=int)
     parser.add_argument("--sha")
+    parser.add_argument("--origin", default="http://127.0.0.1:18000")
     parser.add_argument("--captcha-answer")
     parser.add_argument("--file", type=Path)
     parser.add_argument("--destination")
@@ -752,10 +789,28 @@ def main():
     if args.action == "promote-gitops":
         promote_release(None, args.sha, args.branch)
         return
+    if args.action == "check-public-health":
+        check_public_health(args.origin)
+        return
+    if args.action == "dispatch-health":
+        github_api(f"repos/{REPOSITORY}/actions/workflows/vps-health.yml/dispatches", data={"ref": "main"})
+        print(json.dumps({"health_workflow_dispatched": True}))
+        return
     if args.action in ("http-smoke", "fetch-captcha", "login-check"):
-        if args.action == "http-smoke": http_smoke()
-        elif args.action == "fetch-captcha": fetch_captcha()
+        if args.action == "http-smoke": http_smoke(args.origin)
+        elif args.action == "fetch-captcha": fetch_captcha(args.origin)
         else: login_check(args.captcha_answer)
+        return
+    if args.action == "configure-public-origin":
+        origin = public_origin(args.origin)
+        path = f"repos/{REPOSITORY}/actions/variables/VPS_PUBLIC_ORIGIN"
+        try:
+            github_api(path, data={"name": "VPS_PUBLIC_ORIGIN", "value": origin}, method="PATCH")
+        except RuntimeError as error:
+            if str(error) != "GitHub API HTTP 404":
+                raise
+            github_api(f"repos/{REPOSITORY}/actions/variables", data={"name": "VPS_PUBLIC_ORIGIN", "value": origin})
+        print(json.dumps({"public_origin": origin}))
         return
     if args.action == "enable-deploy":
         github_api(f"repos/{REPOSITORY}/actions/variables/VPS_DEPLOY_ENABLED",

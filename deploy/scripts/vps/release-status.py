@@ -58,4 +58,5 @@ print(json.dumps({"ready": ready, "requested_sha": requested,
                   "sync": application.get("sync", {}).get("status"), "health": application.get("health", {}).get("status"),
                   "phase": operation.get("phase"), "application_count": len(selected), "not_ready": not_ready,
                   "release_matches": matching, "revision_matches": revision_matches,
-                  "terminal_failure": operation.get("phase") in ("Failed", "Error")}))
+                  "terminal_failure": (not expected_revision or operation.get("syncResult", {}).get("revision") == expected_revision)
+                  and operation.get("phase") in ("Failed", "Error")}))
