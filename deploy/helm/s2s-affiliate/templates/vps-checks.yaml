@@ -1,0 +1,86 @@
+{{- if .Values.vpsChecks.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vps-release-checks
+  namespace: {{ include "s2s.namespace" . }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-30"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+data:
+  topics.py: |
+{{ .Files.Get "files/vps-topics.py" | indent 4 }}
+  smoke.py: |
+{{ .Files.Get "files/vps-smoke.py" | indent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vps-release-checks
+  namespace: {{ include "s2s.namespace" . }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-20"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+automountServiceAccountToken: false
+{{- range $phase := list "topics" "smoke" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vps-{{ $phase }}
+  namespace: {{ include "s2s.namespace" $ }}
+  annotations:
+    argocd.argoproj.io/hook: {{ ternary "PreSync" "PostSync" (eq $phase "topics") }}
+    argocd.argoproj.io/sync-wave: {{ ternary "-15" "20" (eq $phase "topics") | quote }}
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels: {app: vps-{{ $phase }}}
+    spec:
+      serviceAccountName: vps-release-checks
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      imagePullSecrets:
+        {{- toYaml $.Values.imagePullSecrets | nindent 8 }}
+      containers:
+        - name: checks
+          image: {{ include "s2s.workloadImage" (dict "root" $ "name" "fraud-api") }}
+          command: [python, /scripts/{{ $phase }}.py]
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 384Mi}
+          env:
+            - {name: RELEASE_SHA, value: {{ $.Values.imageTag | quote }}}
+            - {name: RELEASE_TOPICS, value: {{ toJson $.Values.vpsChecks.topics | quote }}}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: {{ $.Values.config.kafkaBootstrapServers | quote }}}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: {{ $.Values.config.pythonKafkaSecurityProtocol | quote }}}
+            - {name: KAFKA_SASL_MECHANISM, value: {{ $.Values.config.pythonKafkaSaslMechanism | quote }}}
+            - {name: KAFKA_SSL_CA_LOCATION, value: /app/kafka-tls/ca.crt}
+          envFrom:
+            - secretRef: {name: {{ $.Values.secrets.kafka.name }}}
+            {{- if eq $phase "smoke" }}
+            - secretRef: {name: {{ $.Values.secrets.core.name }}}
+            - secretRef: {name: {{ $.Values.secrets.fraud.name }}}
+            {{- end }}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: ca, mountPath: /app/kafka-tls, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: scripts
+          configMap: {name: vps-release-checks}
+        - name: ca
+          secret: {secretName: s2s-kafka-ca}
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+{{- end }}
+{{- end }}

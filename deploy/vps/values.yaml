@@ -35,11 +35,46 @@ extraVolumeMounts:
   - {name: kafka-tls, mountPath: /app/kafka-tls, readOnly: true}
 reconciliationStorage:
   enabled: true
+  syncWave: 2
   size: 3Gi
   storageClassName: local-path-retain
   accessModes: [ReadWriteOnce]
 networkPolicy:
   enabled: true
+vpsChecks:
+  enabled: true
+  topics:
+    - click.received
+    - conversion.created
+    - conversion.approved
+    - conversion.rejected
+    - conversion.fraud
+    - conversion.cancelled
+    - conversion.refunded
+    - conversion.adjusted
+    - conversion.paid
+    - conversion.reopened
+    - fraud.review.resolved.v1
+    - fraud.review.applied.v1
+    - fraud.evaluated
+    - fraud.rule.published
+    - fraud.model.activated
+    - fraud.policy.activated
+    - fraud.retry
+    - fraud.dead-letter
+    - reconciliation.read.requested
+    - reconciliation.read.completed
+    - reconciliation.compare.requested
+    - reconciliation.export.requested
+    - reconciliation.completed
+    - reconciliation.failed
+    - reconciliation.dead-letter
+    - invoice.generate.requested
+    - report.export.requested
+    - report.export.retry
+    - report.export.dead-letter
+    - notification.requested
+    - notification.dead-letter
 ingress:
   enabled: false
   className: traefik
