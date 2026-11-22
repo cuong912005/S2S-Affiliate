@@ -1,4 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -207,6 +208,7 @@ public sealed class GoogleOAuthTests : PartnerApiFixture
                 issuer: Invalid == "issuer" ? "https://attacker.invalid" : "https://accounts.google.com",
                 audience: Invalid == "audience" ? "other-client" : ClientId,
                 claims: [new("sub", Subject), new("email", Email),
+                    new(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64),
                     new("email_verified", Invalid == "email" ? "false" : "true", ClaimValueTypes.Boolean),
                     new("nonce", Invalid == "nonce" ? "wrong-nonce" : Nonce)],
                 notBefore: DateTime.UtcNow.AddSeconds(-5), expires: DateTime.UtcNow.AddMinutes(5),

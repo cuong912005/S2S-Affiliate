@@ -229,10 +229,33 @@ def inspect_ci_log(run_id):
             lines = archive.read(name).decode("utf-8", "replace").splitlines()
             selected = set()
             for index, line in enumerate(lines):
-                if re.search(r"\bFailed\b|\[FAIL\]|Error Message:|Expected:|Actual:|error [A-Z]{2,}[0-9]+", line):
+                if re.search(r"  Failed [A-Z]|\[FAIL\]|Error Message:|Expected:|Actual:|error [A-Z]{2,}[0-9]+", line):
                     selected.update(range(max(0, index - 1), min(len(lines), index + 12)))
             findings.append({"step": name, "failures": [lines[index] for index in sorted(selected)][:200]})
     print(json.dumps({"run_id": run_id, "findings": findings}))
+
+
+def bootstrap_registry(client):
+    import requests
+    fields = github_credential()
+    username = fields.get("username") or REPOSITORY.split("/")[0]
+    response = requests.get("https://ghcr.io/token",
+                            params={"service": "ghcr.io", "scope": "repository:cuong912005/s2s/frontend:pull"},
+                            auth=(username, fields["password"]), timeout=30)
+    if response.status_code != 200 or not response.json().get("token"):
+        raise RuntimeError("Existing credential cannot authenticate to GHCR")
+    status, existing, _ = remote(client, "k3s kubectl -n s2s-vps get secret s2s-ghcr --ignore-not-found -o name")
+    if status:
+        raise RuntimeError("Could not check registry secret")
+    if not existing.strip():
+        auth = base64.b64encode((username + ":" + fields["password"]).encode()).decode()
+        document = {"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "s2s-ghcr", "namespace": "s2s-vps"},
+                    "type": "kubernetes.io/dockerconfigjson",
+                    "stringData": {".dockerconfigjson": json.dumps({"auths": {"ghcr.io": {"auth": auth}}})}}
+        status, _, _ = remote(client, "k3s kubectl create -f -", data=json.dumps(document))
+        if status:
+            raise RuntimeError("Registry secret creation failed")
+    print(json.dumps({"private_registry_authentication": True, "token_printed": False}))
 
 
 def inspect_github(branch="main"):
@@ -267,7 +290,7 @@ def inspect_github(branch="main"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("inspect", "prepare-credential", "prepare-key", "install-key", "inspect-github", "inspect-ci-log", "run", "upload"))
+    parser.add_argument("action", choices=("inspect", "prepare-credential", "prepare-key", "install-key", "bootstrap-registry", "inspect-github", "inspect-ci-log", "run", "upload"))
     parser.add_argument("--port", type=int, default=22)
     parser.add_argument("--branch", default="main")
     parser.add_argument("--interactive", action="store_true")
@@ -304,6 +327,8 @@ def main():
             inspect(client)
         elif args.action == "install-key":
             install_key(client)
+        elif args.action == "bootstrap-registry":
+            bootstrap_registry(client)
         elif args.action == "upload":
             if not args.file or not args.destination or not args.destination.startswith("/opt/s2s/"):
                 raise RuntimeError("Uploads must specify a file and a destination inside /opt/s2s/")

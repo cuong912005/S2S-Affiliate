@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: s2s-vps
+  namespace: argocd
+spec:
+  sourceRepos: [ssh://git@github.com/cuong912005/S2S-Affiliate.git]
+  destinations:
+    - namespace: s2s-vps
+      server: https://kubernetes.default.svc
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: s2s-affiliate-vps
+  namespace: argocd
+spec:
+  project: s2s-vps
+  source:
+    repoURL: ssh://git@github.com/cuong912005/S2S-Affiliate.git
+    targetRevision: gitops-vps
+    path: deploy/helm/s2s-affiliate
+    helm:
+      releaseName: s2s
+      valueFiles:
+        - ../../vps/values.yaml
+        - values-gitops.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: s2s-vps
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - FailOnSharedResource=true
+    retry:
+      limit: 2
+      backoff: {duration: 15s, factor: 2, maxDuration: 1m}
