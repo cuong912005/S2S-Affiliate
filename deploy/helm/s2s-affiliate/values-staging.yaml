@@ -1,0 +1,15 @@
+environment: staging
+imageTag: REPLACE_WITH_RELEASE_SHA
+config:
+  llmEnabled: false
+networkPolicy:
+  enabled: true
+workloads:
+  frontend: {replicas: 1}
+  gateway: {replicas: 1}
+  core-tracking-api: {replicas: 1}
+  core-postback-api: {replicas: 1}
+  core-management-api: {replicas: 1}
+  core-dashboard-api: {replicas: 1}
+  notification-api: {replicas: 1}
+  fraud-api: {replicas: 1}

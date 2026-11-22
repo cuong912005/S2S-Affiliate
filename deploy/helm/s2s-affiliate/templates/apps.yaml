@@ -1,0 +1,142 @@
+{{- range $name, $app := .Values.workloads }}
+{{- if ne ($app.enabled | toString) "false" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "s2s.namespace" $ }}
+  {{- with $app.serviceAccountAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "s2s.namespace" $ }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ default 0 $app.syncWave | quote }}
+spec:
+  replicas: {{ $app.replicas }}
+  revisionHistoryLimit: {{ $.Values.rollout.revisionHistoryLimit }}
+  strategy:
+    {{- if eq (default "RollingUpdate" $app.strategy) "Recreate" }}
+    type: Recreate
+    {{- else }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: {{ $.Values.rollout.maxUnavailable }}
+      maxSurge: {{ $.Values.rollout.maxSurge }}
+    {{- end }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}
+        {{- if and $app.port (eq $app.kind "worker") }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ $app.port | quote }}
+        prometheus.io/path: /metrics
+        {{- end }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ $.Values.rollout.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $app.kind }}
+          image: {{ include "s2s.workloadImage" (dict "root" $ "name" $name) }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $.Values.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml (default $.Values.defaultResources $app.resources) | nindent 12 }}
+          {{- if $app.port }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port }}
+          {{- end }}
+          {{- if $app.healthPath }}
+          startupProbe:
+            httpGet: {path: {{ $app.healthPath }}, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: {{ $app.healthPath }}, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          {{- end }}
+          envFrom:
+            - configMapRef: {name: s2s-config}
+            {{- if and (eq $name "core-management-api") $.Values.oauth.google.enabled }}
+            - secretRef: {name: {{ $.Values.oauth.google.secretName }}}
+            {{- end }}
+            {{- range $group := $app.secretGroups }}
+            - secretRef: {name: {{ (index $.Values.secrets $group).name }}}
+            {{- end }}
+            {{- if and $.Values.storage.enabled (eq $.Values.storage.backend "minio") (hasPrefix "fraud-" $name) }}
+            - secretRef: {name: {{ $.Values.secrets.storage.name }}}
+            {{- end }}
+          {{- with $app.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: logs, mountPath: /app/logs}
+            {{- with $.Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+            {{- if and $app.reconciliationVolume $.Values.reconciliationStorage.enabled }}
+            - name: reconciliation-storage
+              mountPath: {{ $.Values.config.objectStorageRoot }}
+            {{- end }}
+            {{- if $.Values.databaseCa.configMapName }}
+            - {name: database-ca, mountPath: /app/certs, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 512Mi}
+        - name: logs
+          emptyDir: {sizeLimit: 256Mi}
+        {{- with $.Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- if and $app.reconciliationVolume $.Values.reconciliationStorage.enabled }}
+        - name: reconciliation-storage
+          persistentVolumeClaim: {claimName: reconciliation-storage}
+        {{- end }}
+        {{- if $.Values.databaseCa.configMapName }}
+        - name: database-ca
+          configMap:
+            name: {{ $.Values.databaseCa.configMapName }}
+            items:
+              - key: {{ $.Values.databaseCa.key }}
+                path: global-bundle.pem
+        {{- end }}
+---
+{{- if eq $app.kind "api" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ include "s2s.namespace" $ }}
+spec:
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+{{- end }}
+{{- end }}
+{{- end }}

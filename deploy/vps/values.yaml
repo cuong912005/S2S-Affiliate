@@ -1,0 +1,84 @@
+# VPS overlay. Supply a tested release overlay and the real public origin.
+environment: production
+namespace: s2s-vps
+imageTag: ""
+imagePullSecrets: [{name: s2s-ghcr}]
+config:
+  kafkaBootstrapServers: kafka:9092
+  kafkaSecurityProtocol: SaslSsl
+  kafkaSaslMechanism: ScramSha512
+  pythonKafkaSecurityProtocol: SASL_SSL
+  pythonKafkaSaslMechanism: SCRAM-SHA-512
+  trackingBaseUrl: https://REPLACE_WITH_PUBLIC_DOMAIN/tracking/click
+  reconciliationRetentionDays: 30
+  llmEnabled: false
+  extra:
+    Kafka__SslCaLocation: /app/kafka-tls/ca.crt
+    KAFKA_SSL_CA_LOCATION: /app/kafka-tls/ca.crt
+oauth:
+  google:
+    enabled: false
+    publicBaseUrl: https://REPLACE_WITH_PUBLIC_DOMAIN
+    frontendBaseUrl: https://REPLACE_WITH_PUBLIC_DOMAIN
+storage:
+  enabled: true
+  backend: minio
+  endpoint: minio:9000
+  secure: false
+  rawBucket: fraud-raw
+databaseCa:
+  configMapName: ""
+extraVolumes:
+  - name: kafka-tls
+    secret: {secretName: s2s-kafka-ca, defaultMode: 0444}
+extraVolumeMounts:
+  - {name: kafka-tls, mountPath: /app/kafka-tls, readOnly: true}
+reconciliationStorage:
+  enabled: true
+  size: 3Gi
+  storageClassName: local-path-retain
+  accessModes: [ReadWriteOnce]
+networkPolicy:
+  enabled: true
+ingress:
+  enabled: false
+  className: traefik
+  host: ""
+rollout:
+  revisionHistoryLimit: 3
+  maxUnavailable: 0
+  maxSurge: 1
+defaultResources:
+  requests: {cpu: 50m, memory: 128Mi}
+  limits: {cpu: "1", memory: 512Mi}
+workloads:
+  # One API at a time becomes eligible for an extra rollout Pod.
+  core-tracking-api: {replicas: 1, syncWave: 0}
+  core-postback-api: {replicas: 1, syncWave: 1}
+  core-management-api: {replicas: 1, syncWave: 2}
+  core-dashboard-api: {replicas: 1, syncWave: 3}
+  notification-api: {replicas: 1, syncWave: 4}
+  fraud-api:
+    replicas: 1
+    syncWave: 5
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 1Gi}
+  core-report-worker: {replicas: 1, strategy: Recreate, syncWave: 6}
+  core-import-worker: {replicas: 1, strategy: Recreate, syncWave: 7}
+  core-export-worker: {replicas: 1, strategy: Recreate, syncWave: 8}
+  core-reconciliation-worker: {replicas: 1, strategy: Recreate, syncWave: 9}
+  fraud-worker:
+    replicas: 1
+    strategy: Recreate
+    syncWave: 10
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 1Gi}
+  gateway: {replicas: 1, syncWave: 11}
+  frontend:
+    replicas: 1
+    syncWave: 12
+    resources:
+      requests: {cpu: 25m, memory: 32Mi}
+      limits: {cpu: 500m, memory: 128Mi}

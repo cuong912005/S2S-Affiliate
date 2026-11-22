@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: s2s-config
+  namespace: {{ include "s2s.namespace" . }}
+data:
+  ASPNETCORE_ENVIRONMENT: Production
+  DOTNET_ENVIRONMENT: Production
+  ASPNETCORE_URLS: http://+:8080
+  Kafka__BootstrapServers: {{ .Values.config.kafkaBootstrapServers | quote }}
+  Kafka__SecurityProtocol: {{ .Values.config.kafkaSecurityProtocol | quote }}
+  Kafka__SaslMechanism: {{ .Values.config.kafkaSaslMechanism | quote }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.config.kafkaBootstrapServers | quote }}
+  KAFKA_SECURITY_PROTOCOL: {{ .Values.config.pythonKafkaSecurityProtocol | quote }}
+  KAFKA_SASL_MECHANISM: {{ .Values.config.pythonKafkaSaslMechanism | quote }}
+  Tracking__BaseUrl: {{ .Values.config.trackingBaseUrl | quote }}
+  Jwt__Issuer: {{ .Values.config.jwtIssuer | quote }}
+  Jwt__Audience: {{ .Values.config.jwtAudience | quote }}
+  OAuth__Google__Enabled: {{ .Values.oauth.google.enabled | quote }}
+  OAuth__Google__ClientId: {{ .Values.oauth.google.clientId | quote }}
+  OAuth__Google__PublicBaseUrl: {{ .Values.oauth.google.publicBaseUrl | quote }}
+  OAuth__Google__FrontendBaseUrl: {{ .Values.oauth.google.frontendBaseUrl | quote }}
+  AUTH_MANAGEMENT_URL: "http://core-management-api"
+  ObjectStorage__Root: {{ .Values.config.objectStorageRoot | quote }}
+  Metrics__Url: http://+:9091/
+  METRICS_PORT: "9091"
+  Reconciliation__RetentionDays: {{ .Values.config.reconciliationRetentionDays | quote }}
+  Reconciliation__LeaseTimeoutMinutes: {{ .Values.config.reconciliationLeaseTimeoutMinutes | quote }}
+  LLM_ENABLED: {{ .Values.config.llmEnabled | quote }}
+  FRAUD_REQUIRE_DATABASE: "true"
+  S3_BACKEND: {{ .Values.storage.backend | quote }}
+  AWS_REGION: {{ .Values.storage.region | quote }}
+  AWS_DEFAULT_REGION: {{ .Values.storage.region | quote }}
+  AWS_EC2_METADATA_DISABLED: "true"
+  FRAUD_STORAGE_ENABLED: {{ .Values.storage.enabled | quote }}
+  MINIO_ENDPOINT: {{ .Values.storage.endpoint | quote }}
+  MINIO_SECURE: {{ .Values.storage.secure | quote }}
+  FRAUD_RAW_BUCKET: {{ .Values.storage.rawBucket | quote }}
+  Gateway__ManagementUrl: http://core-management-api
+  Gateway__DashboardUrl: http://core-dashboard-api
+  Gateway__TrackingUrl: http://core-tracking-api
+  Gateway__PostbackUrl: http://core-postback-api
+  Gateway__FraudUrl: http://fraud-api
+  Gateway__NotificationUrl: http://notification-api
+  {{- with .Values.config.extra }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}

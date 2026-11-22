@@ -1,0 +1,20 @@
+{
+  "applicationSha": "80956471744fe5ed4cbc02fb4b54e00f86ddf64b",
+  "imageDigests": {
+    "frontend": "sha256:8feae8fc84253b700889094e8a83c4398a1615bd5f32652af41fd8893622ca8c",
+    "gateway": "sha256:1b881e92884e053f6e67866fdc34478e88e6f90f6d45d30a7b9d89876a5e5761",
+    "core-tracking-api": "sha256:c43036392e753fc111a61c7808cc514f638b1e56ba8de4dfa86d7a14819da45e",
+    "core-postback-api": "sha256:c40811497e76b65e62ee18ac1521327753ceed822c3d182cea602a4e3da40f4a",
+    "core-management-api": "sha256:8f00ad3bb22f4dd74e3c40a37c4dc0b8a9af9376682d6205f013e4ec32607211",
+    "core-dashboard-api": "sha256:14a345c43b9b5795bb9ea62e09740233505ead26fea086f70e248301565f31cc",
+    "notification-api": "sha256:d87d16185e3a414f73077f4fac78eb68a6137570f7ab57e11282bc1f47f8368e",
+    "fraud-api": "sha256:3e268ee5c438c2e4c02c15ddd331edc8244749522442fdd90963e54ce6bb3ce3",
+    "core-report-worker": "sha256:0a5305fb81d619a3f04c014315c83184846f60d9c1fb1ae21ea71dd3cf71dff3",
+    "core-import-worker": "sha256:3d18593485d5002a00bfaf7b81932a9e6bdacb9d58b3e7800f72bc88ca879ce0",
+    "core-export-worker": "sha256:74c896099af7fb6ea20e9a0eb23cc99460753f7013512c903c7f6303532b5745",
+    "core-reconciliation-worker": "sha256:50a11a7109773f88c6785bcf636069de4f03bf340080b3c4e7019a5de3addfb6",
+    "fraud-worker": "sha256:059a8e225ce4c021584fc3bd546b1fc023ab8ce87be7aac0c6b575f7d039ed7b",
+    "business-migration": "sha256:5017fd3e13ebf94c5b44d70856539b7fc60b008bdd586a570e1a7a72c7460694"
+  },
+  "access": "SSH tunnel until a public domain is configured"
+}
