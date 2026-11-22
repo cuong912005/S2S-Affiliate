@@ -1,0 +1,73 @@
+name: Deploy tested release to VPS
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full SHA of a successful CI release
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: vps-release
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: >-
+      vars.VPS_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+      actions: read
+    env:
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || inputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install 'PyYAML>=6,<7' requests
+      - name: Back up, promote tested digests and verify Argo rollout
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AUTOMATIC_RELEASE: ${{ github.event_name == 'workflow_run' }}
+          VPS_VERIFY_SSH_KEY: ${{ secrets.VPS_VERIFY_SSH_KEY }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_VERIFY_USER: ${{ vars.VPS_VERIFY_USER }}
+          VPS_KNOWN_HOSTS: ${{ vars.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          if [ "$AUTOMATIC_RELEASE" = true ] && [ "$(git rev-parse origin/main)" != "$RELEASE_SHA" ]; then
+            echo 'Skipping superseded release'
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/vps-verify-key"
+          known="$RUNNER_TEMP/vps-known-hosts"
+          trap 'rm -f "$key" "$known"' EXIT
+          printf '%s\n' "$VPS_VERIFY_SSH_KEY" > "$key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$known"
+          result=$(printf 'backup:%s\n' "$RELEASE_SHA" | ssh -T -i "$key" -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known" "$VPS_VERIFY_USER@$VPS_HOST")
+          python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["backup_ok"] else 1)' <<< "$result"
+          promotion=$(python deploy/scripts/vps/manage.py promote-gitops --sha "$RELEASE_SHA" --branch main)
+          printf '%s\n' "$promotion"
+          revision=$(python -c 'import json,sys; print(json.load(sys.stdin)["gitops_commit"])' <<< "$promotion")
+          for attempt in $(seq 1 90); do
+            if ! result=$(printf '%s:%s\n' "$RELEASE_SHA" "$revision" | ssh -T -i "$key" -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known" "$VPS_VERIFY_USER@$VPS_HOST"); then sleep 10; continue; fi
+            printf '%s\n' "$result"
+            if python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin)["ready"] else 1)' <<< "$result"; then exit 0; fi
+            if python -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("terminal_failure") else 1)' <<< "$result"; then exit 1; fi
+            sleep 10
+          done
+          exit 1

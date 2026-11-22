@@ -18,6 +18,7 @@ metadata:
   namespace: {{ include "s2s.namespace" $ }}
   annotations:
     argocd.argoproj.io/sync-wave: {{ default 0 $app.syncWave | quote }}
+    s2s.application-sha: {{ $.Values.imageTag | quote }}
 spec:
   replicas: {{ $app.replicas }}
   revisionHistoryLimit: {{ $.Values.rollout.revisionHistoryLimit }}

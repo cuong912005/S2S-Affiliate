@@ -1,0 +1,19 @@
+{
+  "apiVersion": "v1",
+  "kind": "Pod",
+  "metadata": {"name": "s2s-storage-initializer", "namespace": "s2s-vps", "labels": {"purpose": "storage-bootstrap"}},
+  "spec": {
+    "restartPolicy": "Never",
+    "automountServiceAccountToken": false,
+    "securityContext": {"runAsNonRoot": true, "runAsUser": 10001, "runAsGroup": 10001, "fsGroup": 10001},
+    "containers": [{
+      "name": "initialize",
+      "image": "redis:7-alpine",
+      "command": ["sh", "-c", "test -d /data && touch /data/.s2s-initialized"],
+      "resources": {"requests": {"cpu": "5m", "memory": "16Mi"}, "limits": {"cpu": "100m", "memory": "32Mi"}},
+      "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}},
+      "volumeMounts": [{"name": "data", "mountPath": "/data"}]
+    }],
+    "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "reconciliation-storage"}}]
+  }
+}

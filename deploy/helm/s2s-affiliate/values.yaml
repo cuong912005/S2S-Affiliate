@@ -20,6 +20,9 @@ imagePullSecrets: []
 imageDigests: {}
 extraVolumes: []
 extraVolumeMounts: []
+vpsChecks:
+  enabled: false
+  topics: []
 rollout:
   revisionHistoryLimit: 5
   terminationGracePeriodSeconds: 60

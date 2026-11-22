@@ -46,6 +46,10 @@ def test_vps_uses_single_replicas_ordered_rollout_and_retained_local_storage():
     pvc = next(document for document in documents if document["kind"] == "PersistentVolumeClaim")
     assert pvc["spec"]["accessModes"] == ["ReadWriteOnce"]
     assert pvc["spec"]["storageClassName"] == "local-path-retain"
+    consumers = [app for app in apps if any(volume.get("persistentVolumeClaim", {}).get("claimName") == "reconciliation-storage"
+                 for volume in app["spec"]["template"]["spec"]["volumes"])]
+    first_consumer_wave = min(int(app["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"]) for app in consumers)
+    assert int(pvc["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"]) == first_consumer_wave
     assert all(document["spec"]["type"] == "ClusterIP" if "type" in document["spec"] else True
                for document in documents if document["kind"] == "Service")
 
@@ -57,7 +61,7 @@ def test_digest_selects_exact_workload_and_migration_artifacts():
     gateway = next(document for document in documents
                    if document["kind"] == "Deployment" and document["metadata"]["name"] == "gateway")
     assert gateway["spec"]["template"]["spec"]["containers"][0]["image"].endswith("/gateway@" + digest)
-    jobs = [document for document in documents if document["kind"] == "Job"]
+    jobs = [document for document in documents if document["kind"] == "Job" and document["metadata"]["name"] in ("business-migration", "fraud-migration")]
     assert len(jobs) == 2
     assert all(job["spec"]["template"]["spec"]["containers"][0]["image"].endswith("@" + digest)
                for job in jobs)
@@ -68,3 +72,19 @@ def test_production_guard_is_preserved_and_invalid_digest_is_rejected():
     assert "requires Kafka SASL_SSL" in render("--set-string", "config.pythonKafkaSecurityProtocol=PLAINTEXT",
                                               expect_success=False)
     assert "production requires immutable" in render("--set-string", "imageTag=latest", expect_success=False)
+
+
+def test_kafka_preparation_precedes_migrations_and_cdc_smoke_gates_sync_success():
+    import re
+    documents = render()
+    jobs = {document["metadata"]["name"]: document for document in documents if document["kind"] == "Job"}
+    assert jobs["vps-topics"]["metadata"]["annotations"]["argocd.argoproj.io/hook"] == "PreSync"
+    topic_wave = int(jobs["vps-topics"]["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"])
+    migration_wave = int(jobs["business-migration"]["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"])
+    assert topic_wave < migration_wave
+    assert jobs["vps-smoke"]["metadata"]["annotations"]["argocd.argoproj.io/hook"] == "PostSync"
+    assert not jobs["vps-smoke"]["spec"]["template"]["spec"]["automountServiceAccountToken"]
+    values = yaml.safe_load((ROOT / "deploy/vps/values.yaml").read_text())
+    topics = re.findall(r'public const string \w+ = "([^"]+)"',
+                        (ROOT / "src/Shared/S2S.SharedKernel/Events/KafkaTopics.cs").read_text())
+    assert set(topics) <= set(values["vpsChecks"]["topics"])

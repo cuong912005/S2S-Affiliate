@@ -6,6 +6,8 @@ metadata:
   namespace: {{ include "s2s.namespace" . }}
   annotations:
     helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: {{ default 0 .Values.reconciliationStorage.syncWave | quote }}
 spec:
   accessModes:
     {{- toYaml .Values.reconciliationStorage.accessModes | nindent 4 }}
