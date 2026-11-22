@@ -66,6 +66,7 @@ const statusColor: Record<UserStatus, string> = {
   Deleted: 'default',
 }
 
+// Đổi vai trò và khóa tài khoản có quyền riêng vì các thao tác này ảnh hưởng phiên truy cập hiện tại.
 export function UsersPage() {
   const [form] = Form.useForm<UserFormValue>()
   const { message } = App.useApp()

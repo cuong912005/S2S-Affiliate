@@ -28,6 +28,7 @@ class FraudEvaluator:
         self._policy_engine = policy_engine or DecisionPolicyEngine()
         self._engine_lock = Lock()
 
+    # Kết hợp rule, model và policy trước khi thêm LLM để quyết định vẫn theo chế độ triển khai đã chọn.
     def evaluate(self, request: FraudEvaluationRequest) -> FraudEvaluationResponse:
         rule_engine = self._get_rule_engine()
         rule_result = rule_engine.evaluate(request)
@@ -72,6 +73,7 @@ class FraudEvaluator:
 
         return _merge_results(combined, llm_result)
 
+    # Chỉ dựng lại engine khi snapshot rule đổi để các request dùng cùng phiên bản trong một lần đánh giá.
     def _get_rule_engine(self) -> RuleEngine:
         if self._rule_provider is None:
             return self._rule_engine

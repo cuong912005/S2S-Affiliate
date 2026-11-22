@@ -53,6 +53,7 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
             new { campaignId, orderId }, transaction, cancellationToken);
     }
 
+    // Khóa các đơn đủ điều kiện khi lập hóa đơn để cùng khoản hoa hồng không bị lấy hai lần.
     public Task<IReadOnlyList<ConversionEntity>> GetApprovedUnpaidByPublisherAsync(
         Guid publisherId,
         DateOnly periodFrom,
@@ -91,6 +92,7 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
             transaction, cancellationToken);
     }
 
+    // Khóa theo thứ tự mã cố định để các batch giao nhau giảm nguy cơ deadlock.
     public Task<IReadOnlyList<ConversionEntity>> GetForUpdateAsync(IReadOnlyList<Guid> ids, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
         _dbExecutor.QueryAsync<ConversionEntity>("select * from conversions where id = any(@ids) and not is_deleted order by id for update", new { ids = ids.ToArray() }, transaction, cancellationToken);
 

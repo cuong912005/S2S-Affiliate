@@ -10,6 +10,7 @@ public sealed class FraudEvaluatedHandler(
     IUnitOfWorkFactory unitOfWorkFactory,
     ILogger<FraudEvaluatedHandler> logger) : IEventHandler<FraudEvaluatedEvent>
 {
+    // Chỉ áp kết quả Fraud một lần trong giao dịch để phát lại sự kiện không tạo hiệu ứng lặp.
     public async Task HandleAsync(
         FraudEvaluatedEvent message,
         MessageContext context,

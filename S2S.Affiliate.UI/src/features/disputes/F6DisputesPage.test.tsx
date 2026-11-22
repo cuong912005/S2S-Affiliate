@@ -19,6 +19,7 @@ const item: Dispute = { id: 'case', campaignId: 'campaign', publisherId: 'publis
 beforeEach(() => { vi.clearAllMocks(); auth.role = 'Publisher'; auth.permissions = ['disputes.read-own', 'disputes.respond']; vi.mocked(disputesApi.search).mockResolvedValue([item]); vi.mocked(disputesApi.get).mockResolvedValue({ case: item, messages: [{ id: 'm1', body: 'Public answer', visibility: 'Public', createdAt: '2026-11-01T00:00:00Z' }], attachments: [], transitions: [] }) })
 afterEach(cleanup)
 function show() { render(<MemoryRouter initialEntries={['/disputes?disputeId=case']}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><DisputesPage /></QueryClientProvider></MemoryRouter>) }
+// Publisher chỉ thấy trao đổi công khai; retry phải giữ nguyên quyết định và phiên bản đã gửi.
 it('shows public conversation with no internal-note or resolution controls for Publisher', async () => {
   show(); expect(await screen.findByText('Public answer')).toBeTruthy()
   expect(screen.queryByLabelText('Phạm vi phản hồi')).toBeNull(); expect(screen.queryByRole('button', { name: 'Lưu kết luận' })).toBeNull()

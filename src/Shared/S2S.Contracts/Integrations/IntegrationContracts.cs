@@ -5,6 +5,7 @@ namespace S2S.Contracts.Integrations;
 public sealed record CreateIntegrationSessionRequest(string IdempotencyKey, int ExpiresInMinutes = 60);
 public sealed record IntegrationSessionView(Guid Id, Guid CampaignId, string CampaignCode, DateTime CreatedAt,
     DateTime ExpiresAt, bool Revoked, string Protocol, string CommissionType, decimal CommissionValue);
+// Khóa có thể vắng khi phát lại yêu cầu vì secret chỉ cần được tiết lộ lúc tạo phiên.
 public sealed record IntegrationSessionCreated(IntegrationSessionView Session, string? ApiKey, string? Secret, bool Replayed);
 public sealed record CreateSandboxClickRequest(string IdempotencyKey);
 public sealed record SandboxClickView(Guid Id, Guid SessionId, string ClickCode, DateTime ClickedAt);

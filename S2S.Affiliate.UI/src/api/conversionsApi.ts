@@ -79,6 +79,7 @@ export type BulkApproveConversionsRequest = {
   note?: string | null
 }
 
+// Các lệnh duyệt và điều chỉnh tách riêng để khớp quyền và quy tắc trạng thái của Core.
 export const conversionsApi = {
   async search(filter: QueryFilter) {
     const response = await managementHttpClient.post<ApiResponse<PagedResult<ConversionView>>>(

@@ -11,6 +11,7 @@ function respond(status: number | string) {
   } } })
 }
 
+// Chuẩn hóa trạng thái số và tên để UI chọn đúng thao tác dù hai phiên bản server serialize khác nhau.
 it('normalizes the legacy numeric invoice status so the UI can display and select actions', async () => {
   respond(2)
   const result = await invoicesApi.search({ pageIndex: 1, pageSize: 10 })

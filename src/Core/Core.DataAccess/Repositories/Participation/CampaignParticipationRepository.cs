@@ -15,6 +15,7 @@ public sealed class CampaignParticipationRepository(IDbExecutor db)
     public Task<CampaignEntity?> CampaignAsync(Guid id, IDbTransaction? tx, bool exclusive, CancellationToken ct) =>
         db.QuerySingleAsync<CampaignEntity>("select * from campaigns where id=@id and is_deleted=false" + (tx is null ? "" : exclusive ? " for update" : " for share"), new { id }, tx, ct);
 
+    // Khóa cặp chiến dịch và Publisher ngay cả khi chưa có membership để chống tham gia trùng.
     public Task LockPairAsync(Guid campaignId, Guid publisherId, IDbTransaction tx, CancellationToken ct) =>
         db.ExecuteCommandAsync("select pg_advisory_xact_lock(hashtextextended(@key,0))", new { key = $"campaign-membership:{campaignId:D}:{publisherId:D}" }, tx, ct);
 

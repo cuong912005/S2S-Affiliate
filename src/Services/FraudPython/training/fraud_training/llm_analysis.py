@@ -13,6 +13,7 @@ from .llm_experiments import verify_run
 from .experiments import write_json
 
 
+# Dùng cùng lượt lấy mẫu cho hai phương pháp để độ bất định phản ánh chênh lệch trên cùng dữ liệu.
 def paired_ap(labels, reference, candidate, groups, repeats=1000, seed=20261017):
     members = {}
     for index, group in enumerate(groups):

@@ -67,6 +67,7 @@ public sealed class PostbackBusiness(
         }
     }
 
+    // Khóa theo đơn và so dấu vân tay để retry không ghi nhận hoặc thay đổi đơn hai lần.
     private async Task<PostbackConversionResponse> ReceiveCoreAsync(CampaignEntity campaign, string apiKey,
         PostbackConversionRequest request, string correlationId, CancellationToken cancellationToken)
     {
@@ -110,7 +111,7 @@ public sealed class PostbackBusiness(
             var id = await conversionRepository.InsertAsync(conversion, unitOfWork.Transaction, cancellationToken);
             conversion.Id = id;
             await conversionItemRepository.InsertManyAsync(items, unitOfWork.Transaction, cancellationToken);
-            await QueueConversionCreatedAsync(conversion, correlationId, unitOfWork.Transaction, cancellationToken);
+            await QueueConversionCreatedAsync(conversion, click, correlationId, unitOfWork.Transaction, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
             return new PostbackConversionResponse(true, conversion.Id, "accepted", "Conversion da duoc ghi nhan.", items.Count);
         }
@@ -150,6 +151,7 @@ public sealed class PostbackBusiness(
         LegacyPostbackProtocol.ValidateTimestamp(timestamp);
     }
 
+    // Chụp thông tin hoa hồng tại lúc nhận đơn để thay đổi chiến dịch không sửa số liệu lịch sử.
     private static ConversionEntity CreateConversion(
         CampaignEntity campaign,
         ClickEntity click,
@@ -268,7 +270,8 @@ public sealed class PostbackBusiness(
         return conversionType;
     }
 
-    private Task QueueConversionCreatedAsync(ConversionEntity conversion, string correlationId, IDbTransaction transaction, CancellationToken cancellationToken)
+    // Lưu sự kiện cùng giao dịch tạo đơn để Fraud và báo cáo không nhận đơn chưa commit.
+    private Task QueueConversionCreatedAsync(ConversionEntity conversion, ClickEntity click, string correlationId, IDbTransaction transaction, CancellationToken cancellationToken)
     {
         var message = new ConversionCreatedEvent(
             conversion.Id,
@@ -280,7 +283,15 @@ public sealed class PostbackBusiness(
             conversion.CommissionAmount,
             conversion.ConvertedAt)
         {
-            CorrelationId = correlationId
+            CorrelationId = correlationId,
+            SchemaVersion = 2,
+            ClickedAt = click.ClickedAt,
+            IpAddress = click.IpAddress,
+            UserAgent = click.UserAgent,
+            Currency = conversion.Currency,
+            Source = click.SourceSnapshotCaptured ? click.Source : null,
+            SubId = click.SourceSnapshotCaptured ? click.SubId : null,
+            SignatureValid = true
         };
 
         return outboxMessageRepository.AddAsync(new OutboxMessageEntity

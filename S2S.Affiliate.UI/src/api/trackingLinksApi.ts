@@ -47,6 +47,7 @@ export const trackingLinksApi = {
     return ensureApiSuccess(response.data, 'Không thể cập nhật liên kết theo dõi.')
   },
 
+  // Tắt link theo phiên bản đã đọc để request từ màn hình cũ không sửa nhầm dữ liệu mới.
   async disable(id: string, rowVersion: string) {
     const response = await managementHttpClient.post<ApiResponse<null>>(`/api/v1/tracking-links/${id}/disable`, { rowVersion })
     return ensureApiSuccess(response.data, 'Không thể tắt liên kết theo dõi.')

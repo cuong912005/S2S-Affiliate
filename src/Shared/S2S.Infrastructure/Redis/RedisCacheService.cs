@@ -7,6 +7,7 @@ public sealed class RedisCacheService(IConnectionMultiplexer connectionMultiplex
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // Cache miss trả về mặc định để nghiệp vụ có thể đọc nguồn dữ liệu chính.
     public async Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

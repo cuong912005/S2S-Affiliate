@@ -64,6 +64,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
         return id!;
     }
 
+    // So phiên bản trong chính lệnh UPDATE để hai request không cùng ghi đè một bản dữ liệu.
     public async Task<int> UpdateAsync(TEntity entity, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         entity.UpdatedAt = DateTime.UtcNow;
@@ -96,6 +97,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
         return affectedRows;
     }
 
+    // Giữ bản ghi cho truy vết nhưng đổi phiên bản để request cũ không tiếp tục cập nhật.
     public async Task<int> SoftDeleteAsync(TEntity entity, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         var updatedAt = DateTime.UtcNow;
@@ -149,6 +151,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
 
     private static byte[] CreateRowVersion() => RandomNumberGenerator.GetBytes(RowVersionSize);
 
+    // Không cập nhật được đúng một dòng được xem là xung đột, thay vì báo lưu thành công.
     private static void EnsureSingleRowChanged(int affectedRows, TKey id)
     {
         if (affectedRows != 1)

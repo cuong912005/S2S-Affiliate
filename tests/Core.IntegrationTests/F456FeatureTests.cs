@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using ClosedXML.Excel;
+using Core.Export.Worker;
+using PdfSharp.Pdf.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using S2S.Contracts.Events;
@@ -13,6 +16,7 @@ using S2S.Core.DataAccess.Repositories.Reconciliations;
 using S2S.Core.DataAccess.Repositories.Reporting;
 using S2S.Core.Model.Conversions;
 using S2S.Infrastructure.Database;
+using S2S.Infrastructure.Kafka;
 using S2S.Infrastructure.ObjectStorage;
 using S2S.SharedKernel.Enums;
 
@@ -123,8 +127,86 @@ public sealed class F456FeatureTests : PartnerApiFixture
     }
 
     [Theory]
+    [InlineData("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    [InlineData("pdf", "application/pdf")]
+    public async Task F5_ExcelAndPdfKeepFormatOwnershipAndNativeFileContent(string format, string contentType)
+    {
+        await SeedConversionAsync();
+        var other = await SeedConversionAsync();
+        await Db.ExecuteCommandAsync("update conversions set publisher_id=@owner,order_amount=777777 where id=@id", new { owner = OtherPublisher, other.Id });
+        var created = await ExportAsync(format: format);
+        var task = created.GetProperty("taskId").GetGuid();
+        Assert.Equal(format, created.GetProperty("format").GetString());
+        var envelope = await Db.QuerySingleAsync<string>("select payload_json from outbox_messages where message_key=@key and topic='report.export.requested'", new { key = task.ToString() });
+        Assert.Equal(format, JsonDocument.Parse(envelope).RootElement.GetProperty("format").GetString());
+        await Task.WhenAll(ProcessAsync(task), ProcessAsync(task));
+        var status = await DataAsync(await SendAsync(HttpMethod.Get, $"/api/v1/reports/export-tasks/{task}", user: Publisher, role: SystemRole.Publisher));
+        Assert.Equal(format, status.GetProperty("format").GetString());
+        Assert.True(status.GetProperty("canDownload").GetBoolean());
+        var file = await SendAsync(HttpMethod.Get, $"/api/v1/reports/export-tasks/{task}/download", user: Publisher, role: SystemRole.Publisher);
+        Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Assert.Equal(contentType, file.Content.Headers.ContentType!.MediaType);
+        Assert.Contains($".{format}", file.Content.Headers.ContentDisposition!.ToString());
+        using var stream = new MemoryStream(await file.Content.ReadAsByteArrayAsync());
+        if (format == "xlsx")
+        {
+            using var workbook = new XLWorkbook(stream);
+            var sheet = workbook.Worksheet("Dữ liệu");
+            Assert.Equal(1000000m, sheet.Cell(2, 5).GetValue<decimal>()); // Revenue column.
+            Assert.Equal(100000m, sheet.Cell(2, 6).GetValue<decimal>()); // Commission column.
+            Assert.DoesNotContain(sheet.CellsUsed(), cell => cell.DataType == XLDataType.Number && cell.GetDouble() == 777777);
+        }
+        else
+        {
+            using var pdf = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
+            Assert.True(pdf.PageCount > 0);
+            Assert.Contains("thu nhập", pdf.Info.Title);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, $"/api/v1/reports/export-tasks/{task}/download", user: OtherPublisher, role: SystemRole.Publisher)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    [InlineData("pdf", "application/pdf")]
+    public async Task F4_ReconciliationDownloadSupportsExcelPdfAndProtectsOwnership(string format, string contentType)
+    {
+        var conversion = await SeedConversionAsync();
+        var compare = await CompareAsync(conversion);
+        var taskId = Guid.NewGuid();
+        await Db.ExecuteCommandAsync("""
+            insert into async_tasks(id,task_type,status,created_at) values(@taskId,'ReconciliationExport',1,now());
+            update reconciliations set stage=12,status=1,current_task_id=@taskId,system_snapshot_at=now() where id=@id;
+            """, new { taskId, id = compare.Session });
+        var path = $"/api/v1/reconciliations/{compare.Session}/result/download?format={format}";
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Get, path, user: Advertiser, role: SystemRole.Advertiser)).StatusCode);
+        await using var scope = Services.CreateAsyncScope();
+        var handler = ActivatorUtilities.CreateInstance<ReconciliationExportHandler>(scope.ServiceProvider);
+        var delivery = new ReconciliationExportRequestedEvent(compare.Session, taskId);
+        await handler.HandleAsync(delivery, new MessageContext("reconciliation.export.requested", compare.Session.ToString(), 0, 0, null));
+        await handler.HandleAsync(delivery, new MessageContext("reconciliation.export.requested", compare.Session.ToString(), 0, 0, null));
+        Assert.Equal(1, await Db.QuerySingleAsync<int>("select count(*) from outbox_messages where topic='reconciliation.completed' and message_key=@id", new { id = compare.Session.ToString() }));
+        var file = await SendAsync(HttpMethod.Get, path, user: Advertiser, role: SystemRole.Advertiser);
+        Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Assert.Equal(contentType, file.Content.Headers.ContentType!.MediaType);
+        using var stream = new MemoryStream(await file.Content.ReadAsByteArrayAsync());
+        if (format == "xlsx")
+        {
+            using var workbook = new XLWorkbook(stream);
+            Assert.Equal(conversion.OrderId, workbook.Worksheet("Dữ liệu").Cell(2, 1).GetString());
+            Assert.Equal(conversion.OrderAmount, workbook.Worksheet("Dữ liệu").Cell(2, 6).GetValue<decimal>());
+        }
+        else
+        {
+            using var pdf = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
+            Assert.True(pdf.PageCount > 0);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(HttpMethod.Get, path, user: OtherAdvertiser, role: SystemRole.Advertiser)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Get, $"/api/v1/reconciliations/{compare.Session}/result/download?format=html", user: Advertiser, role: SystemRole.Advertiser)).StatusCode);
+    }
+
+    [Theory]
     [InlineData("admin:overview", "csv", 403)]
-    [InlineData("publisher:earnings", "pdf", 400)]
+    [InlineData("publisher:earnings", "docx", 400)]
     [InlineData("publisher:unknown", "csv", 400)]
     public async Task F5_UnsupportedFormatOrReportDoesNotCreatePendingTask(string report, string format, int expected)
     {

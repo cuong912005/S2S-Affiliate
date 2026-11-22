@@ -16,6 +16,7 @@ public sealed class LogService : ILogService
     public void Error(string loggerName, Exception? exception, string message, IReadOnlyDictionary<string, object?>? properties = null) =>
         Write(loggerName, LogLevel.Error, exception, message, properties);
 
+    // Giữ thuộc tính ngoài chuỗi message để hệ log lọc được từng trường mà không phải phân tích văn bản.
     private static void Write(
         string loggerName,
         LogLevel level,

@@ -50,8 +50,32 @@ public sealed class F0TrackingDeliveryTests : PartnerApiFixture
         Assert.Equal(click.Id.ToString(), row.MessageKey);
         Assert.Equal(click.Id, payload.RootElement.GetProperty("clickId").GetGuid());
         Assert.Equal("ClickReceivedEvent", payload.RootElement.GetProperty("eventType").GetString());
-        Assert.Equal(1, payload.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(2, payload.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.False(string.IsNullOrWhiteSpace(payload.RootElement.GetProperty("correlationId").GetString()));
+    }
+
+    [Fact]
+    public async Task ConversionEvent_CarriesOriginalClickContext_AfterLinkEdited()
+    {
+        await ConfigurePostbackAsync();
+        await EditLinkAsync("facebook", "original-ad");
+        var code = await ClickAsync();
+        var click = (await new ClickRepository(Db).GetByClickCodeAsync(code))!;
+        await EditLinkAsync("google", "new-ad");
+        await DataAsync(await PostbackAsync(NewRequest(code)));
+        var row = await Db.QuerySingleAsync<OutboxRow>("select id, message_key, payload_json from outbox_messages where topic = 'conversion.created'");
+        Assert.NotNull(row);
+        using var payload = JsonDocument.Parse(row.PayloadJson);
+        var value = payload.RootElement;
+        Assert.Equal(2, value.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(click.Id, value.GetProperty("clickId").GetGuid());
+        Assert.Equal(click.ClickedAt.ToUniversalTime(), value.GetProperty("clickedAt").GetDateTime().ToUniversalTime());
+        Assert.Equal(click.IpAddress, value.GetProperty("ipAddress").GetString());
+        Assert.Equal(click.UserAgent, value.GetProperty("userAgent").GetString());
+        Assert.Equal("VND", value.GetProperty("currency").GetString());
+        Assert.Equal("facebook", value.GetProperty("source").GetString());
+        Assert.Equal("original-ad", value.GetProperty("subId").GetString());
+        Assert.True(value.GetProperty("signatureValid").GetBoolean());
     }
 
     [Fact]

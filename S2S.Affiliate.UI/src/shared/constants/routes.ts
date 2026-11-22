@@ -1,3 +1,4 @@
+// Dùng chung đường dẫn cho menu và điều hướng để đổi route không tạo liên kết nội bộ bị lệch.
 export const appRoutes = {
   login: '/login',
   dashboard: '/',

@@ -40,6 +40,7 @@ def write_csv(path: Path, rows: list[dict], fields: list[str] | None = None) -> 
         writer.writerows(rows)
 
 
+# Chọn ngưỡng theo mục tiêu đã khai báo để không tối ưu lại chính sách bằng kết quả test.
 def select_threshold(labels: np.ndarray, probability: np.ndarray, policy: str, config: dict) -> float:
     if len(np.unique(labels)) != 2 or not np.isfinite(probability).all():
         raise ValueError("Threshold partition needs valid probabilities and both classes")
@@ -128,6 +129,7 @@ def permutation_importance(estimator: Estimator, values: list[dict], labels: np.
     return result
 
 
+# Tách fit, calibration, chọn ngưỡng và test để mỗi bước dùng nhãn ở đúng phân vùng.
 def run_job(samples: list[TrainingSample], fold, name: str, feature_set: str, config: dict) -> dict:
     seed = config["seed"] + 100 * (fold.number + 1)
     values = features(samples, feature_set)
@@ -369,6 +371,7 @@ def markdown_report(summaries: list[dict], manifest: dict, config: dict, failure
     return "\n".join(lines) + "\n"
 
 
+# Khóa cấu hình và nguồn theo run để tiếp tục thử nghiệm không trộn kết quả từ hai giao thức.
 def run(config_path: Path, plan_only: bool = False, only: str | None = None) -> Path:
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     if config["dataset_scope"] != "poc-external":

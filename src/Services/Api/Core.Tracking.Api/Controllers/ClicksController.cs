@@ -9,6 +9,7 @@ namespace S2S.Core.Tracking.Api.Controllers;
 public sealed class ClicksController(ITrackingBusiness trackingBusiness) : ControllerBase
 {
     [HttpGet("click/{trackingCode}")]
+    // Chỉ redirect sau khi ghi click thành công để mã gửi sang trang đích đã tồn tại trong hệ thống.
     public async Task<IActionResult> TrackAsync(
         [FromRoute] string trackingCode,
         CancellationToken cancellationToken)

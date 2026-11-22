@@ -1,5 +1,6 @@
 namespace S2S.Core.Model.Audit;
 
+// Giữ mã hành động ổn định để bộ lọc lịch sử và consumer hiểu cùng loại thay đổi.
 public static class AuditActions
 {
     public const string Create = "create";

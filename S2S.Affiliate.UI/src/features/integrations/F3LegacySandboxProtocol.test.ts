@@ -5,6 +5,7 @@ import { legacySandboxPayload, signSandboxPayload } from './legacySandboxProtoco
 const payload: SandboxPayload = { clickId: 'click-1', orderId: 'order-1', orderAmount: 123.45, currency: 'vnd', status: 'SUCCESS',
   convertedAt: '2026-11-01T00:00:00Z', signature: '', timestamp: 1793491200, metadataJson: null }
 
+// Khóa vector chữ ký chuẩn để giao diện và giao thức legacy không lệch định dạng tiền hoặc thứ tự trường.
 it('preserves deployed legacy and extended canonical vectors', () => {
   expect(legacySandboxPayload(payload)).toBe('click-1|order-1|123.45|VND|success|1793491200')
   expect(legacySandboxPayload({ ...payload, items: [{ sku: 'sku', name: 'item', category: 'category', quantity: 2, unitPrice: 10.5, discountAmount: 1.25, currency: 'vnd' }] }))

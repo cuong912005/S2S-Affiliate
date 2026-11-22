@@ -52,7 +52,7 @@ app.add_middleware(
 )
 repository = FraudRepository.from_environment()
 rule_provider = CachedRuleProvider(repository) if repository else None
-feature_extractor = FeatureExtractor(repository)
+feature_extractor = FeatureExtractor(repository, strict=True)
 model_scorer = ModelScorer(repository) if repository else None
 evaluator = FraudEvaluator(
     rule_provider=rule_provider,
@@ -87,12 +87,17 @@ def readiness() -> dict[str, str]:
 
 
 @app.post("/api/v1/fraud/evaluate", dependencies=[Depends(Permission("fraud-rules.test"))], response_model=FraudEvaluationResponse, response_model_by_alias=True)
+# Lỗi lấy lịch sử hoặc lưu kết quả phải trả lỗi để client không coi đánh giá thiếu bằng chứng là hợp lệ.
 def evaluate(
     request: FraudEvaluationRequest,
     x_correlation_id: str | None = Header(default=None),
 ) -> FraudEvaluationResponse:
     started = perf_counter()
-    enriched_request = feature_extractor.enrich(request)
+    try:
+        enriched_request = feature_extractor.enrich(request)
+    except Exception as error:
+        logger.exception("Could not load fraud feature history")
+        raise HTTPException(status_code=503, detail="Fraud feature history is unavailable") from error
     result = evaluator.evaluate(enriched_request)
     if repository:
         try:
@@ -184,6 +189,7 @@ def update_review(review_id: UUID, request: FraudReviewUpdateRequest, http_reque
 
 
 @app.post("/api/v1/fraud/reviews/{review_id}/resolve", dependencies=[Depends(Permission("fraud-reviews.resolve"))])
+# Lấy actor từ phiên đã xác thực vì body quyết định không phải nguồn danh tính đáng tin.
 def resolve_review(review_id: UUID, request: FraudReviewResolveRequest, http_request: Request):
     actor=http_request.state.authenticated_user
     if actor.get("role") not in {"Admin", 1}:
@@ -235,6 +241,7 @@ def register_model(request: FraudModelRegisterRequest) -> FraudModelVersion:
 
 
 @app.post("/api/v1/fraud/models/{model_id}/transition", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True)
+# Xóa cache sau chuyển trạng thái để lượt chấm tiếp theo dùng đúng model vừa được chọn.
 def transition_model(model_id: UUID, request: FraudModelTransitionRequest) -> FraudModelVersion:
     try:
         result = _require_repository().transition_model(model_id, request.target_status)

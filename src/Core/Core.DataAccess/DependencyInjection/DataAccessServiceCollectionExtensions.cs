@@ -15,10 +15,12 @@ namespace S2S.Core.DataAccess.DependencyInjection;
 
 public static class DataAccessServiceCollectionExtensions
 {
+    // Repository dùng scoped lifetime để cùng tham gia phạm vi nghiệp vụ của request hoặc job.
     public static IServiceCollection AddCoreDataAccess(this IServiceCollection services)
     {
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<OAuthRepository>();
         services.AddScoped<IUserSettingsRepository, UserSettingsRepository>();
         services.AddScoped<ICampaignRepository, CampaignRepository>();
         services.AddScoped<ITrackingLinkRepository, TrackingLinkRepository>();

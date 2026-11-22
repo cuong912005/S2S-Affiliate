@@ -1,9 +1,10 @@
 import type { ApiResponse, PagedResult, QueryFilter } from '../shared/types/api'
 import { unwrapApiResponse } from './apiResponse'
 import { managementHttpClient } from './httpClient'
+import { downloadExportBlob, type ExportFormat } from '../shared/utils/exportFile'
 
 export type AsyncTaskStatus = 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled'
-export type ReconciliationStage = 'UploadPending' | 'Uploaded' | 'ReadQueued' | 'Reading' | 'Validating' | 'Validated' | 'CompareQueued' | 'Comparing' | 'Completed' | 'Failed' | 'Cancelled'
+export type ReconciliationStage = 'UploadPending' | 'Uploaded' | 'ReadQueued' | 'Reading' | 'Validating' | 'Validated' | 'CompareQueued' | 'Comparing' | 'ExportQueued' | 'Exporting' | 'Completed' | 'Failed' | 'Cancelled'
 export type PrepareUploadRequest = { campaignId: string; fromDate: string; toDate: string; profileId?: string; fileName: string; fileSize: number }
 export type ReconciliationJobResponse = { reconciliationId: string; taskId: string; status: AsyncTaskStatus; stage: ReconciliationStage; statusUrl: string }
 export type ReconciliationStatusView = { reconciliationId: string; status: AsyncTaskStatus; stage: ReconciliationStage; progressPercent: number; totalRows: number; validRows: number; invalidRows: number; matchedRows: number; mismatchedRows: number; resultAvailable: boolean; errorCode?: string; errorMessage?: string }
@@ -23,6 +24,7 @@ export const reconciliationsApi = {
     const response = await managementHttpClient.post<ApiResponse<{ reconciliationId: string; uploadUrl: string }>>('/api/v1/reconciliations', request)
     return unwrapApiResponse(response.data, 'Không thể chuẩn bị phiên tải lên.')
   },
+  // Tải binary trực tiếp để giữ nguyên nội dung XLSX và báo tiến độ theo số byte.
   async uploadFile(id: string, file: File, onProgress?: (percent: number) => void) {
     const response = await managementHttpClient.put<ApiResponse<null>>(`/api/v1/reconciliations/${id}/file`, file, {
       headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
@@ -37,10 +39,11 @@ export const reconciliationsApi = {
   async compare(id: string) { const response = await managementHttpClient.post<ApiResponse<ReconciliationJobResponse>>(`/api/v1/reconciliations/${id}/compare`); return unwrapApiResponse(response.data) },
   async result(id: string) { const response = await managementHttpClient.get<ApiResponse<ReconciliationResultView>>(`/api/v1/reconciliations/${id}/result`); return unwrapApiResponse(response.data) },
   async items(id: string, filter: QueryFilter) { const response = await managementHttpClient.post<ApiResponse<PagedResult<ReconciliationItemDetailView>>>(`/api/v1/reconciliations/${id}/items/search`, filter); return unwrapApiResponse(response.data) },
-  async retry(id: string, phase?: 'read' | 'compare') { const response = await managementHttpClient.post<ApiResponse<ReconciliationJobResponse>>(`/api/v1/reconciliations/${id}/retry`, { phase }); return unwrapApiResponse(response.data) },
+  async retry(id: string, phase?: 'read' | 'compare' | 'export') { const response = await managementHttpClient.post<ApiResponse<ReconciliationJobResponse>>(`/api/v1/reconciliations/${id}/retry`, { phase }); return unwrapApiResponse(response.data) },
   async cancel(id: string) { await managementHttpClient.post(`/api/v1/reconciliations/${id}/cancel`) },
-  async downloadResult(id: string) {
-    const response = await managementHttpClient.get<Blob>(`/api/v1/reconciliations/${id}/result/download`, { responseType: 'blob' })
-    const url = URL.createObjectURL(response.data); const anchor = document.createElement('a'); anchor.href = url; anchor.download = `reconciliation-${id}.csv`; anchor.click(); URL.revokeObjectURL(url)
+  // Yêu cầu blob để tệp xuất không bị axios diễn giải thành JSON.
+  async downloadResult(id: string, format: ExportFormat = 'xlsx') {
+    const response = await managementHttpClient.get<Blob>(`/api/v1/reconciliations/${id}/result/download`, { responseType: 'blob', params: { format } })
+    downloadExportBlob(response.data, `reconciliation-${id}`, format)
   },
 }

@@ -19,6 +19,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddOpenApi();
 builder.Services.AddS2SInfrastructure(builder.Configuration);
 builder.Services.AddS2SSecurity(builder.Configuration);
+// URL tracking công khai cần cấu hình riêng để link phát hành không dùng nhầm địa chỉ nội bộ.
 builder.Services.Configure<TrackingOptions>(builder.Configuration.GetSection("Tracking"));
 builder.Services.AddCoreBusiness();
 

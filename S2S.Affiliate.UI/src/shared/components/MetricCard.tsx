@@ -16,6 +16,7 @@ export type MetricCardProps = {
   tone?: 'teal' | 'blue' | 'amber' | 'violet'
 }
 
+// Chiều tăng tốt hay xấu tùy chỉ số; điểm gian lận giảm được xem là cải thiện.
 export function MetricCard({ title, value, icon, suffix, precision = 0, hint, previous, lowerIsBetter, tone = 'teal' }: MetricCardProps) {
   const change = previous === undefined ? undefined : percentChange(value, previous)
   const positive = change !== null && change !== undefined && (lowerIsBetter ? change <= 0 : change >= 0)

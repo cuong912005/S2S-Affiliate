@@ -91,6 +91,7 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             cancellationToken);
     }
 
+    // Tăng token version cùng thu hồi refresh token để cả JWT đang còn hạn cũng bị loại.
     public Task<int> RevokeTokensAsync(Guid userId, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -106,6 +107,7 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
         return _dbExecutor.ExecuteCommandAsync(sql, new { userId, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
     }
 
+    // Đổi vai trò phải làm mất hiệu lực token cũ vì chúng còn chứa bộ quyền trước đó.
     public Task<int> ChangeRoleAsync(Guid userId, SystemRole role, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """

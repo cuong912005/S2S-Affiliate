@@ -1,5 +1,6 @@
 namespace S2S.Core.Business.Disputes;
 
+// Hạn phản hồi dùng lịch làm việc địa phương thay vì cộng cố định số giờ UTC.
 public sealed class DisputeOptions
 {
     public int FilingDays { get; set; } = 30;

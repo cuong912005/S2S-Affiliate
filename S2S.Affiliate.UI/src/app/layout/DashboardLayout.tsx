@@ -83,6 +83,7 @@ const menuItems = [
   { key: appRoutes.profile, icon: <SettingOutlined />, label: 'Hồ sơ & cài đặt', permissions: [] },
 ]
 
+// Lọc menu theo quyền của phiên để người dùng chỉ được dẫn tới chức năng có thể truy cập.
 export function DashboardLayout() {
   const navigate = useNavigate()
   const location = useLocation()

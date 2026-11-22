@@ -61,6 +61,7 @@ public sealed class ReconciliationsController(IReconciliationBusiness reconcilia
     [HttpPut("{id}/file")]
     [AuthorizePermission(Permissions.Reconciliations.Upload)]
     [RequestSizeLimit(100 * 1024 * 1024)]
+    // Chuyển stream trực tiếp để request không cần nạp toàn bộ tệp vào bộ nhớ controller.
     public async Task<ActionResult<ApiResponse<object?>>> UploadFileAsync([FromRoute] Guid id, CancellationToken cancellationToken)
     {
         await reconciliationBusiness.UploadFileAsync(id, Request.Body, Request.ContentType, cancellationToken);
@@ -74,6 +75,7 @@ public sealed class ReconciliationsController(IReconciliationBusiness reconcilia
 
     [HttpPost("{id}/read")]
     [AuthorizePermission(Permissions.Reconciliations.ReadFile)]
+    // HTTP 202 kèm URL trạng thái cho phép client theo dõi công việc đọc tệp chạy nền.
     public async Task<ActionResult<ApiResponse<ReconciliationJobResponse>>> ReadAsync(Guid id, CancellationToken cancellationToken)
     { var result = await reconciliationBusiness.ReadAsync(id, cancellationToken); return Accepted($"/api/v1/reconciliations/{id}/status", ApiResponse<ReconciliationJobResponse>.Ok(result, "File da duoc tiep nhan va dang cho doc du lieu.")); }
 
@@ -88,8 +90,8 @@ public sealed class ReconciliationsController(IReconciliationBusiness reconcilia
 
     [HttpGet("{id}/result/download")]
     [AuthorizePermission(Permissions.Reconciliations.Download)]
-    public async Task<IActionResult> DownloadResultAsync(Guid id, CancellationToken cancellationToken)
-    { var result = await reconciliationBusiness.OpenResultAsync(id, cancellationToken); return File(result.Content, result.ContentType, result.FileName); }
+    public async Task<IActionResult> DownloadResultAsync(Guid id, CancellationToken cancellationToken, [FromQuery] string format = "xlsx")
+    { var result = await reconciliationBusiness.OpenResultAsync(id, format, cancellationToken); return File(result.Content, result.ContentType, result.FileName); }
 
     [HttpGet("{id}/items")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ReconciliationItemView>>>> GetItemsAsync(

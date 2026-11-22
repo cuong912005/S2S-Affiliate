@@ -8,6 +8,7 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
     private const int KeySize = 32;
     private const int Iterations = 100_000;
 
+    // Salt ngẫu nhiên giúp hai tài khoản cùng mật khẩu không có cùng chuỗi hash.
     public string Hash(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltSize);
@@ -15,6 +16,7 @@ public sealed class Pbkdf2PasswordHasher : IPasswordHasher
         return $"pbkdf2${Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(key)}";
     }
 
+    // Đọc số vòng từ hash để xác minh dữ liệu cũ và so sánh thời gian cố định để hạn chế lộ thông tin.
     public bool Verify(string password, string passwordHash)
     {
         var parts = passwordHash.Split('$');

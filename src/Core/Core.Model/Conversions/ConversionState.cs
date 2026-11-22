@@ -29,6 +29,7 @@ public abstract class ConversionState
             ? state
             : throw new DomainException("unsupported_conversion_status", "Trang thai conversion khong duoc ho tro.");
 
+    // Tập trung chuyển trạng thái để API, đối soát và quyết định Fraud không bỏ qua cùng quy tắc.
     public void TransitionTo(ConversionStatus targetStatus)
     {
         if (!AllowedTransitions.Contains(targetStatus))

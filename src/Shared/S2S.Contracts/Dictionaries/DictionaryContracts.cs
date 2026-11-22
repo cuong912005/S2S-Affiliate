@@ -2,6 +2,7 @@ using S2S.Contracts.Common;
 
 namespace S2S.Contracts.Dictionaries;
 
+// Yêu cầu tạo không nhận Advertiser ID để quyền sở hữu được xác định từ phiên đã đăng nhập.
 public sealed record CreateProductRequest(
     string Sku,
     string Name,

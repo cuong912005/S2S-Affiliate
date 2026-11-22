@@ -38,6 +38,7 @@ public sealed class SqlQueryBuilder(EntityMap map)
         return new SqlQuery(sql.ToString(), parameters);
     }
 
+    // Luôn loại bản ghi xóa mềm và chỉ dùng các cột đã ánh xạ từ model.
     private void AppendWhere(StringBuilder sql, DynamicParameters parameters, QueryFilter filter)
     {
         var clauses = new List<string> { "is_deleted = false" };
@@ -67,6 +68,7 @@ public sealed class SqlQueryBuilder(EntityMap map)
         }
     }
 
+    // Chuyển JSON về kiểu thuộc tính thực để DB nhận đúng kiểu khi lọc enum, số hoặc mảng.
     private object? NormalizeValue(FilterCondition condition, string columnName)
     {
         if (condition.Value is not JsonElement json) return condition.Value;

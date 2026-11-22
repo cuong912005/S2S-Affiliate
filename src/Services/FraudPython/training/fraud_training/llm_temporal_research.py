@@ -51,6 +51,7 @@ def commerce_events(path, delay_days):
     return records
 
 
+# Tách cửa sổ theo thời gian và độ trễ nhãn để train và phản hồi không nhìn trước kết quả tương lai.
 def temporal_masks(events, start):
     train_end = datetime(2015, 4, 1, tzinfo=timezone.utc)
     development_end = datetime(2015, 5, 1, tzinfo=timezone.utc)

@@ -1,6 +1,7 @@
 import type { ApiResponse } from '../shared/types/api'
 import { unwrapApiResponse } from './apiResponse'
 import { dashboardHttpClient } from './httpClient'
+import { downloadExportBlob, type ExportFormat } from '../shared/utils/exportFile'
 
 export type ReportRangeRequest = {
   fromDate: string
@@ -62,10 +63,11 @@ export type ProductCategoryPerformanceView = {
 export type ExportReportRequest = {
   reportType: string
   range: ReportRangeRequest
-  format: string
+  format: ExportFormat
 }
 
 export type ExportTaskView = {
+  format?: ExportFormat
   taskId: string
   reportType: string
   status: 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled'
@@ -81,6 +83,7 @@ export type ExportTaskView = {
 
 type ExportTaskWire = Omit<ExportTaskView, 'status'> & { status: ExportTaskView['status'] | number }
 const exportStates: Record<number, ExportTaskView['status']> = { 1: 'Pending', 2: 'Running', 3: 'Completed', 4: 'Failed', 5: 'Cancelled' }
+// Chuẩn hóa enum số và chuỗi về một trạng thái để logic polling không phụ thuộc cách serialize API.
 function normalizeTask(task: ExportTaskWire): ExportTaskView {
   const status = typeof task.status === 'number' ? exportStates[task.status] : task.status
   if (!Object.values(exportStates).includes(status)) throw new Error('Trạng thái xuất báo cáo không được hỗ trợ.')
@@ -181,16 +184,8 @@ export const reportsApi = {
     return normalizeTask(unwrapApiResponse(response.data, 'Không thể thử lại tác vụ.'))
   },
 
-  async downloadExport(taskId: string) {
+  async downloadExport(taskId: string, format: ExportFormat = 'csv') {
     const response = await dashboardHttpClient.get<Blob>(`/api/v1/reports/export-tasks/${taskId}/download`, { responseType: 'blob' })
-    const url = URL.createObjectURL(response.data)
-    try {
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `report-${taskId}.csv`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-    } finally { URL.revokeObjectURL(url) }
+    downloadExportBlob(response.data, `report-${taskId}`, format)
   },
 }

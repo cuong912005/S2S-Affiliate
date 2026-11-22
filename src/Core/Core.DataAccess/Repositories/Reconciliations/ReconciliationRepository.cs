@@ -48,6 +48,13 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
         return _dbExecutor.ExecuteCommandAsync(sql, new { reconciliationId, expected, next, status, taskId, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
     }
 
+    // Chỉ worker của đúng task và giai đoạn chờ mới được bắt đầu xử lý.
+    public Task<int> StartPhaseAsync(Guid reconciliationId, Guid taskId, ReconciliationStage expected, ReconciliationStage next, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+        => _dbExecutor.ExecuteCommandAsync("""
+            update reconciliations set stage=@next,status=@running,updated_at=@now
+            where id=@reconciliationId and current_task_id=@taskId and stage=@expected and is_deleted=false
+            """, new { reconciliationId, taskId, expected, next, running = AsyncTaskStatus.Running, now = DateTime.UtcNow }, transaction, cancellationToken);
+
     public Task<int> UpdateProgressAsync(Guid reconciliationId, ReconciliationStage stage, int progressPercent, int totalRows, int validRows, int invalidRows, string? errorCode = null, string? errorMessage = null, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -77,7 +84,22 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
         }, transaction, cancellationToken);
     }
 
-    public Task<int> CompleteCompareAsync(Guid reconciliationId, Guid taskId, string resultObjectKey, DateTime systemSnapshotAt, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+    public Task<int> QueueExportAsync(Guid reconciliationId, Guid taskId, DateTime systemSnapshotAt, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+        => _dbExecutor.ExecuteCommandAsync("""
+            update reconciliations set stage=@queued,system_snapshot_at=@systemSnapshotAt,progress_percent=80,updated_at=@now
+            where id=@reconciliationId and current_task_id=@taskId and stage=@comparing and is_deleted=false
+            """, new { reconciliationId, taskId, systemSnapshotAt, queued = ReconciliationStage.ExportQueued,
+                comparing = ReconciliationStage.Comparing, now = DateTime.UtcNow }, transaction, cancellationToken);
+
+    public Task<int> AcquireExportAsync(Guid reconciliationId, Guid taskId, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
+        => _dbExecutor.ExecuteCommandAsync("""
+            update reconciliations set stage=@exporting,status=@running,updated_at=@now
+            where id=@reconciliationId and current_task_id=@taskId and stage=@queued and is_deleted=false
+            """, new { reconciliationId, taskId, queued = ReconciliationStage.ExportQueued,
+                exporting = ReconciliationStage.Exporting, running = AsyncTaskStatus.Running, now = DateTime.UtcNow }, transaction, cancellationToken);
+
+    // Gắn tệp kết quả với task hiện hành để lượt xuất cũ không hoàn tất phiên đã retry.
+    public Task<int> CompleteExportAsync(Guid reconciliationId, Guid taskId, string resultObjectKey, DateTime systemSnapshotAt, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
             update reconciliations r
@@ -103,7 +125,7 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
         {
             reconciliationId, taskId, resultObjectKey, systemSnapshotAt,
             stage = ReconciliationStage.Completed, status = AsyncTaskStatus.Completed,
-            comparing = ReconciliationStage.Comparing, completedAt = DateTime.UtcNow
+            comparing = ReconciliationStage.Exporting, completedAt = DateTime.UtcNow
         }, transaction, cancellationToken);
     }
 
@@ -179,7 +201,7 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
             select r.id reconciliation_id, r.current_task_id task_id
             from reconciliations r
             join async_tasks t on t.id=r.current_task_id
-            where r.is_deleted=false and r.stage in (@reading,@validating,@comparing)
+            where r.is_deleted=false and r.stage in (@reading,@validating,@comparing,@exportQueued,@exporting)
               and t.status=@running and coalesce(t.heartbeat_at,t.started_at,t.created_at) < @heartbeatCutoff
             order by coalesce(t.heartbeat_at,t.started_at,t.created_at)
             limit @limit
@@ -188,6 +210,7 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
         {
             heartbeatCutoff, limit = Math.Clamp(limit, 1, 200), reading = ReconciliationStage.Reading,
             validating = ReconciliationStage.Validating, comparing = ReconciliationStage.Comparing,
+            exportQueued = ReconciliationStage.ExportQueued, exporting = ReconciliationStage.Exporting,
             running = AsyncTaskStatus.Running
         }, cancellationToken: cancellationToken);
     }

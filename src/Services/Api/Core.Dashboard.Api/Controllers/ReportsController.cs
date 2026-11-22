@@ -150,6 +150,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
     [HttpPost("export")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Export)]
+    // Trả tác vụ để việc xuất nhiều dòng tiếp tục ở worker mà không giữ request HTTP.
     public async Task<ActionResult<ApiResponse<ExportTaskView>>> ExportAsync(
         [FromBody] ExportReportRequest request,
         CancellationToken cancellationToken)
@@ -178,6 +179,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
     [HttpGet("export-tasks/{taskId:guid}/download")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Export)]
+    // Tải qua nghiệp vụ để kiểm lại quyền và hạn tệp thay vì trả URL kho lưu trữ trực tiếp.
     public async Task<IActionResult> DownloadAsync(Guid taskId, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";

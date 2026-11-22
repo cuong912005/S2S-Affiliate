@@ -7,6 +7,7 @@ namespace S2S.Core.Business.Integrations;
 
 public sealed class IntegrationRetentionService(IServiceScopeFactory scopes, ILogger<IntegrationRetentionService> logger) : BackgroundService
 {
+    // Mỗi đợt dọn tạo scope mới để không giữ repository suốt vòng đời dịch vụ nền.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Initial delay lets deployments finish expand migrations before maintenance starts.

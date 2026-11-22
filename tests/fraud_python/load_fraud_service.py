@@ -4,6 +4,7 @@ Usage: python tests/fraud_python/load_fraud_service.py --requests 1000 --concurr
 """
 
 import argparse
+import os
 import asyncio
 import statistics
 from time import perf_counter
@@ -13,11 +14,14 @@ import httpx
 
 
 async def run(base_url: str, total: int, concurrency: int) -> None:
+    token = os.getenv("FRAUD_BEARER_TOKEN")
+    if not token:
+        raise SystemExit("Set FRAUD_BEARER_TOKEN before running the authenticated load probe")
     semaphore = asyncio.Semaphore(concurrency)
     latencies: list[float] = []
     failures: list[str] = []
 
-    async with httpx.AsyncClient(base_url=base_url, timeout=10) as client:
+    async with httpx.AsyncClient(base_url=base_url, timeout=10, headers={"Authorization": "Bearer " + token}) as client:
         async def send(index: int) -> None:
             payload = {
                 "objectType": "Conversion", "objectId": str(uuid4()), "orderAmount": 100_000 + index,

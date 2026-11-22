@@ -3,6 +3,7 @@ using S2S.SharedKernel.Results;
 
 namespace S2S.Core.Business.Interfaces;
 
+// Các thao tác sửa và xóa mang phiên bản để phát hiện dữ liệu đã thay đổi sau lần đọc.
 public interface IBaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewDto>
 {
     Task<TViewDto?> GetAsync(TKey id, CancellationToken cancellationToken = default);

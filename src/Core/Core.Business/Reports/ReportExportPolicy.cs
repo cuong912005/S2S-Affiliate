@@ -2,6 +2,7 @@ using S2S.Core.Business.Contexts;
 using S2S.Contracts.Reports;
 using S2S.SharedKernel.Authorization;
 using S2S.SharedKernel.Exceptions;
+using S2S.Infrastructure.Exports;
 
 namespace S2S.Core.Business.Reports;
 
@@ -34,11 +35,11 @@ public static class ReportExportPolicy
         return canonical;
     }
 
+    // Ép bộ lọc theo danh tính thực để tác vụ nền không xuất dữ liệu ngoài quyền của người yêu cầu.
     public static ExportReportRequest ValidateAndScope(ExportReportRequest request, IUserContext actor)
     {
         var type = Authorize(request.ReportType, actor);
-        if (!string.Equals(request.Format, "csv", StringComparison.OrdinalIgnoreCase))
-            throw new DomainException("unsupported_export_format", "Chi ho tro dinh dang CSV.");
+        var format = TabularExport.NormalizeFormat(request.Format);
         if (request.Range.ToDate < request.Range.FromDate || request.Range.ToDate == DateOnly.MaxValue)
             throw new DomainException("invalid_report_range", "Khoang ngay bao cao khong hop le.");
         var scoped = actor.Role switch
@@ -47,6 +48,6 @@ public static class ReportExportPolicy
             "Advertiser" => request.Range with { AdvertiserId = actor.UserId },
             _ => request.Range
         };
-        return request with { ReportType = type, Format = "csv", Range = scoped };
+        return request with { ReportType = type, Format = format, Range = scoped };
     }
 }

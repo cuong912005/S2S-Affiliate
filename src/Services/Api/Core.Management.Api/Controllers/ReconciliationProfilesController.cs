@@ -24,6 +24,7 @@ public sealed class ReconciliationProfilesController(IReconciliationProfileBusin
     { var id = await business.CreateAsync(request, cancellationToken); return StatusCode(StatusCodes.Status201Created, ApiResponse<IdResponse<Guid>>.Ok(new(id))); }
 
     [HttpPut("{id:guid}")]
+    // Giữ kiểm phiên bản ở nghiệp vụ để hai màn hình không ghi đè cấu hình ánh xạ tệp.
     public async Task<ActionResult<ApiResponse<object?>>> UpdateAsync(Guid id, [FromBody] UpsertReconciliationProfileRequest request, CancellationToken cancellationToken)
     { await business.UpdateAsync(id, request, cancellationToken); return Ok(ApiResponse<object?>.Ok(null)); }
 }

@@ -25,6 +25,7 @@ public sealed record ConversionMutationActor(
     string? IpAddress = null,
     string? UserAgent = null)
 {
+    // Lấy quyền từ ngữ cảnh xác thực để lệnh nền không tự khai báo quyền của người thực hiện.
     public static ConversionMutationActor From(IUserContext context) => new(
         context.UserId is { } id && id != Guid.Empty ? id : throw new DomainException("unauthorized", "Nguoi dung chua dang nhap.", 401),
         context.Role, context.Permissions, context.CorrelationId, context.IpAddress, context.UserAgent);

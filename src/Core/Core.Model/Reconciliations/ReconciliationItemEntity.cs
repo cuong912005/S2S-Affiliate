@@ -17,6 +17,7 @@ public sealed class ReconciliationItemEntity : BaseEntity<Guid>
     public string OrderId { get; set; } = string.Empty;
 
     public Guid? ConversionId { get; set; }
+    // Giữ phiên bản lúc so sánh để chặn áp quyết định lên đơn đã thay đổi.
     public byte[]? SystemRowVersion { get; set; }
     public int? SourceRowNumber { get; set; }
 

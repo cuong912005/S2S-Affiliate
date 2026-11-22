@@ -9,6 +9,7 @@ public sealed class ExceptionHandlingMiddleware(
     RequestDelegate next,
     ILogger<ExceptionHandlingMiddleware> logger)
 {
+    // Giữ mã lỗi nghiệp vụ nhưng che chi tiết lỗi hệ thống trước khi trả ra ngoài.
     public async Task InvokeAsync(HttpContext context)
     {
         try

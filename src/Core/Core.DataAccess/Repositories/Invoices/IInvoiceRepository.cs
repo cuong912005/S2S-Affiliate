@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.DataAccess.Repositories.Invoices;
 
+// Khóa Publisher trước khi lập hóa đơn để tuần tự hóa các yêu cầu lấy cùng tập đơn.
 public interface IInvoiceRepository : IBaseRepository<InvoiceEntity, Guid>
 {
     Task LockPublisherAsync(Guid publisherId, IDbTransaction transaction, CancellationToken cancellationToken = default);

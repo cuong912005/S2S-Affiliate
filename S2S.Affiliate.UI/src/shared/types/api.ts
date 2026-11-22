@@ -1,3 +1,4 @@
+// Phiên bản được giữ cùng dữ liệu đọc để các lệnh ghi có thể phát hiện xung đột.
 export type Versioned = { rowVersion: string }
 
 export type ApiResponse<T> = {

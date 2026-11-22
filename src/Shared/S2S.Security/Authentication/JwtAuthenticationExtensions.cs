@@ -11,6 +11,7 @@ namespace S2S.Security.Authentication;
 
 public static class JwtAuthenticationExtensions
 {
+    // Ngoài chữ ký và hạn JWT, kiểm token version để việc thu hồi phiên có hiệu lực ngay.
     public static IServiceCollection AddS2SJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
         var jwtOptions = configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();

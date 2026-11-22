@@ -4,6 +4,7 @@ using System.Data;
 
 namespace S2S.Core.DataAccess.Repositories.Conversions;
 
+// Cung cấp truy vấn có khóa riêng cho postback, duyệt đơn và lập hóa đơn đồng thời.
 public interface IConversionRepository : IBaseRepository<ConversionEntity, Guid>
 {
     Task<ConversionEntity?> GetByCampaignAndOrderAsync(Guid campaignId, string orderId, CancellationToken cancellationToken = default);

@@ -42,5 +42,6 @@ public sealed class UserEntity : BaseEntity<Guid>
 
     public DateTime? LastLoginAt { get; set; }
 
+    // Tăng phiên bản khi thu hồi phiên để JWT chưa hết hạn cũng không còn được chấp nhận.
     public int TokenVersion { get; set; } = 1;
 }

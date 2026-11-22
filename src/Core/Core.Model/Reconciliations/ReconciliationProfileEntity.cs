@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Reconciliations;
 
+// Culture và múi giờ thuộc profile để tiền và ngày trong tệp được hiểu đúng theo đối tác.
 [TableName("reconciliation_profiles")]
 public sealed class ReconciliationProfileEntity : BaseEntity<Guid>
 {

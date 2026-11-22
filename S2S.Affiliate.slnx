@@ -8,6 +8,8 @@
   </Folder>
   <Folder Name="/src/Services/Worker/">
     <Project Path="src/Services/Worker/Core.Report.Worker/Core.Report.Worker.csproj" />
+    <Project Path="src/Services/Worker/Core.Import.Worker/Core.Import.Worker.csproj" />
+    <Project Path="src/Services/Worker/Core.Export.Worker/Core.Export.Worker.csproj" />
     <Project Path="src/Services/Worker/Core.Reconciliation.Worker/Core.Reconciliation.Worker.csproj" />
   </Folder>
   <Folder Name="/src/Services/Database/">

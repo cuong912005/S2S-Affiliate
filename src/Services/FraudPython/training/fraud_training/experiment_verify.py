@@ -14,6 +14,7 @@ from sklearn.metrics import average_precision_score
 from .dataset import sha256_file
 
 
+# Đối chiếu dự đoán, phân vùng và checksum để số liệu xuất có thể truy ngược về đúng mẫu thử.
 def verify_run(output: Path) -> dict:
     checksums = json.loads((output / "sha256sums.json").read_text(encoding="utf-8"))
     for name, expected in checksums.items():

@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.Model.Integrations;
 
+// Chụp cấu hình hoa hồng theo phiên để kết quả thử không đổi khi chiến dịch được chỉnh sửa.
 [TableName("integration_test_sessions")]
 public sealed class IntegrationSessionEntity : BaseEntity<Guid>
 {

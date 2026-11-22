@@ -37,11 +37,13 @@ export function ReconciliationResolutionPanel({ sessionId, items, onReload }: { 
     },
     onError: error => message.error(errorMessage(error, 'Chưa nhận được kết quả. Thử lại để tiếp tục cùng quyết định.')),
   })
+  // Chỉ cho điều chỉnh tiền khi hai bên cùng tiền tệ và có phiên bản đơn tại thời điểm so sánh.
   const eligible = (row: ReconciliationItemDetailView) => {
     if (action === 'ApproveMatched') return row.outcome === 'Matched' && Boolean(row.systemRowVersion && row.conversionId) && hasAnyPermission(['conversions.approve'])
     if (action === 'AdjustMismatch') return ['AmountMismatch', 'MultipleDifferences'].includes(row.outcome) && Boolean(row.systemRowVersion && row.conversionId) && row.systemCurrency === row.uploadedCurrency && hasAnyPermission(['conversions.adjust'])
     return true
   }
+  // Chốt nội dung và khóa từng dòng ở bước xem trước để lần retry không đổi quyết định đã xác nhận.
   const preview = () => {
     const rows = items.filter(row => selected.includes(row.id))
     if (!rows.length || rows.length > 100 || rows.some(row => !eligible(row))) { message.error('Chọn tối đa 100 dòng phù hợp với thao tác.'); return }

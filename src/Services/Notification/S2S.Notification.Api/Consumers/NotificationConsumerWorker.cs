@@ -19,6 +19,7 @@ public sealed class NotificationConsumerWorker(
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         Task.Run(() => ConsumeLoopAsync(stoppingToken), stoppingToken);
 
+    // Giữ message lỗi để retry có giới hạn trước khi đưa sang dead letter và tiến offset.
     private async Task ConsumeLoopAsync(CancellationToken stoppingToken)
     {
         consumer.Subscribe(KafkaTopics.NotificationRequested);

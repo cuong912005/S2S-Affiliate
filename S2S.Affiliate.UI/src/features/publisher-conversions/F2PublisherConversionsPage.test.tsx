@@ -31,6 +31,7 @@ afterEach(cleanup)
 function show() { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter><PublisherConversionsPage /></MemoryRouter></QueryClientProvider>) }
 
+// Trang Publisher chỉ đọc lịch sử công khai và không cung cấp các lệnh duyệt hoặc hoàn tiền.
 it('loads owned conversion detail, clearly marks partial history and links its invoice', async () => {
   show()
   expect(await screen.findByText('ORDER-F2')).toBeTruthy()

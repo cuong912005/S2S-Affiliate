@@ -53,4 +53,5 @@ public sealed record UpdateUserSettingsRequest(
     bool WeeklyReportEnabled,
     bool ProductUpdatesEnabled) : VersionedRequest;
 
+// Yêu cầu mật khẩu hiện tại để một phiên bị chiếm không tự đổi thông tin đăng nhập lâu dài.
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);

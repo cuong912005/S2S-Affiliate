@@ -31,6 +31,7 @@ public sealed class ConversionItemRepository : BaseRepository<ConversionItemEnti
         return _dbExecutor.QueryAsync<ConversionItemEntity>(sql, new { conversionIds = conversionIds.ToArray() }, cancellationToken: cancellationToken);
     }
 
+    // Các dòng hàng dùng giao dịch của đơn để không để lại đơn chỉ có một phần chi tiết.
     public async Task InsertManyAsync(
         IReadOnlyList<ConversionItemEntity> items,
         IDbTransaction transaction,

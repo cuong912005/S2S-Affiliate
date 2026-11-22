@@ -36,6 +36,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+// Sửa nguồn phải giữ SubId cũ trừ khi người dùng chủ động xóa giá trị.
 it.each([false, true])('editing source preserves SubId unless explicitly cleared (clear=%s)', async (clear) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<QueryClientProvider client={client}><TrackingLinksPage /></QueryClientProvider>)

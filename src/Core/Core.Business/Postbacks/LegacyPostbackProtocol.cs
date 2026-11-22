@@ -19,6 +19,7 @@ public static class LegacyPostbackProtocol
             throw new DomainException("invalid_api_key", "API key khong hop le.");
     }
 
+    // Giới hạn tuổi chữ ký để giảm khả năng phát lại yêu cầu đã bị thu thập.
     public static void ValidateTimestamp(long timestamp, DateTimeOffset? now = null)
     {
         DateTimeOffset sentAt;
@@ -35,6 +36,7 @@ public static class LegacyPostbackProtocol
             throw new DomainException("invalid_signature", "Chu ky postback khong hop le.");
     }
 
+    // Đối chiếu tổng tiền và dòng hàng trước khi tính hoa hồng để không chấp nhận số liệu lệch.
     public static decimal ValidateAndCalculate(CampaignEntity campaign, PostbackConversionRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.ClickId) || request.ClickId.Length > 100 ||
@@ -48,6 +50,7 @@ public static class LegacyPostbackProtocol
         return campaign.CalculateCommission(request.OrderAmount);
     }
 
+    // Giữ đúng thứ tự và định dạng trường để chữ ký khớp giao thức đối tác hiện hữu.
     public static string BuildSignaturePayload(PostbackConversionRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.ClickId) || string.IsNullOrWhiteSpace(request.OrderId) ||

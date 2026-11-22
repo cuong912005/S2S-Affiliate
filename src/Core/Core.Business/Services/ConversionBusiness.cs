@@ -72,6 +72,7 @@ public sealed class ConversionBusiness(
     public Task AdjustSaleAmountAsync(Guid id, AdjustConversionAmountRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.AdjustSaleAmount, request.RowVersion!, request.Reason, request.Amount), cancellationToken);
 
+    // Các lệnh sửa đơn dùng chung executor để kiểm quyền, trạng thái và audit nhất quán.
     private async Task MutateAsync(ConversionMutationCommand command, CancellationToken cancellationToken)
     {
         await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
@@ -79,6 +80,7 @@ public sealed class ConversionBusiness(
         await uow.CommitAsync(cancellationToken);
     }
 
+    // Duyệt batch trong một giao dịch để một đơn không hợp lệ không để lại kết quả dở dang.
     public async Task BulkApproveAsync(BulkApproveConversionsRequest request, CancellationToken cancellationToken = default)
     {
         if (request.ConversionIds.Count == 0)
@@ -98,6 +100,7 @@ public sealed class ConversionBusiness(
         await uow.CommitAsync(cancellationToken);
     }
 
+    // Advertiser chỉ đọc đơn thuộc chiến dịch của mình kể cả khi tự sửa bộ lọc gửi lên.
     private async Task<QueryFilter> ScopeFilterAsync(QueryFilter filter, CancellationToken cancellationToken)
     {
         if (IsAdmin())

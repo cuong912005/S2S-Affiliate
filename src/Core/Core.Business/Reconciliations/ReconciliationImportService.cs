@@ -31,6 +31,7 @@ public sealed class ReconciliationImportService : IReconciliationImportService
 {
     private static readonly XNamespace Ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
+    // Đọc tuần tự để kiểm soát bộ nhớ và giữ số dòng gốc cho việc sửa lỗi tệp.
     public async IAsyncEnumerable<NormalizedImportRow> ReadAsync(
         Stream input,
         ReconciliationImportProfile profile,
@@ -50,10 +51,16 @@ public sealed class ReconciliationImportService : IReconciliationImportService
         var culture = ResolveCulture(profile.Culture);
         var rowCount = 0;
 
-        while (await reader.ReadAsync())
+        // ReadFromAsync already advances to the following row. Advancing again
+        // here would skip that row in compact (unindented) worksheet XML.
+        while (!reader.EOF)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "row") continue;
+            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "row")
+            {
+                await reader.ReadAsync();
+                continue;
+            }
             var row = (XElement)await XNode.ReadFromAsync(reader, cancellationToken);
             var rowNumber = int.TryParse(row.Attribute("r")?.Value, out var parsedRow) ? parsedRow : rowCount + profile.HeaderRow + 1;
             var cells = ReadCells(row, shared, profile.MaxCellLength);
@@ -98,6 +105,7 @@ public sealed class ReconciliationImportService : IReconciliationImportService
         input.Position = position;
     }
 
+    // Chặn workbook có macro, đường dẫn bất thường hoặc kích thước bung nén vượt hạn mức.
     private static void ValidateArchive(ZipArchive zip, ReconciliationImportProfile profile)
     {
         if (zip.GetEntry("xl/workbook.xml") is null) throw new InvalidDataException("File is not a valid XLSX workbook.");
@@ -138,6 +146,7 @@ public sealed class ReconciliationImportService : IReconciliationImportService
         return result;
     }
 
+    // Từ chối công thức vì giá trị cache trong XLSX có thể không phản ánh số liệu thực.
     private static Dictionary<int, string> ReadCells(XElement row, IReadOnlyList<string> shared, int maxCellLength)
     {
         var result = new Dictionary<int, string>();
@@ -177,6 +186,7 @@ public sealed class ReconciliationImportService : IReconciliationImportService
     private static XmlReaderSettings SafeXmlSettings() => new() { Async = true, DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreComments = true };
     private static CultureInfo ResolveCulture(string culture) { try { return CultureInfo.GetCultureInfo(culture); } catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; } }
     private static decimal? ParseDecimal(string? value, CultureInfo culture) => decimal.TryParse(value?.Trim(), NumberStyles.Number, culture, out var result) || decimal.TryParse(value?.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out result) ? result : null;
+    // Diễn giải ngày trong tệp theo múi giờ profile trước khi so sánh với thời gian UTC.
     private static DateTime? ParseDate(string? value, string timezone, CultureInfo culture)
     {
         TimeZoneInfo zone;

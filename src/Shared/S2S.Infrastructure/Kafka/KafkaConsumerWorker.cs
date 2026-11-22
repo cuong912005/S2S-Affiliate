@@ -14,21 +14,24 @@ public abstract class KafkaConsumerWorker<TEvent>(
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     protected abstract IReadOnlyCollection<string> Topics { get; }
+    protected virtual bool ReplayFailedRecords => false;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         return Task.Run(() => ConsumeLoop(stoppingToken), stoppingToken);
     }
 
+    // Chỉ commit sau handler; lỗi cần phát lại phải giữ offset để không bỏ sót thay đổi nghiệp vụ.
     private async Task ConsumeLoop(CancellationToken stoppingToken)
     {
         consumer.Subscribe(Topics);
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            ConsumeResult<string, string>? result = null;
             try
             {
-                var result = consumer.Consume(stoppingToken);
+                result = consumer.Consume(stoppingToken);
                 var message = JsonSerializer.Deserialize<TEvent>(result.Message.Value, JsonOptions);
 
                 if (message is null)
@@ -57,6 +60,14 @@ public abstract class KafkaConsumerWorker<TEvent>(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Cannot process Kafka topics {Topics}.", string.Join(",", Topics));
+                if (ReplayFailedRecords && result is not null)
+                {
+                    // An infrastructure failure must not be skipped by a later
+                    // successful record committing a higher partition offset.
+                    consumer.Seek(result.TopicPartitionOffset);
+                    try { await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken); }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+                }
             }
         }
     }

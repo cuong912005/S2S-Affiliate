@@ -127,6 +127,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         }
     }
 
+    // Quyền tham gia được kiểm lại trong giao dịch tạo link để chặn Publisher đã bị đình chỉ.
     public override async Task<Guid> CreateAsync(CreateTrackingLinkRequest dto, CancellationToken cancellationToken = default)
     {
         await ValidateCreateAsync(dto, cancellationToken);
@@ -157,6 +158,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         }
     }
 
+    // Chụp nguồn tại lúc click và ghi outbox trước khi redirect để không mất sự kiện khi phát Kafka lỗi.
     public async Task<ClickRedirectResult> TrackClickAsync(string trackingCode, ClickRequestContext context, CancellationToken cancellationToken = default)
     {
         var trackingLink = await GetTrackingLinkForClickAsync(trackingCode, cancellationToken);
@@ -228,6 +230,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
             ?? throw new DomainException("tracking_link_not_found", "Tracking link khong hop le.");
     }
 
+    // Mang snapshot nguồn trong event để xử lý trễ không lấy nhầm thông tin link đã sửa.
     private Task QueueClickReceivedAsync(ClickEntity click, string correlationId, IDbTransaction transaction, CancellationToken cancellationToken)
     {
         var message = new ClickReceivedEvent(
@@ -239,7 +242,10 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
             click.UserAgent,
             click.ClickedAt)
         {
-            CorrelationId = correlationId
+            CorrelationId = correlationId,
+            SchemaVersion = 2,
+            Source = click.Source,
+            SubId = click.SubId
         };
 
         return _outboxMessageRepository.AddAsync(new OutboxMessageEntity
@@ -286,6 +292,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         throw new DomainException("tracking_code_conflict", "Khong tao duoc ma tracking duy nhat.");
     }
 
+    // Giới hạn số lần thử khi va chạm mã để lỗi sinh mã không giữ request vô thời hạn.
     private async Task<string> CreateUniqueClickCodeAsync(CancellationToken cancellationToken)
     {
         for (var i = 0; i < 5; i++)

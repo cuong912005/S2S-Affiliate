@@ -38,6 +38,7 @@ export const campaignParticipationApi = {
     const r = await managementHttpClient.post<ApiResponse<CampaignParticipation>>(`/api/v1/${path}`, request)
     return unwrapApiResponse(r.data, 'Không thể cập nhật trạng thái tham gia.')
   },
+  // Giữ phiên bản và khóa chống lặp khi đổi điều khoản để retry không tạo thay đổi lần nữa.
   async configure(id: string, request: Versioned & { participationMode: ParticipationMode; termsContent: string; idempotencyKey: string }) {
     const r = await managementHttpClient.put<ApiResponse<CampaignParticipation>>(`/api/v1/campaigns/${id}/participation`, request)
     return unwrapApiResponse(r.data, 'Không thể lưu điều khoản và chế độ tham gia.')

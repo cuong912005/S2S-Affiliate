@@ -46,6 +46,7 @@ def _decision_metrics(labels: np.ndarray, selected: np.ndarray) -> dict[str, Any
     }
 
 
+# Chọn top-k theo ngân sách review để đo khả năng phát hiện trong giới hạn nhân lực thực tế.
 def review_budget_metrics(
     samples: Sequence[TrainingSample], probability: Sequence[float], budgets: Sequence[float] = DEFAULT_BUDGETS,
 ) -> list[dict[str, Any]]:
@@ -67,6 +68,7 @@ def review_budget_metrics(
     return result
 
 
+# Tách chất lượng xác suất khỏi ngưỡng quyết định để đánh giá được mức tin cậy của điểm model.
 def probability_quality(
     samples: Sequence[TrainingSample], probability: Sequence[float], n_bins: int = 5,
 ) -> dict[str, Any]:

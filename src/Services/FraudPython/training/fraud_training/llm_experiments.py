@@ -100,6 +100,7 @@ def llm_scores(client, rows, ids, groups, baseline, index, k, namespace, retriev
     return np.array([score for score, _ in scored]), [event for _, event in scored]
 
 
+# Tín hiệu LLM và trọng số kết hợp được chọn trong fold để tập test chỉ dùng cho đánh giá cuối.
 def run_fold(samples, manifest, fold, protocol, config, client=None):
     seed = config["seed"] + 100 * (fold.number + 1)
     feature_set = config["feature_set_by_protocol"][protocol]
@@ -340,6 +341,7 @@ def verify_run(output):
     return {"passed": True, "predictions": len(predictions), "variants": len(actual)}
 
 
+# Đóng băng nguồn và phân vùng trước khi chạy để các kết quả so sánh dùng cùng giao thức.
 def run(config_path, live=False, plan_only=False):
     config = yaml.safe_load(config_path.read_text())
     samples, manifest = audited_samples(Path(config["source_path"]), Path(config["snapshot_path"]))

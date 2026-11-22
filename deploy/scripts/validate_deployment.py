@@ -28,7 +28,7 @@ def main():
     docs = render(args.helm, "-f", str(ROOT / "deploy/staging/values-local.yaml"))
     assert not any(doc["kind"] == "Secret" for doc in docs), "App chart must not own credential values"
     deployments = [doc for doc in docs if doc["kind"] == "Deployment"]
-    assert len(deployments) == 11
+    assert len(deployments) == 13
     for doc in deployments:
         spec = doc["spec"]["template"]["spec"]
         assert spec["serviceAccountName"] == doc["metadata"]["name"]

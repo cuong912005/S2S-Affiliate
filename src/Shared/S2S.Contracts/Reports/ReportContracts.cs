@@ -62,6 +62,7 @@ public sealed record ExportReportRequest(
     ReportRangeRequest Range,
     string Format);
 
+// Tách tác vụ xuất khỏi dữ liệu báo cáo để theo dõi tiến độ và thời hạn tải tệp.
 public sealed record ExportTaskView(
     Guid TaskId,
     string ReportType,
@@ -73,4 +74,5 @@ public sealed record ExportTaskView(
     DateTime? AsOf = null,
     DateTime? ExpiresAt = null,
     long? SizeBytes = null,
-    bool CanDownload = false);
+    bool CanDownload = false,
+    string Format = "csv");

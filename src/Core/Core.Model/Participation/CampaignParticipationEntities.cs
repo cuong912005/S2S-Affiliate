@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.Model.Participation;
 
+// Lưu phiên bản điều khoản đã chấp thuận để truy vết quyền tham gia theo đúng chính sách lúc đó.
 [TableName("campaign_applications")]
 public sealed class CampaignApplicationEntity : BaseEntity<Guid>
 {

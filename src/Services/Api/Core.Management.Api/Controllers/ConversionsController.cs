@@ -119,6 +119,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
 
     [HttpPost("bulk-approve")]
     [AuthorizePermission(Permissions.Conversions.Approve)]
+    // Gửi batch xuống một luồng nghiệp vụ để kiểm phiên bản và duyệt nhất quán trong giao dịch.
     public async Task<ActionResult<ApiResponse<object?>>> BulkApproveAsync(
         [FromBody] BulkApproveConversionsRequest request,
         CancellationToken cancellationToken)

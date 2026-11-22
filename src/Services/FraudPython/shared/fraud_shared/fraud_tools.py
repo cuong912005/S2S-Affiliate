@@ -61,6 +61,7 @@ class FraudToolRegistry:
         self._request = request
         self._rule_result = rule_result
 
+    # Chỉ cho gọi công cụ trong danh sách cố định để yêu cầu từ LLM không thực thi tên hàm tùy ý.
     def execute(self, name: str) -> dict[str, Any]:
         if name == "check_ip_signal":
             return self._check_ip_signal()

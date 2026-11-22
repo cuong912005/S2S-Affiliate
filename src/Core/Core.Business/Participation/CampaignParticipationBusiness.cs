@@ -72,6 +72,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         return new(result.Items.Select(MembershipView).ToArray(), result.PageIndex, result.PageSize, result.TotalItems);
     }
 
+    // Gắn đơn đăng ký với phiên bản điều khoản đã chấp nhận để tránh đồng ý nhầm bản mới.
     public Task<CampaignParticipationView> SubmitAsync(Guid id, SubmitCampaignApplicationRequest request, CancellationToken ct)
     {
         access.RequireRole(SystemRole.Publisher); Require(Permissions.CampaignParticipation.Submit);
@@ -191,6 +192,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
 
     // Called inside the tracking transaction. The same aggregate lock is held by
     // suspension until commit, so no click can observe an earlier Active state.
+    // Kiểm tra quyền tham gia trong giao dịch ghi click hoặc link để không bỏ qua lệnh đình chỉ.
     public async Task EnsureTrackingAllowedAsync(Guid campaignId, Guid publisherId, IDbTransaction tx, CancellationToken ct)
     {
         var campaign = await repo.CampaignAsync(campaignId, tx, false, ct) ?? throw Missing();
@@ -207,6 +209,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
             throw new DomainException("membership_not_active", "Bạn cần được chấp thuận tham gia chiến dịch trước khi tạo liên kết hoặc nhận lượt truy cập.", 403);
     }
 
+    // Khóa và lưu kết quả theo idempotency key để retry không tạo thêm lần tham gia.
     private async Task<CampaignParticipationView> ExecuteAsync(Guid campaignId, Guid? publisherId, string action, string key, object request,
         Func<CampaignEntity, IDbTransaction, Task> mutate, CancellationToken ct, bool exclusive = false)
     {
@@ -262,6 +265,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
     private static int? ParseStatus<T>(string? status) where T : struct, Enum => string.IsNullOrWhiteSpace(status) ? null : Enum.TryParse<T>(status, true, out var value) && Enum.IsDefined(value) ? Convert.ToInt32(value) : throw new DomainException("invalid_status", "Trạng thái không hợp lệ.");
     private static bool IsActive(CampaignEntity c) { var today = DateOnly.FromDateTime(DateTime.UtcNow); return c.Status == CampaignStatus.Active && c.StartDate <= today && (!c.EndDate.HasValue || c.EndDate >= today); }
     private static void EnsureActive(CampaignEntity c) { if (!IsActive(c)) throw Conflict("campaign_not_active", "Chiến dịch không nhận đăng ký mới."); }
+    // Buộc đọc lại khi điều khoản đã đổi kể từ lúc Publisher mở màn hình.
     private static void EnsureTerms(CampaignEntity c, int version) { if (version != c.TermsVersion) throw Conflict("terms_changed", "Điều khoản đã thay đổi. Hãy tải lại và đọc điều khoản mới."); }
     private static void ValidateReason(string? reason, bool required) { if ((required && string.IsNullOrWhiteSpace(reason)) || reason?.Length > 2000) throw new DomainException("invalid_reason", "Cần lý do hợp lệ (tối đa 2.000 ký tự)."); }
     private static DomainException Missing() => DomainException.NotFound("campaign_participation_not_found", "Không tìm thấy dữ liệu tham gia chiến dịch.");

@@ -47,6 +47,7 @@ function attachAccessToken(config: InternalAxiosRequestConfig) {
   return config
 }
 
+// Chia sẻ một promise refresh để nhiều lỗi 401 đồng thời không tiêu thụ token xoay vòng nhiều lần.
 async function refreshAccessToken() {
   const refreshToken = tokenStorage.getRefreshToken()
 
@@ -78,6 +79,7 @@ async function refreshAccessToken() {
   return refreshPromise
 }
 
+// Mỗi request chỉ retry một lần để token lỗi không tạo vòng lặp refresh vô hạn.
 function registerAuthInterceptor(client: typeof managementHttpClient) {
   client.interceptors.request.use(attachAccessToken)
   client.interceptors.response.use(

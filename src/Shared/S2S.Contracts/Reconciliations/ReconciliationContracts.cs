@@ -15,6 +15,7 @@ public sealed record UploadCompleteRequest(string? ContentType = null, string? S
 
 public sealed record RetryReconciliationRequest(string? Phase = null);
 
+// Trả task và URL trạng thái để client theo dõi từng lượt xử lý nền thay vì chờ HTTP kéo dài.
 public sealed record ReconciliationJobResponse(
     Guid ReconciliationId,
     Guid TaskId,

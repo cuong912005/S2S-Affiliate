@@ -12,6 +12,7 @@ namespace S2S.Core.Business.Disputes;
 
 public sealed class DisputeDeadlineProcessor(IDbExecutor db,IUnitOfWorkFactory units,IOutboxMessageRepository outbox)
 {
+    // Bỏ qua các dòng đang bị worker khác khóa để tránh nâng cấp cùng vụ việc hai lần.
     public async Task<int> ProcessAsync(CancellationToken ct)
     {
         await using var u=await units.BeginAsync(cancellationToken:ct); var tx=u.Transaction;

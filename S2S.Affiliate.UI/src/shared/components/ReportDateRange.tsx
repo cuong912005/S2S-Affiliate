@@ -3,6 +3,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 
 export type DateRange = [Dayjs, Dayjs]
 
+// Các kỳ nhanh tính cả hôm nay nên 7 ngày bắt đầu từ hôm nay trừ 6 ngày.
 export function ReportDateRange({ value, onChange }: { value: DateRange; onChange: (range: DateRange) => void }) {
   return (
     <DatePicker.RangePicker

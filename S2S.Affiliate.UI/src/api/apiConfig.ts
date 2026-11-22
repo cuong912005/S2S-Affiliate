@@ -1,3 +1,4 @@
+// Tách origin từng API để cùng giao diện chạy được với gateway hoặc các dịch vụ cục bộ.
 export const apiConfig = {
   managementApiUrl: import.meta.env.VITE_MANAGEMENT_API_URL ?? 'http://localhost:8083',
   dashboardApiUrl: import.meta.env.VITE_DASHBOARD_API_URL ?? 'http://localhost:8084',

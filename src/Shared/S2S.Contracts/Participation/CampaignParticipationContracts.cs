@@ -3,6 +3,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Contracts.Participation;
 
+// Phiên bản điều khoản chứng minh Publisher chấp nhận đúng nội dung đang có hiệu lực.
 public sealed record SubmitCampaignApplicationRequest(string ChannelUrl, string TrafficType, int TermsVersion, string IdempotencyKey);
 public sealed record JoinCampaignRequest(int TermsVersion, string IdempotencyKey);
 public sealed record ParticipationCommandRequest(string? Reason, string IdempotencyKey) : VersionedRequest;

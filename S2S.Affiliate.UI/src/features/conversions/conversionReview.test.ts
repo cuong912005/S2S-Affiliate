@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { canRunAction } from './conversionReview'
 
+// Trạng thái kết thúc phải khóa thao tác chỉnh sửa để UI khớp vòng đời đơn tại Core.
 describe('conversion review actions', () => {
   it('allows review actions while pending', () => {
     expect(canRunAction('Pending', 'approve')).toBe(true)

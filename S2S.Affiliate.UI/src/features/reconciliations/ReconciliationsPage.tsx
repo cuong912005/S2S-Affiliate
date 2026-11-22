@@ -13,13 +13,15 @@ import type { QueryFilter } from '../../shared/types/api'
 import { conversionStatusLabels, displayLabel, matchStatusLabels, reconciliationReasons, taskStatusLabels, validationStatusLabels } from '../../shared/constants/displayLabels'
 import { QueryError } from '../../shared/components/QueryError'
 import { ReconciliationResolutionPanel } from './ReconciliationResolutionPanel'
+import { exportFormatOptions, type ExportFormat } from '../../shared/utils/exportFile'
 
 type WizardValues = { campaignId: string; profileId?: string; dateRange: [Dayjs, Dayjs] }
 const terminalStages: ReconciliationStage[] = ['Validated', 'Completed', 'Failed', 'Cancelled']
-const stageLabels: Record<ReconciliationStage, string> = { UploadPending: 'Chờ tải tệp', Uploaded: 'Đã tải tệp', ReadQueued: 'Chờ đọc', Reading: 'Đang đọc', Validating: 'Đang kiểm tra', Validated: 'Đã kiểm tra', CompareQueued: 'Chờ đối soát', Comparing: 'Đang đối soát', Completed: 'Hoàn thành', Failed: 'Thất bại', Cancelled: 'Đã hủy' }
+const stageLabels: Record<ReconciliationStage, string> = { UploadPending: 'Chờ tải tệp', Uploaded: 'Đã tải tệp', ReadQueued: 'Chờ đọc', Reading: 'Đang đọc', Validating: 'Đang kiểm tra', Validated: 'Đã kiểm tra', CompareQueued: 'Chờ đối soát', ExportQueued: 'Đang chờ xuất tệp', Exporting: 'Đang xuất tệp', Comparing: 'Đang đối soát', Completed: 'Hoàn thành', Failed: 'Thất bại', Cancelled: 'Đã hủy' }
 const statusColors: Record<AsyncTaskStatus, string> = { Pending: 'orange', Running: 'blue', Completed: 'green', Failed: 'red', Cancelled: 'default' }
 const money = new Intl.NumberFormat('vi-VN')
 
+// Theo dõi từng giai đoạn đọc, so sánh và xuất để chỉ bật bước tiếp theo khi dữ liệu đã sẵn sàng.
 export function ReconciliationsPage() {
   const [form] = Form.useForm<WizardValues>()
   const { message } = App.useApp()
@@ -33,6 +35,7 @@ export function ReconciliationsPage() {
   const [uploadProgress, setUploadProgress] = useState(0)
   const [activeId, setActiveId] = useState<string>()
   const [detailId, setDetailId] = useState<string>()
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('xlsx')
 
   const filter = useMemo<QueryFilter>(() => ({ pageIndex, pageSize, search: search.trim() || undefined, conditions: campaignId ? [{ field: 'campaignId', operator: 'Equal', value: campaignId }] : [], sorts: [{ field: 'createdAt', direction: 'Desc' }] }), [campaignId, pageIndex, pageSize, search])
   const listQuery = useQuery({ queryKey: ['reconciliations', filter], queryFn: () => reconciliationsApi.search(filter) })
@@ -65,6 +68,10 @@ export function ReconciliationsPage() {
   const compareMutation = useMutation({ mutationFn: () => reconciliationsApi.compare(activeId!), onSuccess: () => { message.success('Đã xếp hàng đối soát.'); statusQuery.refetch() }, onError: (error) => message.error(errorMessage(error, 'Không thể bắt đầu đối soát.')) })
   const retryMutation = useMutation({ mutationFn: (id: string) => reconciliationsApi.retry(id), onSuccess: () => { message.success('Đã xếp hàng xử lý lại.'); queryClient.invalidateQueries({ queryKey: ['reconciliations'] }); detailStatusQuery.refetch() } })
   const cancelMutation = useMutation({ mutationFn: (id: string) => reconciliationsApi.cancel(id), onSuccess: () => { message.success('Đã hủy phiên đối soát.'); queryClient.invalidateQueries({ queryKey: ['reconciliations'] }); detailStatusQuery.refetch() } })
+  const downloadMutation = useMutation({
+    mutationFn: ({ id, format }: { id: string; format: ExportFormat }) => reconciliationsApi.downloadResult(id, format),
+    onError: (error) => message.error(errorMessage(error, 'Không thể xuất kết quả đối soát. Vui lòng thử lại.')),
+  })
 
   const columns: ColumnsType<ReconciliationView> = [
     { title: 'Mã phiên', dataIndex: 'id', ellipsis: true },
@@ -102,7 +109,7 @@ export function ReconciliationsPage() {
       {activeId && <><Descriptions bordered size="small" column={3} items={[{ key: 'stage', label: 'Giai đoạn', children: stageLabels[statusQuery.data?.stage ?? 'UploadPending'] }, { key: 'progress', label: 'Tiến độ', children: `${statusQuery.data?.progressPercent ?? 0}%` }, { key: 'rows', label: 'Dòng hợp lệ/lỗi', children: `${statusQuery.data?.validRows ?? 0}/${statusQuery.data?.invalidRows ?? 0}` }]} />{statusQuery.data?.errorMessage && <Alert type="error" message={statusQuery.data.errorCode} description={statusQuery.data.errorMessage} style={{ marginTop: 16 }} />}{statusQuery.data?.stage === 'Validated' && <Table style={{ marginTop: 16 }} rowKey="id" size="small" columns={previewColumns} dataSource={previewQuery.data?.items ?? []} pagination={{ pageSize: 10 }} scroll={{ x: 900 }} />}{['ReadQueued', 'Reading', 'Validating', 'CompareQueued', 'Comparing'].includes(statusQuery.data?.stage ?? '') && <Progress percent={statusQuery.data?.progressPercent ?? 0} status="active" style={{ marginTop: 24 }} />}</>}
     </Modal>
 
-    <Modal title="Chi tiết kết quả đối soát" open={Boolean(detailId)} onCancel={() => setDetailId(undefined)} width={1100} footer={<Space>{detailStatusQuery.data?.stage === 'Failed' && <Button loading={retryMutation.isPending} onClick={() => retryMutation.mutate(detailId!)}>Thử lại</Button>}{detailStatusQuery.data && ['UploadPending', 'Uploaded', 'Validated', 'ReadQueued', 'CompareQueued'].includes(detailStatusQuery.data.stage) && <Button danger loading={cancelMutation.isPending} onClick={() => cancelMutation.mutate(detailId!)}>Hủy</Button>}{resultQuery.data?.downloadAvailable && <Button icon={<DownloadOutlined />} onClick={() => reconciliationsApi.downloadResult(detailId!)}>Tải CSV</Button>}<Button onClick={() => setDetailId(undefined)}>Đóng</Button></Space>}>
+    <Modal title="Chi tiết kết quả đối soát" open={Boolean(detailId)} onCancel={() => setDetailId(undefined)} width={1100} footer={<Space wrap>{detailStatusQuery.data?.stage === 'Failed' && <Button loading={retryMutation.isPending} onClick={() => retryMutation.mutate(detailId!)}>Thử lại</Button>}{detailStatusQuery.data && ['UploadPending', 'Uploaded', 'Validated', 'ReadQueued', 'CompareQueued'].includes(detailStatusQuery.data.stage) && <Button danger loading={cancelMutation.isPending} onClick={() => cancelMutation.mutate(detailId!)}>Hủy</Button>}{resultQuery.data?.downloadAvailable && <Space><Select aria-label="Định dạng xuất kết quả đối soát" value={exportFormat} options={exportFormatOptions} onChange={setExportFormat} disabled={downloadMutation.isPending} style={{ width: 160 }} /><Button icon={<DownloadOutlined />} loading={downloadMutation.isPending} onClick={() => downloadMutation.mutate({ id: detailId!, format: exportFormat })}>Xuất kết quả</Button></Space>}<Button onClick={() => setDetailId(undefined)}>Đóng</Button></Space>}>
       <Descriptions bordered size="small" column={4} items={[{ key: 'stage', label: 'Giai đoạn', children: detailStatusQuery.data ? stageLabels[detailStatusQuery.data.stage] : '-' }, { key: 'total', label: 'Tổng', children: resultQuery.data?.totalRows ?? detailStatusQuery.data?.totalRows ?? 0 }, { key: 'matched', label: 'Khớp', children: resultQuery.data?.matchedRows ?? 0 }, { key: 'mismatch', label: 'Lệch', children: resultQuery.data?.mismatchedRows ?? 0 }]} />
       {resultQuery.data && <Space style={{ margin: '16px 0' }} size="large"><Statistic title="Chỉ hệ thống" value={resultQuery.data.onlyInSystemRows} /><Statistic title="Chỉ nhà quảng cáo" value={resultQuery.data.onlyInAdvertiserRows} /><Statistic title="Dòng không hợp lệ" value={resultQuery.data.invalidRows} /></Space>}
       {detailStatusQuery.data?.errorMessage && <Alert type="error" message={detailStatusQuery.data.errorCode} description={detailStatusQuery.data.errorMessage} style={{ marginTop: 16 }} />}

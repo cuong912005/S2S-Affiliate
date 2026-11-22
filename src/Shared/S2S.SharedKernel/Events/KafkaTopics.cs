@@ -1,5 +1,6 @@
 namespace S2S.SharedKernel.Events;
 
+// Tập trung tên topic để producer và consumer không lệch hợp đồng định tuyến sự kiện.
 public static class KafkaTopics
 {
     public const string ClickReceived = "click.received";
@@ -18,11 +19,14 @@ public static class KafkaTopics
     public const string ReconciliationReadRequested = "reconciliation.read.requested";
     public const string ReconciliationReadCompleted = "reconciliation.read.completed";
     public const string ReconciliationCompareRequested = "reconciliation.compare.requested";
+    public const string ReconciliationExportRequested = "reconciliation.export.requested";
     public const string ReconciliationCompleted = "reconciliation.completed";
     public const string ReconciliationFailed = "reconciliation.failed";
     public const string ReconciliationDeadLetter = "reconciliation.dead-letter";
     public const string InvoiceGenerateRequested = "invoice.generate.requested";
     public const string ReportExportRequested = "report.export.requested";
+    public const string ReportExportRetry = "report.export.retry";
+    public const string ReportExportDeadLetter = "report.export.dead-letter";
     public const string NotificationRequested = "notification.requested";
     public const string NotificationDeadLetter = "notification.dead-letter";
 

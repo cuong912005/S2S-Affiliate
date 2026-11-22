@@ -12,6 +12,7 @@ from .experiments import write_csv, write_json
 from .llm_experiments import verify_run
 
 
+# Tách độ phủ gọi LLM khỏi fallback để kết quả dự phòng không bị tính là model đã trả lời.
 def describe(run, output):
     verify_run(run)
     protocol = json.loads((run / "protocol.json").read_text())

@@ -27,6 +27,7 @@ public sealed class EntityMap
 
     public string PrimaryKeyColumn => GetColumnName(PrimaryKey.Name);
 
+    // Tách nguồn đọc khỏi bảng ghi để model có thể đọc view nhưng vẫn cập nhật đúng bảng.
     public static EntityMap Create<TEntity>()
     {
         var entityType = typeof(TEntity);
@@ -43,6 +44,7 @@ public sealed class EntityMap
         return new EntityMap(tableName, readSourceName, properties, primaryKey);
     }
 
+    // Chỉ chấp nhận thuộc tính đã ánh xạ để tên cột từ bộ lọc không trở thành SQL tùy ý.
     public string GetColumnName(string propertyName)
     {
         if (!_columnsByProperty.TryGetValue(propertyName, out var columnName))

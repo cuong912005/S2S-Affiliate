@@ -25,6 +25,7 @@ public sealed class ReportExportDataRow
 
 public sealed class ReportExportDataRepository(IDbExecutor db)
 {
+    // Dùng mốc asOf của tác vụ cho mọi trang để giới hạn dữ liệu theo cùng thời điểm xuất.
     public Task<IReadOnlyList<ReportExportDataRow>> PageAsync(ExportReportRequest request, DateTime asOf, int offset, CancellationToken ct)
     {
         var campaign = request.ReportType == "advertiser:campaign-performance";

@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 
 class ReviewBridgeMixin:
+    # Lưu quyết định và lệnh gửi Core cùng giao dịch để không mất yêu cầu áp dụng khi tiến trình dừng.
     def resolve_review(self, review_id, request, actor_id):
         from .repository import RepositoryConflictError, RepositoryNotFoundError
         body = request.model_dump(by_alias=True, mode="json")
@@ -64,6 +65,7 @@ class ReviewBridgeMixin:
                 next_attempt_at=now()+interval '30 seconds',published_at=case when %s then now() else published_at end
                 where command_id=%s and application_status='Pending'""",("Published" if success else "Retrying",success,UUID(str(command_id))))
 
+    # Đối chiếu đối tượng và kết quả cũ để ack phát lại không thay kết luận đã được Core xác nhận.
     def apply_review_ack(self, payload):
         from .repository import RepositoryConflictError
         if payload.get("schemaVersion") != 1 or payload.get("applicationStatus") not in {"Applied","Conflict","ManualAction","Rejected"}:

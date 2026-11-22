@@ -11,6 +11,7 @@ public sealed record CreateCampaignRequest(
     CommissionType CommissionType,
     decimal CommissionValue);
 
+// Thông tin chung và hoa hồng dùng lệnh riêng vì thay đổi chính sách tiền cần quyền riêng.
 public sealed record UpdateCampaignRequest(
     string Name,
     string LandingUrl,

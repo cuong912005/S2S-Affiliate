@@ -7,6 +7,7 @@ namespace S2S.Core.Dictionary.DependencyInjection;
 
 public static class DictionaryServiceCollectionExtensions
 {
+    // Danh mục dùng chung lớp nghiệp vụ nền để giữ quy tắc audit và kiểm phiên bản khi sửa.
     public static IServiceCollection AddCoreDictionary(this IServiceCollection services)
     {
         services.AddCoreDataAccess();

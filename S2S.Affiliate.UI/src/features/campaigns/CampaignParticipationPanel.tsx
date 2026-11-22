@@ -18,6 +18,7 @@ export function CampaignParticipationPanel({ campaign, onClose }: Props) {
   const publisher = currentUser?.role === 'Publisher'
   const { message } = App.useApp()
   const client = useQueryClient()
+  // Giữ khóa theo nội dung lệnh để retry dùng lại cùng danh tính thay vì tạo đăng ký mới.
   const keys = useRef(new Map<string, string>())
   const [acceptedTerms, setAcceptedTerms] = useState<number | null>(null)
   const [applicationTermsVersion, setApplicationTermsVersion] = useState<number | null>(null)

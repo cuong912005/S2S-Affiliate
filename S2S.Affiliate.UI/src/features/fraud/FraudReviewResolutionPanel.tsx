@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/useAuth'
 import { errorMessage } from '../../shared/utils/errors'
 
 const labels = { Pending: 'Chờ Core xử lý', Applied: 'Core đã phục hồi về chờ duyệt', Conflict: 'Core từ chối do dữ liệu thay đổi', ManualAction: 'Cần xử lý thủ công', Rejected: 'Core không chấp nhận quyết định' }
+// Theo dõi xác nhận Core riêng với kết luận review vì quyền hoặc dữ liệu có thể xung đột khi áp dụng.
 export function FraudReviewResolutionPanel({ review }: { review: FraudReviewCase }) {
   const { hasAnyPermission } = useAuth()
   const { message } = App.useApp()

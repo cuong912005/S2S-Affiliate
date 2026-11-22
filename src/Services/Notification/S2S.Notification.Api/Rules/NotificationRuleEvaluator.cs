@@ -7,6 +7,7 @@ namespace S2S.Notification.Api.Rules;
 
 public sealed class NotificationRuleEvaluator(NotificationRuleCatalog catalog)
 {
+    // Thông báo bắt buộc được ưu tiên trước lựa chọn cá nhân để không bị rule tắt bỏ.
     public NotificationDecision Evaluate(NotificationRequestedV1 request, StoredNotificationRule? rule)
     {
         var defaults = catalog.GetCategory(request.Category);

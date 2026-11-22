@@ -2,6 +2,7 @@ using System.Data;
 
 namespace S2S.Infrastructure.Database;
 
+// Nhận giao dịch từ caller để các câu SQL thuộc nhiều repository vẫn commit nguyên tử.
 public interface IDbExecutor
 {
     Task<int> ExecuteCommandAsync(

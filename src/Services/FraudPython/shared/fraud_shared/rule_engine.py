@@ -75,6 +75,7 @@ def _matches_legacy(condition: str, request: FraudEvaluationRequest) -> bool:
     return False
 
 
+# Giới hạn độ sâu và số nút để rule cấu hình không chiếm tài nguyên vô hạn khi đánh giá.
 def _evaluate_expression(expression: Any, request: FraudEvaluationRequest, *, depth: int, counter: list[int]) -> bool:
     counter[0] += 1
     if counter[0] > _MAX_DSL_NODES or depth > _MAX_DSL_DEPTH or not isinstance(expression, dict):
@@ -119,6 +120,7 @@ def _evaluate_expression(expression: Any, request: FraudEvaluationRequest, *, de
     raise ValueError("Unsupported fraud rule operator")
 
 
+# Chỉ đọc trường trong hợp đồng cho phép để DSL không truy cập thuộc tính tùy ý của request.
 def _get_field(path: str, request: FraudEvaluationRequest) -> Any:
     direct = {
         "objectType": request.object_type,

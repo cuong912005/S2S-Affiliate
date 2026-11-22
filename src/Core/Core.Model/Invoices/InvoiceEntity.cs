@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.Model.Invoices;
 
+// Một hóa đơn chỉ dùng một tiền tệ để tổng thanh toán có ý nghĩa nhất quán.
 [TableName("invoices")]
 public sealed class InvoiceEntity : BaseEntity<Guid>
 {

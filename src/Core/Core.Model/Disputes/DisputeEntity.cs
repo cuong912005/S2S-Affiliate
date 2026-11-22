@@ -12,6 +12,7 @@ public sealed class DisputeEntity
     public string Reason { get; set; } = "";
     public string Status { get; set; } = "Open";
     public Guid? AssigneeId { get; set; }
+    // Giữ riêng cờ tạm giữ tiền vì kết luận vụ việc và việc áp quyết định có thể hoàn tất khác lúc.
     public bool HoldActive { get; set; }
     public DateTime ResponseDueAt { get; set; }
     public string DeadlineTimezone { get; set; } = "Asia/Ho_Chi_Minh";

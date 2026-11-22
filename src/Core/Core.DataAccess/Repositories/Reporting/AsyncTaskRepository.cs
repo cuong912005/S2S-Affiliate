@@ -45,6 +45,7 @@ public sealed class AsyncTaskRepository : BaseRepository<AsyncTaskEntity, Guid>,
         return _dbExecutor.ExecuteCommandAsync(sql, new { taskId, status = AsyncTaskStatus.Running, pending = AsyncTaskStatus.Pending, running = AsyncTaskStatus.Running, now = DateTime.UtcNow }, transaction, cancellationToken);
     }
 
+    // Chỉ gia hạn task đang chạy để không vô tình hồi sinh tác vụ đã kết thúc.
     public Task<int> HeartbeatAsync(Guid taskId, int progressPercent, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = "update async_tasks set progress_percent=@progressPercent,heartbeat_at=@now,updated_at=@now where id=@taskId and status=@running";

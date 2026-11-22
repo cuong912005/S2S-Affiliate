@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Spin } from 'antd'
 
+// Tải trang theo nhu cầu để màn hình đăng nhập không phải tải trước toàn bộ tính năng.
 export const CampaignsPage = lazy(() => import('../features/campaigns/CampaignsPage').then((module) => ({ default: module.CampaignsPage })))
 export const ConversionsPage = lazy(() => import('../features/conversions/ConversionsPage').then((module) => ({ default: module.ConversionsPage })))
 export const DashboardHomePage = lazy(() => import('../features/dashboard/DashboardHomePage').then((module) => ({ default: module.DashboardHomePage })))

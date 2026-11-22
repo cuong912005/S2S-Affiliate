@@ -65,5 +65,6 @@ public sealed class IntegrationTestsController(IIntegrationSandboxBusiness busin
         return Ok(ApiResponse<IntegrationPage<PostbackAttemptView>>.Ok(await business.SearchAttemptsAsync(campaignId, request, ct)));
     }
 
+    // Ngăn cache phản hồi sandbox vì chúng có thể chứa khóa thử chỉ được trả lúc tạo phiên.
     private void NoStore() => Response.Headers.CacheControl = "no-store";
 }

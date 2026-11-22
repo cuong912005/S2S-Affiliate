@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using S2S.Contracts.Auth;
 using S2S.Core.Business.Contexts;
+using S2S.Core.Business.Authentication;
 using S2S.Core.Business.Interfaces;
 using S2S.Core.DataAccess.Repositories.Users;
 using S2S.Infrastructure.Redis;
@@ -24,6 +25,7 @@ public sealed class AuthBusiness(
     private static readonly TimeSpan LockDuration = TimeSpan.FromMinutes(3);
     private readonly IRedisCacheService? _redisCacheService = redisCacheServices.FirstOrDefault();
 
+    // Lưu số lần sai để áp dụng khóa tạm thời ngay cả khi yêu cầu đăng nhập thất bại.
     public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var user = await userRepository.GetByEmailAsync(request.Email, cancellationToken)
@@ -47,6 +49,19 @@ public sealed class AuthBusiness(
             throw new DomainException("invalid_login", "Email hoac mat khau khong dung.");
         }
 
+        return await CreateSessionAsync(user, cancellationToken);
+    }
+
+    public async Task<LoginResponse> LoginExternalAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await userRepository.GetByIdAsync(userId, cancellationToken)
+            ?? throw new DomainException("account_inactive", "Tài khoản không còn hoạt động.", 403);
+        OAuthBusiness.EnsureActive(user);
+        return await CreateSessionAsync(user, cancellationToken);
+    }
+
+    private async Task<LoginResponse> CreateSessionAsync(S2S.Core.Model.Users.UserEntity user, CancellationToken cancellationToken)
+    {
         var permissions = RolePermissionMap.ForRole(user.Role);
         var token = jwtTokenService.CreateToken(user.Id, user.Email, user.Role, user.TokenVersion, permissions);
         var refreshTokenHash = HashToken(token.RefreshToken);
@@ -60,6 +75,7 @@ public sealed class AuthBusiness(
         return ToLoginResponse(user, token);
     }
 
+    // Đổi refresh token sau mỗi lần dùng để token cũ không tiếp tục gia hạn phiên.
     public async Task<LoginResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken = default)
     {
         var refreshTokenHash = HashToken(request.RefreshToken);
@@ -94,6 +110,7 @@ public sealed class AuthBusiness(
         return Task.FromResult(new CurrentUserResponse(userContext.UserId.Value, userContext.Email ?? string.Empty, role, permissions));
     }
 
+    // Thu hồi dữ liệu phiên và cache quyền để các yêu cầu sau không tiếp tục dùng phiên cũ.
     public async Task LogoutAsync(CancellationToken cancellationToken = default)
     {
         var userId = userContext.UserId

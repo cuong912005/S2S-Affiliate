@@ -15,6 +15,7 @@ from .llm_analysis import paired_ap
 from .llm_experiments import summary
 
 
+# Chỉ xuất protocol đã đủ kết quả để run còn thiếu không bị trình bày như benchmark hoàn tất.
 def export_protocol(run, name, output):
     protocol = json.loads((run / "protocol.json").read_text())
     manifest = json.loads((run / "dataset_manifest.json").read_text())

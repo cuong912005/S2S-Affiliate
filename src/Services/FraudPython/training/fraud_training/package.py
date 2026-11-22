@@ -5,6 +5,7 @@ from pathlib import Path
 from .dataset import sha256_file
 
 
+# Đối chiếu toàn bộ checksum trước khi coi thư mục run là gói model có thể sử dụng.
 def main() -> None:
     parser = argparse.ArgumentParser(description="Verify a packaged fraud model and all checksums")
     parser.add_argument("--run-id", required=True)

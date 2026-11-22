@@ -4,6 +4,6 @@
   "tag": "v1.0.0",
   "scope": ["F0:T01,T03,T04", "F1", "F2", "F3", "F4", "F5", "F6", "F7:T23,T24"],
   "excluded": ["T02", "R2:T25-T36"],
-  "schema": {"coreLatest": "0030", "coreVersions": 33, "fraudLatest": "0004", "fraudVersions": 4},
+  "schema": {"coreLatest": "0031", "coreVersions": 34, "fraudLatest": "0005", "fraudVersions": 5},
   "promotion": {"sourceBranch": "ci/trial-r1-1.0.0", "gitopsBranch": "gitops", "imageTags": "full application commit SHA", "releaseGate": "staging acceptance and fault drills"}
 }

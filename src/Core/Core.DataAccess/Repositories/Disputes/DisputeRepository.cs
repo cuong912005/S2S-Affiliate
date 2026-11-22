@@ -17,6 +17,7 @@ public sealed class DisputeRepository(IDbExecutor db)
                 and (@conversionId is null or conversion_id=@conversionId)
             order by created_at desc,id desc limit @take offset @skip
             """, new { actor, role, request.Status, request.ConversionId, take = request.PageSize, skip = (request.PageIndex-1)*request.PageSize }, cancellationToken: ct);
+    // Lọc ghi chú nội bộ tại DB để đối tác không nhận được chúng trong payload trả về.
     public Task<IReadOnlyList<DisputeMessageView>> MessagesAsync(Guid id, bool internalAccess, CancellationToken ct) =>
         db.QueryAsync<DisputeMessageView>("select id,author_id,visibility,body,created_at from dispute_messages where dispute_id=@id and (@internalAccess or visibility='Public') order by created_at,id", new { id, internalAccess }, cancellationToken: ct);
     public Task<IReadOnlyList<DisputeAttachmentView>> AttachmentsAsync(Guid id, bool internalAccess, CancellationToken ct) =>

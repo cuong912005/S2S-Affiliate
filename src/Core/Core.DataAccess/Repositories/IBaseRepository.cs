@@ -5,6 +5,7 @@ using S2S.SharedKernel.Results;
 
 namespace S2S.Core.DataAccess.Repositories;
 
+// Giao dịch do nghiệp vụ truyền vào để nhiều repository có thể commit hoặc rollback cùng nhau.
 public interface IBaseRepository<TEntity, TKey>
     where TEntity : BaseEntity<TKey>
 {

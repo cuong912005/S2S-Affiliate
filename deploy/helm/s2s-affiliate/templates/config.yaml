@@ -16,6 +16,10 @@ data:
   Tracking__BaseUrl: {{ .Values.config.trackingBaseUrl | quote }}
   Jwt__Issuer: {{ .Values.config.jwtIssuer | quote }}
   Jwt__Audience: {{ .Values.config.jwtAudience | quote }}
+  OAuth__Google__Enabled: {{ .Values.oauth.google.enabled | quote }}
+  OAuth__Google__ClientId: {{ .Values.oauth.google.clientId | quote }}
+  OAuth__Google__PublicBaseUrl: {{ .Values.oauth.google.publicBaseUrl | quote }}
+  OAuth__Google__FrontendBaseUrl: {{ .Values.oauth.google.frontendBaseUrl | quote }}
   AUTH_MANAGEMENT_URL: "http://core-management-api"
   ObjectStorage__Root: {{ .Values.config.objectStorageRoot | quote }}
   Metrics__Url: http://+:9091/

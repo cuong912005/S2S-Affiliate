@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 
 
+# Chỉ đăng ký Candidate để tải artifact lên không đồng nghĩa tự động kích hoạt model phục vụ thật.
 def main() -> None:
     parser = argparse.ArgumentParser(description="Register a packaged fraud model as Candidate")
     parser.add_argument("--run-id", required=True)

@@ -6,6 +6,7 @@ namespace S2S.Notification.Api.Hubs;
 [Authorize]
 public sealed class NotificationHub : Hub
 {
+    // Gắn kết nối vào nhóm theo claim để client không tự đăng ký nhận thông báo của người khác.
     public override async Task OnConnectedAsync()
     {
         var userId = Context.UserIdentifier;

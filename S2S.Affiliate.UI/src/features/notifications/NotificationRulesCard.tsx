@@ -6,6 +6,7 @@ import { App, Button, Card, Select, Space, Switch, Table, Tag, Typography } from
 import { notificationApi, type NotificationRule } from '../../api/notificationApi'
 import { QueryError } from '../../shared/components/QueryError'
 
+// Dùng catalog server để cấu hình chỉ chứa mức độ và điều kiện được hệ thống cho phép.
 export function NotificationRulesCard() {
   const { message } = App.useApp()
   const queryClient = useQueryClient()

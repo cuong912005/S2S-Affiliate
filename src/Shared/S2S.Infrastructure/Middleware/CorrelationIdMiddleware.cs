@@ -7,6 +7,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next)
     public const string HeaderName = "X-Correlation-Id";
     public const string ItemName = "CorrelationId";
 
+    // Trả lại cùng correlation ID để client có thể nối lỗi HTTP với log của nhiều dịch vụ.
     public async Task InvokeAsync(HttpContext context)
     {
         var correlationId = context.Request.Headers.TryGetValue(HeaderName, out var headerValue) && !string.IsNullOrWhiteSpace(headerValue)

@@ -30,6 +30,7 @@ class CachedOnlyClient(EvidenceClient):
         return super()._complete_payload(payload, identity, path, messages, max_output)
 
 
+# Chỉ dùng tín hiệu đã cache để so chính sách F1 không bị trộn với lần gọi model mới.
 def run(config):
     old_root = Path('artifacts/fraud-training/llm-experiments/times-gemini-batch-v4-a9e98fc68417')
     frozen = json.loads((old_root/'protocol.json').read_text())

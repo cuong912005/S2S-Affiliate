@@ -474,7 +474,7 @@ set match_status = excluded.match_status,
 
 insert into invoices
 (
-    id, publisher_id, period_from, period_to, total_amount, status,
+    id, publisher_id, period_from, period_to, currency, total_amount, status,
     issued_at, paid_at, payment_reference, created_at, created_by,
     updated_at, updated_by, is_deleted, row_version
 )
@@ -484,6 +484,7 @@ values
     '33333333-3333-3333-3333-333333333333',
     current_date - 30,
     current_date,
+    'VND',
     200000.00,
     2,
     now() - interval '6 hours',
@@ -496,8 +497,11 @@ values
     false,
     null
 )
-on conflict (publisher_id, period_from, period_to) where is_deleted = false do update
-set total_amount = excluded.total_amount,
+on conflict (id) do update
+set period_from = excluded.period_from,
+    period_to = excluded.period_to,
+    currency = excluded.currency,
+    total_amount = excluded.total_amount,
     status = excluded.status,
     issued_at = excluded.issued_at,
     paid_at = excluded.paid_at,
@@ -507,7 +511,7 @@ set total_amount = excluded.total_amount,
 
 insert into invoice_lines
 (
-    id, invoice_id, conversion_id, order_id, order_amount, commission_amount,
+    id, invoice_id, conversion_id, order_id, order_amount, commission_amount, currency,
     created_at, created_by, updated_at, updated_by, is_deleted, row_version
 )
 values
@@ -518,6 +522,7 @@ values
     'ORDER-DEMO-1004',
     2000000.00,
     200000.00,
+    'VND',
     now() - interval '6 hours',
     '11111111-1111-1111-1111-111111111111',
     null,
@@ -528,6 +533,7 @@ values
 on conflict (conversion_id) where is_deleted = false do update
 set order_amount = excluded.order_amount,
     commission_amount = excluded.commission_amount,
+    currency = excluded.currency,
     updated_at = now(),
     is_deleted = false;
 

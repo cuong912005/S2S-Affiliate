@@ -68,6 +68,7 @@ if (!string.IsNullOrWhiteSpace(kafkaBootstrapServers))
 var app = builder.Build();
 app.UseS2SInfrastructure();
 app.UseCors();
+// SignalR và HTTP dùng cùng xác thực để thông báo chỉ tới đúng người sở hữu phiên.
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");

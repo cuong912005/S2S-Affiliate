@@ -10,6 +10,7 @@ public sealed class ConversionChangedReportHandler(
     IUnitOfWorkFactory unitOfWorkFactory,
     ILogger<ConversionChangedReportHandler> logger) : IEventHandler<ConversionChangedEvent>
 {
+    // Projection và dấu event đã xử lý dùng cùng giao dịch để Kafka gửi lại không làm lệch báo cáo.
     public async Task HandleAsync(
         ConversionChangedEvent message,
         MessageContext context,

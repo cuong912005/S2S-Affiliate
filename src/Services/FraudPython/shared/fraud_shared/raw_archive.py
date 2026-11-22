@@ -13,6 +13,7 @@ class RawEventArchive:
         self._initialized = False
 
     @classmethod
+    # Chỉ bật lưu trữ theo cấu hình để môi trường không có kho object vẫn khởi tạo được dịch vụ.
     def from_environment(cls) -> "RawEventArchive | None":
         if os.getenv("FRAUD_STORAGE_ENABLED", "").lower() == "false":
             return None

@@ -6,6 +6,7 @@ type PlaceholderPageProps = {
   description: string
 }
 
+// Hiển thị trạng thái trống rõ ràng để chức năng chưa có dữ liệu không bị hiểu là lỗi tải trang.
 export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
   return (
     <Card>

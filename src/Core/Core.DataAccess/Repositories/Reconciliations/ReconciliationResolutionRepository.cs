@@ -25,6 +25,7 @@ public sealed class ReconciliationResolutionRepository(IDbExecutor db)
     public Task<ReconciliationItemEntity?> GetItemAsync(Guid sessionId, Guid itemId, IDbTransaction transaction, CancellationToken ct) =>
         db.QuerySingleAsync<ReconciliationItemEntity>("select * from reconciliation_items where id=@itemId and reconciliation_id=@sessionId and not is_deleted for share", new { itemId, sessionId }, transaction, ct);
 
+    // Tuần tự hóa quyết định trên một dòng đối soát để không áp dụng hai hướng xử lý cùng lúc.
     public Task LockAsync(Guid sessionId, string key, Guid itemId, IDbTransaction transaction, CancellationToken ct) =>
         db.ExecuteCommandAsync("select pg_advisory_xact_lock(hashtextextended(@keyLock,0)); select pg_advisory_xact_lock(hashtextextended(@itemLock,0));",
             new { keyLock = $"reconciliation-resolution:{sessionId:D}:{key}", itemLock = $"reconciliation-resolution-item:{itemId:D}" }, transaction, ct);

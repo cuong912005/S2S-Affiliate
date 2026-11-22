@@ -6,6 +6,7 @@ namespace S2S.Core.DataAccess.Repositories.Reporting;
 
 public sealed class ConversionReportProjectionRepository(IDbExecutor dbExecutor) : IConversionReportProjectionRepository
 {
+    // Chống lặp bằng event ID trong DB để khởi động lại consumer không cộng báo cáo lần nữa.
     public async Task<bool> TryBeginEventAsync(
         ConversionChangedEvent message,
         IDbTransaction transaction,

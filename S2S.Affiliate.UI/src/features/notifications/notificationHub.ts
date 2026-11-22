@@ -12,6 +12,7 @@ export type NotificationHubHandlers = {
 
 let connection: signalR.HubConnection | null = null
 
+// Giữ một kết nối dùng chung để nhiều component không nhận lặp cùng thông báo.
 export async function startNotificationHub(handlers: NotificationHubHandlers) {
   if (connection) return
 
@@ -37,6 +38,7 @@ export async function startNotificationHub(handlers: NotificationHubHandlers) {
   }
 }
 
+// Bỏ tham chiếu trước khi chờ đóng để phiên đăng nhập mới không tái sử dụng kết nối cũ.
 export async function stopNotificationHub() {
   const active = connection
   connection = null

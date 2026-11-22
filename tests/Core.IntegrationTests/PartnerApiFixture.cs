@@ -17,6 +17,8 @@ using S2S.Core.DataAccess.Repositories.Tracking;
 using S2S.Core.DataAccess.Repositories.Users;
 using S2S.Core.Dictionary.DependencyInjection;
 using S2S.Core.Management.Api.Controllers;
+using S2S.Core.Management.Api.Authentication;
+using System.Threading.RateLimiting;
 using S2S.Core.Dashboard.Api.Controllers;
 using S2S.Core.Model.Campaigns;
 using S2S.Core.Model.Conversions;
@@ -66,7 +68,8 @@ public abstract class PartnerApiFixture : IAsyncLifetime
         Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "S2S.Affiliate.slnx"))) directory = directory.Parent;
-        Root = directory?.FullName ?? throw new InvalidOperationException("Repository root not found");
+        Root = directory?.FullName ?? Directory.GetCurrentDirectory();
+        if (!File.Exists(Path.Combine(Root, "S2S.Affiliate.slnx"))) throw new InvalidOperationException("Repository root not found");
         string[] scripts = ["001_auth_user_audit.sql", "002_campaign_commission.sql", "003_tracking_click.sql",
             "004_postback_conversion.sql", "005_conversion_approval_reconciliation.sql", "006_invoice_payout.sql",
             "007_reporting_async_task.sql", "011_user_token_version.sql", "012_user_profile_settings.sql",
@@ -75,7 +78,8 @@ public abstract class PartnerApiFixture : IAsyncLifetime
             "018_reconciliation_import_pipeline.sql", "019_reconciliation_pipeline_completion.sql",
             "021_fraud_result_projection.sql", "022_invoice_currency.sql", "023_f0_tracking_delivery.sql",
             "024_campaign_participation.sql", "025_publisher_conversion_audit.sql", "026_integration_sandbox.sql",
-            "027_reconciliation_resolutions.sql", "028_report_csv_export.sql", "029_disputes_fraud_bridge.sql"];
+            "027_reconciliation_resolutions.sql", "028_report_csv_export.sql", "029_disputes_fraud_bridge.sql",
+            "030_report_kafka_retry.sql", "031_import_export_workers.sql", "032_oauth_identities.sql"];
         foreach (var script in scripts)
         {
             if (script == "021_fraud_result_projection.sql") await Db.ExecuteCommandAsync("drop view vw_core_conversions cascade");
@@ -102,6 +106,10 @@ public abstract class PartnerApiFixture : IAsyncLifetime
         builder.Services.AddS2SJwtAuthentication(builder.Configuration);
         builder.Services.AddCoreBusiness();
         builder.Services.AddCoreDictionary();
+        ConfigureOAuth(builder);
+        builder.Services.AddLoginProtection();
+        builder.Services.AddRateLimiter(options => options.AddPolicy("oauth", _ =>
+            RateLimitPartition.GetNoLimiter("test")));
         _app = builder.Build();
         _app.UseMiddleware<ExceptionHandlingMiddleware>();
         _app.Use(async (context, next) =>
@@ -117,6 +125,7 @@ public abstract class PartnerApiFixture : IAsyncLifetime
         });
         _app.UseAuthentication();
         _app.UseAuthorization();
+        _app.UseRateLimiter();
         _app.MapControllers();
         await _app.StartAsync();
         var address = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
@@ -132,6 +141,8 @@ public abstract class PartnerApiFixture : IAsyncLifetime
         Link = await SeedLinkAsync(Publisher);
         OtherLink = await SeedLinkAsync(OtherPublisher);
     }
+
+    protected virtual void ConfigureOAuth(WebApplicationBuilder builder) => builder.Services.AddGoogleOAuth(builder.Configuration);
 
     private async Task SeedUserAsync(Guid id, SystemRole role) => await new UserRepository(Db).InsertAsync(new UserEntity
     {

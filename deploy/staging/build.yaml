@@ -55,6 +55,22 @@ services:
       args:
         PROJECT_PATH: src/Services/Worker/Core.Report.Worker/Core.Report.Worker.csproj
         ENTRY_DLL: Core.Report.Worker.dll
+  core-import-worker:
+    image: local/s2s/core-import-worker:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Worker/Core.Import.Worker/Core.Import.Worker.csproj
+        ENTRY_DLL: Core.Import.Worker.dll
+  core-export-worker:
+    image: local/s2s/core-export-worker:staging
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Worker/Core.Export.Worker/Core.Export.Worker.csproj
+        ENTRY_DLL: Core.Export.Worker.dll
   core-reconciliation-worker:
     image: local/s2s/core-reconciliation-worker:staging
     build:

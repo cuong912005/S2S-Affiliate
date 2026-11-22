@@ -1,0 +1,1 @@
+-- @include ../../database/032_oauth_identities.sql

@@ -5,6 +5,9 @@ const errorLabels: Record<string, string> = {
   row_version_required: 'Vui lòng tải lại dữ liệu trước khi lưu thay đổi.',
   invalid_credentials: 'Email hoặc mật khẩu không đúng.',
   invalid_login: 'Email hoặc mật khẩu không đúng.',
+  captcha_required: 'Vui lòng nhập mã xác nhận.',
+  captcha_invalid: 'Mã xác nhận không đúng hoặc đã hết hạn. Vui lòng nhập mã mới.',
+  captcha_unavailable: 'Không thể kiểm tra mã xác nhận. Vui lòng thử lại sau.',
   account_locked: 'Tài khoản đang bị khóa tạm thời. Vui lòng thử lại sau 3 phút.',
   account_inactive: 'Tài khoản không còn hoạt động. Vui lòng liên hệ quản trị viên.',
   invalid_refresh_token: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
@@ -17,6 +20,7 @@ const errorLabels: Record<string, string> = {
   unauthorized: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
 }
 
+// Ưu tiên mã lỗi ổn định để thông báo vẫn nhất quán khi nội dung lỗi server thay đổi.
 export function localizedApiMessage(code: string | null | undefined, message: string | null | undefined, fallback: string) {
   if (code && errorLabels[code]) return errorLabels[code]
   // Preserve Vietnamese business messages; use the contextual message for untranslated server errors.

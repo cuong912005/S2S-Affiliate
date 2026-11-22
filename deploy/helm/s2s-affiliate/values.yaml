@@ -11,6 +11,8 @@ imageTags:
   notification-api: ""
   fraud-api: ""
   core-report-worker: ""
+  core-import-worker: ""
+  core-export-worker: ""
   core-reconciliation-worker: ""
   fraud-worker: ""
   frontend: ""
@@ -35,6 +37,13 @@ config:
   reconciliationLeaseTimeoutMinutes: 30
   llmEnabled: false
   extra: {}
+oauth:
+  google:
+    enabled: false
+    clientId: ""
+    publicBaseUrl: https://api.example.com
+    frontendBaseUrl: https://affiliate.example.com
+    secretName: s2s-google-oauth
 storage:
   enabled: false
   backend: aws
@@ -142,6 +151,18 @@ workloads:
     healthPath: /ready
     secretGroups: [fraud, redis]
   core-report-worker:
+    kind: worker
+    replicas: 1
+    secretGroups: [core, redis, kafka]
+    reconciliationVolume: true
+  core-import-worker:
+    kind: worker
+    replicas: 1
+    port: 9091
+    healthPath: /metrics
+    secretGroups: [core, redis, kafka]
+    reconciliationVolume: true
+  core-export-worker:
     kind: worker
     replicas: 1
     secretGroups: [core, redis, kafka]

@@ -4,6 +4,7 @@ using S2S.Core.Model.Integrations;
 
 namespace S2S.Core.DataAccess.Repositories.Integrations;
 
+// Khóa tạo phiên và idempotency key giúp yêu cầu thử lại dùng lại đúng dữ liệu sandbox.
 public interface IIntegrationSandboxRepository
 {
     Task LockCreationAsync(Guid campaignId, Guid actorId, string key, IDbTransaction transaction, CancellationToken ct);

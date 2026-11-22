@@ -5,6 +5,7 @@ using S2S.SharedKernel.Events;
 
 namespace Core.Report.Worker;
 
+// Tách consumer kết quả Fraud để việc cập nhật rủi ro không dùng nhầm hợp đồng thay đổi đơn.
 public sealed class FraudResultConsumer(IConfiguration configuration)
 {
     public IConsumer<string, string> Value { get; } =

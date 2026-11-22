@@ -55,6 +55,7 @@ def checked_response(client, system, context, namespace):
         ('requestId', 'cacheHit', 'inputTokens', 'outputTokens', 'elapsedMs')}
 
 
+# Giới hạn kế hoạch trong cấu trúc đã cho phép để agent không sinh lệnh thực thi tùy ý.
 def validate_plan(plan):
     if not isinstance(plan, dict) or set(plan) != {'depth', 'iterations', 'l2_leaf_reg', 'feature', 'reason'}:
         raise ValueError('Invalid plan fields')
@@ -191,6 +192,7 @@ def escalated(scores, rows, rules, ceiling=.9):
     return result
 
 
+# Xác minh rule bằng cửa sổ độc lập để phản hồi phát triển không trở thành điểm số test.
 def verify_rule(rule, rows, labels, current_scores, current_rules, *, min_support=5, min_lower=.5):
     mask = rule_mask(rule, rows)
     n, tp = int(mask.sum()), int(np.asarray(labels)[mask].sum())
@@ -253,6 +255,7 @@ def rule_control(train, labels, scores, verification, verification_labels, verif
     return rules, history
 
 
+# Từ chối ghi tiếp khi giao thức đổi để một thư mục run luôn đại diện cùng điều kiện thử nghiệm.
 def freeze_protocol(output, config, samples, manifest, folds, family):
     output.mkdir(parents=True, exist_ok=True)
     names = ['llm_research.py', 'llm_evidence.py', 'llm_posttrain.py', 'llm_temporal_research.py']

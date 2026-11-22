@@ -3,7 +3,7 @@ import type { PropsWithChildren } from 'react'
 
 import { authApi } from '../api/authApi'
 import { AuthContext, type AuthContextValue } from './authContextValue'
-import type { AuthStatus, CurrentUser, LoginRequest } from './authTypes'
+import type { AuthStatus, CurrentUser, LoginRequest, LoginResponse } from './authTypes'
 import { tokenStorage } from './tokenStorage'
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -36,13 +36,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [logout])
 
-  const login = useCallback(async (request: LoginRequest) => {
-    const result = await authApi.login(request)
+  // Chỉ xác nhận đăng nhập sau khi lấy danh tính từ API để không tin quyền dựa trên token lưu cục bộ.
+  const acceptOAuthSession = useCallback(async (result: LoginResponse) => {
     tokenStorage.saveTokens(result)
-    const user = await authApi.me()
-    setCurrentUser(user)
-    setStatus('authenticated')
-  }, [])
+    try {
+      const user = await authApi.me()
+      setCurrentUser(user)
+      setStatus('authenticated')
+    } catch (error) {
+      logout()
+      throw error
+    }
+  }, [logout])
+
+  const login = useCallback(async (request: LoginRequest) => {
+    await acceptOAuthSession(await authApi.login(request))
+  }, [acceptOAuthSession])
 
   useEffect(() => {
     const accessToken = tokenStorage.getAccessToken()
@@ -82,13 +91,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       status,
       isAuthenticated: status === 'authenticated',
       login,
+      acceptOAuthSession,
       logout,
       reloadCurrentUser,
       hasPermission: (permission) => permissions.has(permission),
       hasAnyPermission: (requiredPermissions) =>
         requiredPermissions.length === 0 || requiredPermissions.some((permission) => permissions.has(permission)),
     }
-  }, [currentUser, login, logout, reloadCurrentUser, status])
+  }, [currentUser, login, acceptOAuthSession, logout, reloadCurrentUser, status])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

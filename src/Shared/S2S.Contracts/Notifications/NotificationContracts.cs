@@ -2,6 +2,7 @@ using System.Text.Json;
 
 namespace S2S.Contracts.Notifications;
 
+// Idempotency key chống thông báo trùng cho cùng nghiệp vụ dù sự kiện được giao nhiều lần.
 public sealed record NotificationRequestedV1(
     Guid EventId,
     string IdempotencyKey,

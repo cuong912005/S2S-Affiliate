@@ -200,6 +200,7 @@ export function CampaignsPage() {
     setIsCampaignModalOpen(true)
   }
 
+  // Chụp dữ liệu cùng phiên bản lúc mở form để lần refetch danh sách không nâng phiên bản của nội dung cũ.
   const openEditModal = (campaign: CampaignView) => {
     setEditingCampaign(campaign)
     campaignForm.setFieldsValue({
@@ -251,6 +252,7 @@ export function CampaignsPage() {
     })
   }
 
+  // Hoa hồng dùng phiên bản riêng của form đang sửa để xung đột không bị che bởi cache mới.
   const submitCommission = (values: CommissionFormValue) => {
     if (!commissionCampaign) {
       return

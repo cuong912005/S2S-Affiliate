@@ -15,6 +15,7 @@ public sealed class GatewayMetrics
     private long _maxDurationMilliseconds;
     private readonly ConcurrentDictionary<int, long> _statusCodes = new();
 
+    // Dùng cập nhật nguyên tử vì nhiều request cùng ghi số liệu trong một gateway.
     public void RecordRequest(int statusCode, long durationMilliseconds)
     {
         Interlocked.Increment(ref _requests);

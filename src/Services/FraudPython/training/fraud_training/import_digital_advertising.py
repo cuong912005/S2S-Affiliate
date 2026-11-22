@@ -37,6 +37,7 @@ PROXY_FEATURES = {
 }
 
 
+# Chuẩn hóa dữ liệu quảng cáo về schema serving nhưng giữ phạm vi PoC để không nhầm là nhãn affiliate thật.
 def build_samples(source: Path) -> tuple[list[TrainingSample], dict[str, Any]]:
     with source.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -144,6 +145,7 @@ def _timestamp(value: str) -> datetime:
     return datetime.fromtimestamp(timestamp_ms / 1000.0, tz=timezone.utc)
 
 
+# Nguồn dùng mili giây còn đặc trưng serving dùng giây nên cần quy đổi trước khi tạo mẫu.
 def _duration_seconds(value: str) -> float | None:
     normalized = value.strip()
     if not normalized:

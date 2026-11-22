@@ -26,6 +26,7 @@ afterEach(cleanup)
 function show() { const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><AuditLogsPage /></QueryClientProvider>) }
 
+// Kiểm mốc cuối ngày và snapshot đã lọc để audit không mất dòng hoặc lộ payload nội bộ.
 it('shows real audit actor/action/correlation and safe before/after detail', async () => {
   show()
   expect(await screen.findByText('actor-id')).toBeTruthy()

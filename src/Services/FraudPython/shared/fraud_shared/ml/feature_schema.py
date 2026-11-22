@@ -3,7 +3,7 @@ from typing import Any
 
 from ..models import FraudEvaluationRequest
 
-FEATURE_SCHEMA_VERSION = "conv_features_v1"
+FEATURE_SCHEMA_VERSION = "conv_features_v2"
 
 NUMERIC_FEATURES = (
     "order_amount_log",
@@ -41,6 +41,7 @@ FORBIDDEN_FEATURES = {
 }
 
 
+# Buộc vector khớp schema đã đăng ký để serving không âm thầm đổi ý nghĩa đầu vào của model.
 def build_model_features(request: FraudEvaluationRequest) -> dict[str, float | str]:
     if request.object_type != "Conversion":
         raise ValueError("The conversion model cannot score click events")
@@ -78,8 +79,11 @@ def build_model_features(request: FraudEvaluationRequest) -> dict[str, float | s
 
 
 def schema_document() -> dict[str, Any]:
+    from ..behavior_history import SEMANTICS_VERSION
     return {
         "version": FEATURE_SCHEMA_VERSION,
+        "behaviorSemantics": SEMANTICS_VERSION,
+        "historyWindow": "[eventTime-window, eventTime)",
         "objectType": "Conversion",
         "numeric": list(NUMERIC_FEATURES),
         "categorical": list(CATEGORICAL_FEATURES),

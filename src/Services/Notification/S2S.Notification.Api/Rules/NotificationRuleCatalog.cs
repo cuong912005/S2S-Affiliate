@@ -22,6 +22,7 @@ public sealed class NotificationRuleCatalog
         Items.FirstOrDefault(item => string.Equals(item.ScopeKey, category, StringComparison.OrdinalIgnoreCase))
         ?? new NotificationRuleCatalogItem("category", category, category, true, true, "info", false, []);
 
+    // Catalog giới hạn loại rule và trường điều kiện để cấu hình người dùng không vượt chính sách hệ thống.
     public NotificationRuleCatalogItem Validate(string scopeType, string scopeKey, string minimumSeverity, IEnumerable<string> conditionKeys)
     {
         if (scopeType is not ("category" or "event"))

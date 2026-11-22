@@ -11,6 +11,7 @@ public sealed class GatewayResilienceHandler(GatewayMetrics metrics) : Delegatin
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(150);
     private readonly ConcurrentDictionary<string, CircuitState> _circuits = new(StringComparer.OrdinalIgnoreCase);
 
+    // Chỉ retry phương thức đọc an toàn để gateway không tự lặp thao tác ghi nghiệp vụ.
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var destination = request.RequestUri?.Authority ?? "unknown";

@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using S2S.Contracts.Reports;
+using S2S.Contracts.Events;
 using S2S.Core.DataAccess.Repositories.Reporting;
 using S2S.Infrastructure.ObjectStorage;
+using S2S.Infrastructure.Exports;
 
 namespace S2S.Core.Business.Reports;
 
@@ -27,29 +30,41 @@ public sealed class ReportCsvExportProcessor(ReportCsvExportRepository exports, 
 {
     public async Task ProcessAsync(Guid taskId, CancellationToken ct = default)
     {
-        var job = await exports.ClaimAsync(taskId, ct);
-        if (job is null) return;
+        var current = await exports.GetAsync(taskId, ct);
+        if (current is not null) await ProcessDeliveryAsync(new(taskId, current.RunId, current.DeliverySequence), ct);
+    }
+
+    // Nhận lease theo lượt chạy để message cũ không xuất đè kết quả của lần retry.
+    public async Task<DateTime?> ProcessDeliveryAsync(ReportExportDeliveryEvent delivery, CancellationToken ct = default)
+    {
+        var claim = await exports.ClaimDeliveryAsync(delivery, ct);
+        var job = claim.Job;
+        if (job is null) return claim.RetryAt;
+        var taskId = job.Id;
         var token = job.LeaseToken!.Value;
         using var heartbeatCancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var heartbeat = KeepAliveAsync(taskId, token, heartbeatCancellation);
-        var temp = Path.Combine(Path.GetTempPath(), "s2s-report-" + Guid.NewGuid().ToString("N") + ".csv");
-        var key = $"reports/{taskId:N}/{token:N}.csv";
+        var temp = Path.Combine(Path.GetTempPath(), "s2s-report-" + Guid.NewGuid().ToString("N") + ".tmp");
+        string? key = null;
         var uploaded = false;
         var completed = false;
         try
         {
             var request = JsonSerializer.Deserialize<ExportReportRequest>(job.PayloadJson ?? "", new JsonSerializerOptions(JsonSerializerDefaults.Web))
                 ?? throw new InvalidDataException("export_payload_invalid");
-            if (request.Format != "csv" || job.CreatedBy is null || job.OwnerRole is null || job.AsOf is null)
+            if (request.Format is not ("csv" or "xlsx" or "pdf") || request.Range is null || job.CreatedBy is null
+                || job.OwnerRole is not ("Admin" or "Advertiser" or "Publisher") || job.AsOf is null)
                 throw new InvalidDataException("export_payload_invalid");
+            key = $"reports/{taskId:N}/{token:N}.{request.Format}";
             // Ownership comes exclusively from the persisted task, never from the Kafka envelope.
             request = request with { Range = job.OwnerRole switch {
                 "Publisher" => request.Range with { PublisherId = job.CreatedBy, AdvertiserId = null },
                 "Advertiser" => request.Range with { AdvertiserId = job.CreatedBy }, _ => request.Range } };
             await using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
-                await using (var writer = new StreamWriter(file, new UTF8Encoding(true), 65536, leaveOpen: true))
+                if (request.Format == "csv")
                 {
+                    await using var writer = new StreamWriter(file, new UTF8Encoding(true), 65536, leaveOpen: true);
                     await writer.WriteLineAsync("reportType,asOf,timezone,fromDate,toDate,rowKind,campaignId,publisherId,productId,sku,productName,category,currency,clicks,conversions,revenue,commission,unitsSold,grossRevenue,discountAmount,netRevenue".AsMemory(), ct);
                     for (var offset = 0; ; offset += 1000)
                     {
@@ -65,27 +80,63 @@ public sealed class ReportCsvExportProcessor(ReportCsvExportRepository exports, 
                     }
                     await writer.FlushAsync(ct);
                 }
+                else
+                {
+                    var fields = ReportExportTable.Fields(request.ReportType);
+                    var metadata = new Dictionary<string, string>
+                    {
+                        ["Kỳ báo cáo"] = $"{request.Range.FromDate:dd/MM/yyyy} - {request.Range.ToDate:dd/MM/yyyy}",
+                        ["Mốc dữ liệu (UTC)"] = job.AsOf.Value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                        ["Chiến dịch"] = request.Range.CampaignId?.ToString() ?? "Tất cả trong phạm vi truy cập",
+                        ["Phạm vi"] = "Toàn bộ dữ liệu theo bộ lọc yêu cầu; tách riêng từng loại tiền tệ."
+                    };
+                    await TabularExport.WriteAsync(file, request.Format, ReportExportTable.Title(request.ReportType), metadata,
+                        fields.Select(f => f.Column).ToArray(), RowsAsync(request, job.AsOf.Value, taskId, token, fields, heartbeatCancellation.Token), heartbeatCancellation.Token);
+                }
                 file.Position = 0;
-                await storage.UploadAsync(key, file, "text/csv; charset=utf-8", ct);
+                heartbeatCancellation.Token.ThrowIfCancellationRequested();
+                await storage.UploadAsync(key, file, TabularExport.ContentType(request.Format), heartbeatCancellation.Token);
                 uploaded = true;
-                completed = await exports.CompleteAsync(taskId, token, key, file.Length, ct);
+                completed = await exports.CompleteAsync(taskId, token, key, file.Length, ct, TabularExport.ContentType(request.Format));
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception error)
         {
             logger.LogWarning("Report export {TaskId} attempt {Attempt} failed ({ErrorType}).", taskId, job.Attempt, error.GetType().Name);
-            await exports.FailAsync(taskId, token, error is InvalidDataException ? "export_payload_invalid" : "export_processing_failed", ct);
+            var invalid = error is InvalidDataException or JsonException;
+            await exports.FailAsync(taskId, token, invalid ? "export_payload_invalid" : "export_processing_failed", ct, permanent: invalid);
         }
         finally
         {
             heartbeatCancellation.Cancel();
-            try { await heartbeat; } catch (OperationCanceledException) { }
+            try { await heartbeat; }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { logger.LogWarning("Export heartbeat stopped ({ErrorType}).", error.GetType().Name); }
             if (File.Exists(temp)) File.Delete(temp);
-            if (uploaded && !completed) await storage.DeleteAsync(key, CancellationToken.None);
+            if (uploaded && !completed && key is not null) await storage.DeleteAsync(key, CancellationToken.None);
+        }
+        return null;
+    }
+
+    // Gia hạn lease giữa các trang để job lớn không bị worker khác nhận lại khi vẫn đang chạy.
+    private async IAsyncEnumerable<IReadOnlyList<object?>> RowsAsync(ExportReportRequest request, DateTime asOf,
+        Guid taskId, Guid token, IReadOnlyList<ReportExportField> fields, [EnumeratorCancellation] CancellationToken ct)
+    {
+        for (var offset = 0; ; offset += 1000)
+        {
+            var page = await data.PageAsync(request, asOf, offset, ct);
+            foreach (var row in page)
+            {
+                ct.ThrowIfCancellationRequested();
+                yield return fields.Select(f => f.Value(row)).ToArray();
+            }
+            if (await exports.HeartbeatAsync(taskId, token, 50, ct) == 0) throw new InvalidOperationException("export_lease_lost");
+            if (page.Count < 1000) break;
         }
     }
 
+    // Hủy lượt xuất khi mất lease để không công bố tệp do worker hết quyền tạo ra.
     private async Task KeepAliveAsync(Guid id, Guid token, CancellationTokenSource cancellation)
     {
         try
@@ -95,5 +146,10 @@ public sealed class ReportCsvExportProcessor(ReportCsvExportRepository exports, 
                 if (await exports.HeartbeatAsync(id, token, 50, cancellation.Token) == 0) { cancellation.Cancel(); return; }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            cancellation.Cancel();
+            throw;
+        }
     }
 }

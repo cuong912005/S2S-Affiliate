@@ -40,6 +40,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         return new PagedResult<TViewDto>(items, result.PageIndex, result.PageSize, result.TotalItems);
     }
 
+    // Lưu dữ liệu và audit cùng giao dịch để lịch sử phản ánh đúng thao tác đã commit.
     public virtual async Task<TKey> CreateAsync(TCreateDto dto, CancellationToken cancellationToken = default)
     {
         await BeforeCreateAsync(dto, cancellationToken);
@@ -72,6 +73,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         }
     }
 
+    // Kiểm quyền và phiên bản trước khi sửa để ngăn truy cập chéo và ghi đè dữ liệu mới.
     public virtual async Task UpdateAsync(TKey id, TUpdateDto dto, CancellationToken cancellationToken = default)
     {
         await BeforeUpdateAsync(id, dto, cancellationToken);
@@ -107,6 +109,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         }
     }
 
+    // Xóa mềm vẫn cần kiểm phiên bản và audit vì dữ liệu còn phục vụ truy vết.
     public virtual async Task DeleteAsync(TKey id, string? rowVersion, CancellationToken cancellationToken = default)
     {
         await AuthorizeDeleteAsync(id, cancellationToken);
@@ -189,6 +192,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
 
     protected virtual Task AfterDeleteAsync(TEntity entity, System.Data.IDbTransaction transaction, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    // Chụp bản độc lập để chỉnh entity không làm thay đổi ảnh trước trong audit.
     private static object CloneForAudit(TEntity entity)
     {
         var json = JsonSerializer.Serialize(entity, JsonOptions);

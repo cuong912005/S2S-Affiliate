@@ -5,6 +5,7 @@ namespace S2S.Contracts.Reconciliations;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ReconciliationResolutionAction { ApproveMatched, AdjustMismatch, Ignore, RequestInvestigation }
 
+// Phiên bản đơn là bản tại lúc so sánh để quyết định không áp lên dữ liệu đã đổi.
 public sealed record ReconciliationResolutionLineRequest(
     Guid ItemId,
     ReconciliationResolutionAction Action,

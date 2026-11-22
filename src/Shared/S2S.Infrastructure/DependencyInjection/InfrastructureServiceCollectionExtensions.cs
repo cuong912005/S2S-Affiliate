@@ -10,11 +10,14 @@ using S2S.Infrastructure.Options;
 using S2S.Infrastructure.Redis;
 using StackExchange.Redis;
 using S2S.Infrastructure.ObjectStorage;
+using S2S.Infrastructure.Authentication;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace S2S.Infrastructure.DependencyInjection;
 
 public static class InfrastructureServiceCollectionExtensions
 {
+    // Ánh xạ snake_case thống nhất để tên cột PostgreSQL khớp thuộc tính C# khi dùng Dapper.
     public static IServiceCollection AddS2SInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         DefaultTypeMap.MatchNamesWithUnderscores = true;
@@ -28,6 +31,11 @@ public static class InfrastructureServiceCollectionExtensions
         };
 
         services.AddSingleton(options);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<ILoginCaptchaStore>(provider => provider.GetService<IConnectionMultiplexer>() is { } redis
+            ? new RedisLoginCaptchaStore(redis)
+            : new MemoryLoginCaptchaStore(provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<ILoginCaptchaService, LoginCaptchaService>();
 
         if (!string.IsNullOrWhiteSpace(options.CoreDatabaseConnectionString))
         {

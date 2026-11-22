@@ -5,6 +5,7 @@ using System.Data;
 
 namespace S2S.Core.DataAccess.Repositories.Reconciliations;
 
+// Thay toàn bộ kết quả trong một giao dịch để màn hình không đọc tập đối soát dở dang.
 public interface IReconciliationItemRepository : IBaseRepository<ReconciliationItemEntity, Guid>
 {
     Task<IReadOnlyList<ReconciliationItemEntity>> GetByReconciliationIdAsync(Guid reconciliationId, CancellationToken cancellationToken = default);

@@ -8,6 +8,7 @@ namespace S2S.Core.Business.Postbacks;
 
 internal static class PostbackPayloadFingerprint
 {
+    // Chuẩn hóa dữ liệu đơn để phân biệt retry hợp lệ với việc gửi lại cùng mã đơn nhưng đổi nội dung.
     public static string Compute(PostbackConversionRequest request)
     {
         var currency = request.Currency.Trim().ToUpperInvariant();

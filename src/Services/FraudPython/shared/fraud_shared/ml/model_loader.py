@@ -105,6 +105,7 @@ class ModelScorer:
             self._expires_at = monotonic() + self._refresh_seconds
             return self._select_model(request)
 
+    # Ưu tiên đúng chế độ canary, active hoặc shadow để model thử không vô tình thay model chính.
     def _select_model(self, request: FraudEvaluationRequest) -> _LoadedModel | None:
         by_mode = {item.metadata.status.value: item for item in self._loaded.values()}
         canary = by_mode.get("Canary")
@@ -124,6 +125,7 @@ def _canary_selected(registry: ModelRegistryProvider, request: FraudEvaluationRe
     return bucket < int(percentage * 100)
 
 
+# Kiểm schema, checksum và kiểu tin cậy trước khi nạp để artifact sai không được dùng chấm đơn.
 def _load_estimator(metadata: FraudModelVersion) -> Any:
     if metadata.feature_schema_version != FEATURE_SCHEMA_VERSION:
         raise ValueError(f"Unsupported feature schema {metadata.feature_schema_version}")

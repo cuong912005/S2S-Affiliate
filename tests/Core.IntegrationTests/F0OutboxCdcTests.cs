@@ -138,7 +138,7 @@ public sealed class F0OutboxCdcTests
             var persistedId = await db.QuerySingleAsync<Guid>("select id from outbox_messages where message_key = @key", new { key = message.Message.Key });
             Assert.Equal(persistedId, payload.EventId);
             Assert.Equal("f0-cdc", payload.CorrelationId);
-            Assert.Equal(1, payload.SchemaVersion);
+            Assert.Equal(2, payload.SchemaVersion);
             received.Add(message.Topic);
         }
         Assert.Contains("click.received", received);

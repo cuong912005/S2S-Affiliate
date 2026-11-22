@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Audit;
 
+// Lưu dấu vết trước và sau cùng người thực hiện để điều tra thay đổi dữ liệu.
 [TableName("audit_logs")]
 public sealed class AuditLogEntity : BaseEntity<Guid>
 {

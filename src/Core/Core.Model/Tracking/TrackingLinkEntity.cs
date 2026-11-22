@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.Model.Tracking;
 
+// Nguồn trên link có thể đổi; click phải giữ snapshot riêng để không sửa lịch sử phân bổ.
 [TableName("tracking_links")]
 public sealed class TrackingLinkEntity : BaseEntity<Guid>
 {

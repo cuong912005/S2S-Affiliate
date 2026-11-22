@@ -30,8 +30,16 @@ class Inbox:
     def begin_event(self, event_id, *args):
         return self.statuses.get(event_id, "Pending")
 
+    def load_event_output(self, event_id):
+        return None
+
+    def freeze_event_request(self, event_id, request, cache):
+        from fraud_shared.feature_engine import FeatureExtractor
+        return FeatureExtractor().enrich(request)
+
     def save_result(self, event_id, *args):
         self.saved.append(event_id)
+        return args[-1]
 
     def mark_event(self, event_id, status, *args):
         self.statuses[event_id] = status

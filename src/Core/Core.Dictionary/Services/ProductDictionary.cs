@@ -71,6 +71,7 @@ public sealed class ProductDictionary
     protected override Task AuthorizeUpdateAsync(Guid id, UpdateProductRequest dto, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
     protected override Task AuthorizeDeleteAsync(Guid id, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
 
+    // SKU chỉ cần duy nhất trong phạm vi Advertiser vì các nhà bán có thể dùng cùng mã.
     protected override async Task ValidateCreateAsync(CreateProductRequest dto, CancellationToken cancellationToken)
     {
         Validate(dto.Sku, dto.Name, dto.UnitPrice, dto.Currency, dto.ImageUrl, dto.ProductUrl);
@@ -90,6 +91,7 @@ public sealed class ProductDictionary
         }
     }
 
+    // Ẩn sản phẩm ngoài quyền sở hữu bằng lỗi không tìm thấy để không lộ danh mục đối tác.
     private async Task EnsureOwnerAsync(Guid id, CancellationToken cancellationToken)
     {
         if (IsAdmin())

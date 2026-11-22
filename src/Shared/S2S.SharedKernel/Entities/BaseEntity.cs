@@ -13,5 +13,6 @@ public abstract class BaseEntity<TKey> : IEntity<TKey>, IAuditableEntity, ISoftD
     public DateTime? UpdatedAt { get; set; }
     public Guid? UpdatedBy { get; set; }
     public bool IsDeleted { get; set; }
+    // Phiên bản phục vụ kiểm soát ghi đồng thời, tách khỏi thời gian cập nhật dùng cho audit.
     public byte[]? RowVersion { get; set; }
 }

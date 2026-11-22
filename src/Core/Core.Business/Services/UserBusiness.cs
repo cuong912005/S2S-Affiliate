@@ -105,6 +105,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         return Task.CompletedTask;
     }
 
+    // Đổi quyền cần đồng bộ dữ liệu phiên để JWT cũ không giữ vai trò trước đó.
     public async Task ChangeRoleAsync(Guid userId, UpdateUserRolesRequest request, CancellationToken cancellationToken = default)
     {
         await using var unitOfWork = await _unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
@@ -217,6 +218,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         }
     }
 
+    // Xác minh mật khẩu hiện tại trước khi đổi và thu hồi thông tin phiên cũ.
     public async Task ChangeMyPasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 8)
@@ -257,6 +259,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
 
     private static UserProfileView ToProfileView(UserEntity user) => new(user.Id, user.Email, user.DisplayName, user.PhoneNumber, user.CompanyName, user.Role, user.LastLoginAt) { RowVersion = ConcurrencyGuard.Encode(user.RowVersion) };
     private static UserSettingsView ToSettingsView(UserSettingsEntity settings) => new(settings.Locale, settings.Timezone, settings.EmailNotificationsEnabled, settings.WeeklyReportEnabled, settings.ProductUpdatesEnabled) { RowVersion = ConcurrencyGuard.Encode(settings.RowVersion) };
+    // Token new phân biệt cấu hình mặc định chưa lưu với bản ghi đã có phiên bản.
     private static UserSettingsView DefaultSettings() => new("vi-VN", "Asia/Ho_Chi_Minh", true, true, false) { RowVersion = "new" };
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static void ValidateProfile(UpdateUserProfileRequest request)
@@ -267,6 +270,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         }
     }
 
+    // Chặn tự khóa để người đang quản trị không vô tình mất quyền xử lý tài khoản.
     private async Task ChangeStatusWithAuditAsync(
         Guid userId,
         UserStatus status,

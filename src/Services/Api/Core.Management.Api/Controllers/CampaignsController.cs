@@ -94,6 +94,7 @@ public sealed class CampaignsController
 
     [HttpPost("{id}/postback-credential/rotate")]
     [AuthorizePermission(Permissions.Campaigns.Update)]
+    // Đổi khóa tích hợp là thao tác riêng vì ảnh hưởng trực tiếp các postback từ đối tác.
     public async Task<ActionResult<ApiResponse<RotatePostbackCredentialResponse>>> RotatePostbackCredentialAsync(
         [FromRoute] Guid id,
         [FromBody] VersionedRequest request,

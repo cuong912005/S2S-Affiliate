@@ -71,6 +71,7 @@ public sealed class ReportBusiness(
 
     public Task<ExportTaskView?> GetExportTaskAsync(Guid taskId, CancellationToken cancellationToken = default) => exports.GetAsync(taskId, cancellationToken);
 
+    // Phạm vi báo cáo phải do server gắn theo vai trò, không dựa vào mã đối tác từ client.
     private ReportRangeRequest ApplyRoleScope(ReportRangeRequest request)
     {
         if (!Enum.TryParse<SystemRole>(userContext.Role, true, out var role) || !userContext.UserId.HasValue)
@@ -99,6 +100,7 @@ public sealed class ReportBusiness(
         }
     }
 
+    // Đưa đủ chiều lọc vào khóa để cache không trả nhầm số liệu giữa các phạm vi báo cáo.
     private static string BuildMetricCacheKey(string scope, ReportRangeRequest request)
     {
         return $"report:summary:{scope}:{request.CampaignId}:{request.PublisherId}:{request.AdvertiserId}:{request.ProductId}:{request.ProductCategory}:{request.FromDate:yyyyMMdd}:{request.ToDate:yyyyMMdd}";

@@ -4,19 +4,33 @@ using S2S.Contracts.Auth;
 using S2S.Contracts.Common;
 using S2S.Core.Business.Interfaces;
 using S2S.Security.Authorization;
+using S2S.Infrastructure.Authentication;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace S2S.Core.Management.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public sealed class AuthController(IAuthBusiness authBusiness) : ControllerBase
+public sealed class AuthController(IAuthBusiness authBusiness, ILoginCaptchaService captcha) : ControllerBase
 {
     [AllowAnonymous]
+    [HttpGet("captcha")]
+    [EnableRateLimiting("login-captcha")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<ApiResponse<LoginCaptchaResponse>>> CaptchaAsync(CancellationToken cancellationToken)
+    {
+        return Ok(ApiResponse<LoginCaptchaResponse>.Ok(await captcha.IssueAsync(cancellationToken)));
+    }
+
+    [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     public async Task<ActionResult<ApiResponse<LoginResponse>>> LoginAsync(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
     {
+        Response.Headers.CacheControl = "no-store";
+        await captcha.ValidateAsync(request.CaptchaId, request.CaptchaAnswer, cancellationToken);
         var result = await authBusiness.LoginAsync(request, cancellationToken);
         return Ok(ApiResponse<LoginResponse>.Ok(result, "Dang nhap thanh cong."));
     }
@@ -41,6 +55,7 @@ public sealed class AuthController(IAuthBusiness authBusiness) : ControllerBase
 
     [Authorize]
     [HttpPost("authorize")]
+    // Kiểm quyền trên phiên hiện tại để client đồng bộ khả năng thao tác với dữ liệu xác thực.
     public async Task<ActionResult<ApiResponse<CurrentUserResponse>>> AuthorizePermissionAsync(
         [FromBody] PermissionAuthorizationRequest request,
         [FromServices] IAuthorizationService authorization,

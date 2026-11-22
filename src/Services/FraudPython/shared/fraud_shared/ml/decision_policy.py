@@ -25,6 +25,7 @@ class DecisionPolicyEngine:
     def __init__(self, provider: PolicyProvider | None = None) -> None:
         self._provider = provider
 
+    # Shadow chỉ quan sát; canary và kill switch quyết định khi nào điểm model được tác động tới xử lý.
     def decide(self, request: FraudEvaluationRequest, rule_suspicious: bool, model: ModelScore | None) -> PolicyDecision:
         try:
             policy = self._provider.load_active_policy() if self._provider else default_policy()
@@ -62,6 +63,7 @@ def default_policy() -> FraudDecisionPolicy:
     )
 
 
+# Chia nhóm bằng hash ID để cùng đối tượng luôn ở cùng nhánh khi retry hoặc đổi replica.
 def _in_canary(request: FraudEvaluationRequest, percentage: float) -> bool:
     bucket = int(hashlib.sha256(str(request.object_id).encode("ascii")).hexdigest()[:8], 16) % 10_000
     return bucket < int(percentage * 100)

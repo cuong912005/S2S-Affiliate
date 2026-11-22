@@ -6,6 +6,7 @@ namespace S2S.Core.DataAccess.Repositories.Conversions;
 
 public sealed class FraudResultProjectionRepository(IDbExecutor dbExecutor) : IFraudResultProjectionRepository
 {
+    // Đánh dấu event trong cùng giao dịch projection để Kafka gửi lại không áp kết quả hai lần.
     public async Task<bool> TryBeginEventAsync(
         FraudEvaluatedEvent message,
         IDbTransaction transaction,

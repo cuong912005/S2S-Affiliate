@@ -15,6 +15,7 @@ export type PublisherConversionTimeline = {
   items: Array<{ id: number; occurredAt: string; status: ConversionStatus; orderAmount: number
     commissionAmount: number; currency: string; publicReasonCode: string; invoiceId?: string | null; isLegacySnapshot: boolean }>
 }
+// Dùng endpoint công khai riêng của Publisher để không lấy dữ liệu quản trị của đơn.
 export const publisherConversionsApi = {
   async search(filter: QueryFilter) {
     const response = await managementHttpClient.post<ApiResponse<PagedResult<PublisherConversionView>>>('/api/v1/publisher/conversions/search', filter)

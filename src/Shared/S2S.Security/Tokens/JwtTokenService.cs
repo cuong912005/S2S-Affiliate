@@ -10,6 +10,7 @@ namespace S2S.Security.Tokens;
 
 public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenService
 {
+    // Chụp bộ quyền và phiên bản tài khoản trong JWT để mọi dịch vụ dùng cùng danh tính phiên.
     public TokenResult CreateToken(Guid userId, string email, SystemRole role, int tokenVersion, IReadOnlySet<string> permissions)
     {
         var jwtOptions = options.Value;
@@ -41,6 +42,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenSer
             expiresAt);
     }
 
+    // Dùng dữ liệu ngẫu nhiên độc lập JWT để refresh token không suy ra từ thông tin người dùng.
     private static string CreateRefreshToken()
     {
         return Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));

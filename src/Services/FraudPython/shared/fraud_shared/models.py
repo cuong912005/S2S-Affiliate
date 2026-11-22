@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from math import isfinite
 from typing import Any
@@ -49,6 +49,12 @@ class FraudEvaluationRequest(BaseModel):
 
     model_config = {"populate_by_name": True}
 
+    @field_validator("occurred_at")
+    @classmethod
+    def normalize_event_time(cls, value: datetime) -> datetime:
+        # Historical clients sent naive UTC; retain that interpretation explicitly.
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
     @field_validator("object_type")
     @classmethod
     def normalize_object_type(cls, value: str) -> str:
@@ -64,6 +70,7 @@ class FraudEvaluationRequest(BaseModel):
 
     @field_validator("order_amount")
     @classmethod
+    # Loại NaN và vô hạn vì chúng làm phép so ngưỡng rủi ro cho kết quả không xác định.
     def require_finite_order_amount(cls, value: float | None) -> float | None:
         if value is not None and not isfinite(value):
             raise ValueError("orderAmount must be finite")
@@ -132,6 +139,8 @@ class ClickReceivedEvent(IntegrationEvent):
     ip_address: str | None = Field(default=None, alias="ipAddress")
     user_agent: str | None = Field(default=None, alias="userAgent")
     clicked_at: datetime = Field(alias="clickedAt")
+    source: str | None = None
+    sub_id: str | None = Field(default=None, alias="subId")
 
 
 class ConversionCreatedEvent(IntegrationEvent):
@@ -143,6 +152,13 @@ class ConversionCreatedEvent(IntegrationEvent):
     order_amount: float = Field(alias="orderAmount")
     commission_amount: float = Field(alias="commissionAmount")
     converted_at: datetime = Field(alias="convertedAt")
+    clicked_at: datetime | None = Field(default=None, alias="clickedAt")
+    ip_address: str | None = Field(default=None, alias="ipAddress")
+    user_agent: str | None = Field(default=None, alias="userAgent")
+    currency: str | None = None
+    source: str | None = None
+    sub_id: str | None = Field(default=None, alias="subId")
+    signature_valid: bool | None = Field(default=None, alias="signatureValid")
 
 
 class FraudEvaluatedEvent(IntegrationEvent):
@@ -157,7 +173,7 @@ class FraudEvaluatedEvent(IntegrationEvent):
     model_score: float | None = Field(default=None, alias="modelScore")
     rule_version: str | None = Field(default=None, alias="ruleVersion")
     model_version: str | None = Field(default=None, alias="modelVersion")
-    feature_schema_version: str = Field(default="fraud_features_v1", alias="featureSchemaVersion")
+    feature_schema_version: str = Field(default="fraud_features_v2", alias="featureSchemaVersion")
     evaluated_at: datetime = Field(alias="evaluatedAt")
     decision_action: FraudDecisionAction = Field(default=FraudDecisionAction.allow, alias="decisionAction")
     policy_version: int | None = Field(default=None, alias="policyVersion")
@@ -333,6 +349,7 @@ class FraudDecisionPolicyWriteRequest(BaseModel):
 
     @field_validator("block_threshold")
     @classmethod
+    # Ngưỡng chặn không được thấp hơn ngưỡng review để các vùng quyết định không đảo nghĩa.
     def block_must_not_be_lower_than_review(cls, value: float, info: Any) -> float:
         review = info.data.get("review_threshold")
         if review is not None and value < review:

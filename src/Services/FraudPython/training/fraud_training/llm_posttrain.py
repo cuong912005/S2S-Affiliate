@@ -26,6 +26,7 @@ def serialize_row(row):
     return 'Classify advertising conversion fraud. 0=legitimate, 1=fraud. '+fields+'\nLabel:'
 
 
+# Chuẩn hóa phần thưởng trong nhóm để cập nhật chính sách dựa trên khác biệt tương đối giữa các lựa chọn.
 def group_advantages(rewards):
     import torch
     return (rewards-rewards.mean(dim=-1, keepdim=True))/(rewards.std(dim=-1, keepdim=True, unbiased=False)+1e-6)
@@ -162,6 +163,7 @@ class LocalPolicy:
             'modelCommit': getattr(self.model.config, '_commit_hash', None)}
 
 
+# Dùng phân vùng đã chốt cho SFT và RL để quá trình thích nghi không nhìn thấy nhãn test.
 def run(config):
     import torch
     samples, manifest = audited_samples(Path(config['source_path']), Path(config['snapshot_path']))

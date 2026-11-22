@@ -48,6 +48,7 @@ class CaseIndex:
             q25, q75 = np.percentile(values, [25, 75])
             self.scales[key] = max(float(q75 - q25), 1.0)
 
+    # Loại mẫu truy vấn và nhóm liên quan khỏi ví dụ tham chiếu để tránh rò đáp án qua truy hồi.
     def retrieve(self, row, query_id, query_group, k):
         if k < 1:
             raise ValueError("k must be positive")
@@ -77,6 +78,7 @@ def evidence_context(row, cases=()):
     return {"event": dict(row), "cases": list(cases), "promptVersion": PROMPT_VERSION}
 
 
+# Kiểm cấu trúc và mã bằng chứng trả về để tín hiệu LLM chỉ viện dẫn dữ liệu đã cung cấp.
 def validate_signal(value, allowed_ids):
     if not isinstance(value, dict) or set(value) != {"riskLevel", "evidenceIds", "counterEvidenceIds", "missingFields", "abstain"}:
         raise ValueError("Invalid signal schema")
@@ -153,6 +155,7 @@ class EvidenceClient:
         with urlopen(request, timeout=self.timeout) as response:
             return json.load(response)
 
+    # Danh tính request và ngân sách được theo dõi để retry dùng lại bằng chứng thay vì gọi ngoài giới hạn.
     def complete(self, system, context, namespace, *, max_output=256):
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content": json.dumps(context, sort_keys=True)}]

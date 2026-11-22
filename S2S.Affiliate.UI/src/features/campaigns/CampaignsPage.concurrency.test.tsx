@@ -51,6 +51,7 @@ function conflictError() {
   return error
 }
 
+// Form đang mở phải giữ phiên bản cũ dù danh sách nền vừa nhận bản cập nhật từ người khác.
 describe('saving an old campaign form', () => {
   it('keeps the original version and user input after a conflict, even when the list refreshes', async () => {
     vi.mocked(campaignsApi.update).mockRejectedValue(conflictError())

@@ -4,6 +4,7 @@ using S2S.SharedKernel.Results;
 
 namespace S2S.Core.Business.Interfaces;
 
+// Điều chỉnh đơn đi qua lệnh chuyên biệt để kiểm soát trạng thái, số tiền và lý do.
 public interface IConversionBusiness
 {
     Task<ConversionView?> GetAsync(Guid id, CancellationToken cancellationToken = default);

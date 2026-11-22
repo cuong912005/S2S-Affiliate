@@ -22,6 +22,7 @@ public sealed class PartnerAccess(IAuthorizationService authorization, IHttpCont
         if (Role != role) throw new DomainException("forbidden", "Khong co quyen thuc hien thao tac.", 403);
     }
 
+    // Luôn ghép điều kiện chủ sở hữu vào bộ lọc để client không mở rộng phạm vi dữ liệu.
     public QueryFilter Scope(QueryFilter filter, string field, SystemRole ownerRole)
     {
         if (Role == SystemRole.Admin) return filter;
@@ -32,6 +33,7 @@ public sealed class PartnerAccess(IAuthorizationService authorization, IHttpCont
         };
     }
 
+    // Trả cùng lỗi không tìm thấy để không tiết lộ tài nguyên của đối tác khác.
     public async Task EnsureOwnerAsync(Guid ownerId, SystemRole ownerRole, string errorCode)
     {
         var principal = http.HttpContext?.User ?? new System.Security.Claims.ClaimsPrincipal();

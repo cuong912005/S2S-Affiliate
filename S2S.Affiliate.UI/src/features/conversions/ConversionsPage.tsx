@@ -170,6 +170,7 @@ export function ConversionsPage() {
     value: campaign.id,
   })) ?? []
 
+  // Chụp đơn tại lúc mở quyết định để số tiền và row version luôn thuộc cùng bản dữ liệu.
   const openReviewModal = (conversion: ConversionView, action: ReviewAction) => {
     setReviewConversion(conversion)
     setReviewAction(action)
@@ -180,6 +181,7 @@ export function ConversionsPage() {
     if (action === 'adjustSaleAmount') reviewForm.setFieldValue('amount', conversion.orderAmount)
   }
 
+  // Gửi phiên bản của đơn đã xem để thay đổi từ người khác được báo xung đột thay vì bị ghi đè.
   const submitReview = (values: ReviewFormValue) => {
     if (!reviewConversion) return
     actionMutation.mutate({ id: reviewConversion.id, action: reviewAction, values, rowVersion: reviewConversion.rowVersion })

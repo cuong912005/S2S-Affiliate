@@ -15,17 +15,20 @@ export function currencyRows<T extends { currency: string }>(rows: T[], currency
   return rows.filter((row) => row.currency === currency)
 }
 
+// Tính tỷ trọng trong từng tiền tệ vì doanh thu khác đơn vị không có tổng chung hợp lệ.
 export function categoryShares(rows: ProductCategoryPerformanceView[]): ProductCategoryPerformanceView[] {
   const totals = new Map<string, number>()
   rows.forEach((row) => totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.netRevenue))
   return rows.map((row) => ({ ...row, revenueShare: (totals.get(row.currency) ?? 0) > 0 ? row.netRevenue / totals.get(row.currency)! * 100 : 0 }))
 }
 
+// Gian lận là phần của tổng chuyển đổi nên phải trừ trước khi vẽ phần còn lại.
 export function conversionDistribution(metric: Pick<ReportMetricView, 'conversions' | 'suspiciousCount'>) {
   const suspicious = Math.min(Math.max(metric.suspiciousCount, 0), Math.max(metric.conversions, 0))
   return [{ name: 'Chuyển đổi khác', value: Math.max(metric.conversions - suspicious, 0) }, { name: 'Đánh dấu gian lận', value: suspicious }]
 }
 
+// Không cộng số đơn theo dòng sản phẩm vì một đơn có thể xuất hiện ở nhiều dòng hàng.
 export function reportCards(kind: ReportKind, data: ReportData, currency?: string): MetricCardProps[] {
   if (kind === 'metric' && !Array.isArray(data)) {
     return [

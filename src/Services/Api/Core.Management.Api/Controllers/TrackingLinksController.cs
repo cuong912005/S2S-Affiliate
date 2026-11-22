@@ -50,6 +50,7 @@ public sealed class TrackingLinksController
 
     [HttpPost("{id}/disable")]
     [AuthorizePermission(Permissions.TrackingLinks.Disable)]
+    // Tắt link kèm phiên bản để thao tác từ danh sách cũ không ghi đè trạng thái vừa sửa.
     public async Task<ActionResult<ApiResponse<object?>>> DisableAsync(
         [FromRoute] Guid id,
         [FromBody] VersionedRequest request,

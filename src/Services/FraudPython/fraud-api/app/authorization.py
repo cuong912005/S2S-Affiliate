@@ -15,6 +15,7 @@ class Permission:
     def __init__(self, permission: str) -> None:
         self.permission = permission
 
+    # Hỏi Core kiểm quyền mỗi request để việc thu hồi token có hiệu lực cả với dịch vụ Python.
     async def __call__(self, request: Request, authorization: str | None = Header(default=None)) -> None:
         scheme, _, token = (authorization or "").partition(" ")
         if scheme.lower() != "bearer" or not token.strip():

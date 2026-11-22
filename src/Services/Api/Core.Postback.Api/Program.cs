@@ -18,6 +18,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddOpenApi();
 builder.Services.AddS2SInfrastructure(builder.Configuration);
 builder.Services.AddS2SSecurity(builder.Configuration);
+// Postback dùng cùng nghiệp vụ Core để ghi đơn, audit tích hợp và outbox theo một quy tắc.
 builder.Services.AddCoreBusiness();
 
 var app = builder.Build();

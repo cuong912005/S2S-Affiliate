@@ -7,6 +7,7 @@ namespace S2S.Core.DataAccess.Repositories.Integrations;
 
 public sealed class IntegrationSandboxRepository(IDbExecutor db) : IIntegrationSandboxRepository
 {
+    // Khóa theo chiến dịch, người tạo và yêu cầu để nhiều replica không tạo trùng phiên thử.
     public async Task LockCreationAsync(Guid campaignId, Guid actorId, string key, IDbTransaction transaction, CancellationToken ct) =>
         await db.ExecuteCommandAsync("select pg_advisory_xact_lock(hashtextextended(@scope, 0))",
             new { scope = $"sandbox-session:{campaignId}:{actorId}:{key}" }, transaction, ct);
@@ -28,6 +29,7 @@ public sealed class IntegrationSandboxRepository(IDbExecutor db) : IIntegrationS
     public Task<IReadOnlyList<IntegrationSessionEntity>> ListSessionsAsync(Guid campaignId, CancellationToken ct) =>
         db.QueryAsync<IntegrationSessionEntity>("select * from integration_test_sessions where campaign_id=@campaignId order by created_at desc limit 100", new { campaignId }, cancellationToken: ct);
 
+    // Xóa secret khi thu hồi để khóa phiên không còn dùng được cho các lần thử tiếp theo.
     public async Task RevokeAsync(Guid id, IDbTransaction transaction, CancellationToken ct) =>
         await db.ExecuteCommandAsync("update integration_test_sessions set revoked=true,secret='' where id=@id", new { id }, transaction, ct);
 

@@ -12,6 +12,7 @@ import { QueryError } from '../../shared/components/QueryError'
 
 const severityColor = { info: 'blue', warning: 'orange', critical: 'red' } as const
 
+// Ghi nhận đã đọc khi mở thông báo để số chưa đọc đồng bộ với hành động điều hướng.
 export function NotificationBell() {
   const { message } = App.useApp()
   const [drawerOpen, setDrawerOpen] = useState(false)

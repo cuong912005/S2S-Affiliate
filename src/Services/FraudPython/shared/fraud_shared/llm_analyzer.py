@@ -27,6 +27,7 @@ class LlmFraudAnalyzer:
     def is_enabled(self) -> bool:
         return self._enabled and bool(self._api_key)
 
+    # Cho phép bỏ qua LLM khi tắt hoặc gặp lỗi theo chế độ cấu hình để luồng rule vẫn có kết quả.
     def analyze(
         self,
         request: FraudEvaluationRequest,

@@ -9,6 +9,7 @@ export type ReviewAction =
   | 'adjustRevenue'
   | 'adjustSaleAmount'
 
+// Giới hạn thao tác theo vòng đời để người dùng không mở form cho quyết định chắc chắn bị Core từ chối.
 export function canRunAction(status: ConversionStatus, action: ReviewAction) {
   if (status === 'Pending') {
     return action !== 'refund'

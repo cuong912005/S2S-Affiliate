@@ -14,6 +14,7 @@ public sealed class NotificationProcessor(
     IHubContext<NotificationHub> hubContext,
     ILogger<NotificationProcessor> logger)
 {
+    // Lưu thông báo và dấu chống lặp trước khi phát realtime để client chỉ thấy dữ liệu đã commit.
     public async Task ProcessAsync(
         NotificationRequestedV1 request,
         string topic,

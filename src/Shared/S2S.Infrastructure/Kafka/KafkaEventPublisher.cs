@@ -7,6 +7,7 @@ public sealed class KafkaEventPublisher(IProducer<string, string> producer) : IE
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // Giữ khóa caller cấp để các thay đổi cùng đối tượng được định tuyến nhất quán.
     public async Task PublishAsync<TEvent>(
         string topic,
         TEvent message,

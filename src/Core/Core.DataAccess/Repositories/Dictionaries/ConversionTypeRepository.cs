@@ -12,6 +12,7 @@ public sealed class ConversionTypeRepository : BaseRepository<ConversionTypeEnti
         _dbExecutor = dbExecutor;
     }
 
+    // Mã loại chuyển đổi chỉ duy nhất trong phạm vi Advertiser và được so không phân biệt hoa thường.
     public Task<ConversionTypeEntity?> GetByAdvertiserAndCodeAsync(
         Guid advertiserId,
         string code,

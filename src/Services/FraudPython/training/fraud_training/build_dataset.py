@@ -4,6 +4,7 @@ from pathlib import Path
 from .dataset import build_samples, write_snapshot
 
 
+# Ghi snapshot kèm manifest để các lần huấn luyện có thể kiểm đúng bộ dữ liệu đầu vào.
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build an immutable point-in-time fraud training snapshot")
     parser.add_argument("--input", type=Path, required=True)

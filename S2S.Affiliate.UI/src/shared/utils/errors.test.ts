@@ -2,6 +2,7 @@ import { AxiosError } from 'axios'
 import { describe, expect, it } from 'vitest'
 import { errorMessage, localizedApiMessage } from './errors'
 
+// Lỗi xung đột phải nói rõ chưa lưu để người dùng không nhầm thao tác thất bại là thành công.
 describe('thông báo lỗi giao diện', () => {
   it('giải thích xung đột phiên bản mà không báo lưu thành công', () => {
     const error = new AxiosError('Conflict')

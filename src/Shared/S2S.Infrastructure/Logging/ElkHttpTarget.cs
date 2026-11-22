@@ -19,6 +19,7 @@ public sealed class ElkHttpTarget : AsyncTaskTarget
     public Layout ServiceName { get; set; } = Layout.FromString("unknown");
     public Layout EnvironmentName { get; set; } = Layout.FromString("unknown");
 
+    // Lỗi chuyển log được ghi vào logger nội bộ để không tạo vòng lặp gửi log lỗi qua chính target.
     protected override async Task WriteAsyncTask(LogEventInfo logEvent, CancellationToken cancellationToken)
     {
         var endpoint = Endpoint.Render(logEvent);

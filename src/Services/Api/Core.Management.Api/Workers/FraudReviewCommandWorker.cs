@@ -4,6 +4,7 @@ using S2S.Infrastructure.Kafka;
 
 namespace S2S.Core.Management.Api.Workers;
 
+// Tắt auto commit để quyết định Fraud chỉ được xác nhận sau khi handler Core xử lý xong.
 public sealed class FraudReviewCommandConsumer(IConfiguration configuration)
 {
     public IConsumer<string,string> Value {get;}=new ConsumerBuilder<string,string>(KafkaSecurityConfig.Apply(new ConsumerConfig {

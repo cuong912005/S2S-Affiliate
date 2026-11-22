@@ -7,6 +7,7 @@ import math
 TRANSFORMS = {"duration_sqrt", "duration_square_log", "browser_duration", "without_site"}
 
 
+# Chỉ nhận phép biến đổi trong danh sách cho phép để đề xuất LLM không trở thành mã được thực thi.
 def validate_proposals(value):
     if not isinstance(value, dict) or set(value) != {"transforms"} or not isinstance(value["transforms"], list):
         raise ValueError("Invalid feature proposal")
@@ -93,6 +94,7 @@ def verify_boundary_rule(proposal, verification_events, cutoff, *, min_support=2
             "support": n, "precision": precision, "precisionLowerBound": lower}
 
 
+# Tập đề xuất và xác minh phải rời nhau để rule không tự chứng minh bằng chính lỗi đã dùng để tạo nó.
 def admit_reflection(proposal, proposal_events, verification_events, cutoff, **kwargs):
     if {event.event_id for event in proposal_events} & {event.event_id for event in verification_events}:
         raise ValueError("Reflection proposal/verification leakage")

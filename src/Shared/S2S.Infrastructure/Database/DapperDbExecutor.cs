@@ -89,6 +89,7 @@ public sealed class DapperDbExecutor(IDbConnectionFactory connectionFactory) : I
         return rows.AsList();
     }
 
+    // Dùng kết nối của giao dịch được truyền vào để các repository không vô tình chạy ngoài transaction.
     private async Task<T> ExecuteWithConnectionAsync<T>(
         IDbTransaction? transaction,
         CancellationToken cancellationToken,

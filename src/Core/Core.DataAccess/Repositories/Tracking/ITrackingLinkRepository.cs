@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.DataAccess.Repositories.Tracking;
 
+// Tra mã link cần đọc trạng thái hiện hành vì link có thể bị tắt sau khi đã phát hành.
 public interface ITrackingLinkRepository : IBaseRepository<TrackingLinkEntity, Guid>
 {
     Task<TrackingLinkEntity?> GetByTrackingCodeAsync(string trackingCode, CancellationToken cancellationToken = default);

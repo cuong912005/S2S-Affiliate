@@ -10,6 +10,8 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from .feature_engine import FEATURE_SCHEMA_VERSION
 from .ml.drift import population_stability_index
+from .ml.feature_schema import FEATURE_SCHEMA_VERSION as MODEL_FEATURE_SCHEMA_VERSION
+from .event_time_repository import EventTimeFeatureMixin
 from .models import (
     FraudAlert,
     FraudDecision,
@@ -58,7 +60,7 @@ class RepositoryNotFoundError(RuntimeError):
     pass
 
 
-class FraudRepository(ReviewBridgeMixin):
+class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
     def __init__(self, database_url: str) -> None:
         self._database_url = database_url
         self._connect_timeout_seconds = int(os.getenv("DATABASE_CONNECT_TIMEOUT_SECONDS", "3"))
@@ -75,6 +77,7 @@ class FraudRepository(ReviewBridgeMixin):
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute("select 1 from fraud_results limit 0")
             cursor.execute("select 1 from fraud_model_versions limit 0")
+            cursor.execute("select 1 from fraud_event_feature_inputs limit 0")
 
     def _connect(self):
         import psycopg
@@ -93,6 +96,7 @@ class FraudRepository(ReviewBridgeMixin):
             )
             return [_to_rule(row, "Active") for row in cursor.fetchall()]
 
+    # Lưu dấu nguồn và ID ổn định để phân biệt lần giao lại với một sự kiện mới.
     def begin_event(
         self,
         event_id: UUID,
@@ -112,9 +116,10 @@ class FraudRepository(ReviewBridgeMixin):
                 (
                     event_id, source_topic, source_partition, source_offset, object_type, object_id,
                     campaign_id, publisher_id, ip_hash, device_hash, order_hash, order_amount,
-                    schema_version, payload_json, payload_sha256, occurred_at, received_at
+                    schema_version, payload_json, payload_sha256, occurred_at, received_at, currency, signature_valid
                 )
-                values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                select %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+                where not exists (select 1 from fraud_raw_events where event_id = %s)
                 on conflict (event_id) do nothing
                 """,
                 (
@@ -135,8 +140,15 @@ class FraudRepository(ReviewBridgeMixin):
                     hashlib.sha256(raw_payload.encode("utf-8")).hexdigest(),
                     request.occurred_at,
                     now,
+                    metadata.get("currency", "").strip().upper() or None,
+                    {"true": True, "1": True, "false": False, "0": False}.get(metadata.get("signatureValid", "").lower()),
+                    event_id,
                 ),
             )
+            cursor.execute("select payload_json from fraud_raw_events where event_id = %s", (event_id,))
+            original = cursor.fetchone()
+            if json.loads(original[0]) != json.loads(raw_payload):
+                raise RepositoryConflictError("Event ID reused with a different payload")
             cursor.execute(
                 """
                 insert into fraud_processed_events
@@ -197,78 +209,26 @@ class FraudRepository(ReviewBridgeMixin):
             self._audit(cursor, "event.replay_requested", "FraudRawEvent", event_id, actor_id, None, {"sourceTopic": row[0]}, None)
             return str(row[0]), str(row[1])
 
-    def load_behavior_features(self, request: FraudEvaluationRequest) -> dict[str, str | int | float | bool | None]:
-        metadata = request.metadata or {}
-        ip_hash = self._hash("ip", request.ip_address)
-        device_hash = self._hash("device", metadata.get("deviceId"))
-        order_hash = self._hash("order", metadata.get("orderId"))
-        with self._connect() as connection, connection.cursor() as cursor:
-            cursor.execute(
-                """
-                select
-                    count(*) filter (where ip_hash = %s and occurred_at >= %s - interval '5 minutes') as ip_5m,
-                    count(*) filter (where ip_hash = %s and occurred_at >= %s - interval '1 hour') as ip_1h,
-                    count(*) filter (where ip_hash = %s and occurred_at >= %s - interval '24 hours') as ip_24h,
-                    count(*) filter (where device_hash = %s and occurred_at >= %s - interval '1 hour') as device_1h,
-                    count(*) filter (where device_hash = %s and occurred_at >= %s - interval '24 hours') as device_24h,
-                    count(*) filter (where publisher_id = %s and object_type = 'Conversion' and occurred_at >= %s - interval '1 hour') as publisher_1h,
-                    count(*) filter (where publisher_id = %s and object_type = 'Conversion' and occurred_at >= %s - interval '24 hours') as publisher_24h,
-                    count(*) filter (where publisher_id = %s and object_type = 'Click' and occurred_at >= %s - interval '1 hour') as publisher_click_1h,
-                    count(*) filter (where order_hash = %s and occurred_at >= %s - interval '30 days') as duplicate_order_30d,
-                    avg(order_amount) filter (
-                        where publisher_id = %s and order_amount is not null and occurred_at >= %s - interval '30 days'
-                    ) as publisher_avg_amount_30d
-                from fraud_raw_events
-                where occurred_at < %s
-                  and occurred_at >= %s - interval '30 days'
-                """,
-                (
-                    ip_hash, request.occurred_at,
-                    ip_hash, request.occurred_at,
-                    ip_hash, request.occurred_at,
-                    device_hash, request.occurred_at,
-                    device_hash, request.occurred_at,
-                    request.publisher_id, request.occurred_at,
-                    request.publisher_id, request.occurred_at,
-                    request.publisher_id, request.occurred_at,
-                    order_hash, request.occurred_at,
-                    request.publisher_id, request.occurred_at,
-                    request.occurred_at,
-                    request.occurred_at,
-                ),
-            )
-            row = cursor.fetchone()
-
-        average = float(row[9]) if row and row[9] is not None else None
-        amount_ratio = None
-        if average and request.order_amount is not None:
-            amount_ratio = request.order_amount / average
-        return {
-            "ip_conversion_count_5m": int(row[0] if row else 0),
-            "ip_conversion_count_1h": int(row[1] if row else 0),
-            "ip_conversion_count_24h": int(row[2] if row else 0),
-            "device_conversion_count_1h": int(row[3] if row else 0),
-            "device_conversion_count_24h": int(row[4] if row else 0),
-            "publisher_conversion_count_1h": int(row[5] if row else 0),
-            "publisher_conversion_count_24h": int(row[6] if row else 0),
-            "publisher_click_count_1h": int(row[7] if row else 0),
-            "publisher_conversion_rate_1h": (float(row[5]) / float(row[7])) if row and row[7] else 0.0,
-            "duplicate_order_count_30d": int(row[8] if row else 0),
-            "publisher_avg_amount_30d": average,
-            "amount_vs_publisher_avg_30d": amount_ratio,
-        }
-
+    # Lưu kết quả và đầu ra sự kiện cùng giao dịch để worker có thể phát lại sau lỗi mà không chấm lại.
     def save_result(
         self,
         result_id: UUID,
         request: FraudEvaluationRequest,
         response: FraudEvaluationResponse,
         correlation_id: str | None = None,
-    ) -> None:
+        event_payload_json: str | None = None,
+    ) -> str | None:
         now = datetime.now(timezone.utc)
         decision = 2 if response.decision == FraudDecision.suspicious else 1
         rule_version = ",".join(response.reason_codes)[:100] or None
         with self._connect() as connection, connection.cursor() as cursor:
+            if event_payload_json is not None:
+                cursor.execute("select output_event_json from fraud_event_feature_inputs where event_id = %s for update", (result_id,))
+                frozen = cursor.fetchone()
+                if frozen is None:
+                    raise ValueError("Freeze feature input before persisting a worker result")
+                if frozen[0] is not None:
+                    return frozen[0]
             cursor.execute(
                 """
                 insert into fraud_results
@@ -305,7 +265,7 @@ class FraudRepository(ReviewBridgeMixin):
                     response.risk_score, decision, json.dumps(response.matched_rules, ensure_ascii=False), response.reason,
                     now, now, response.rule_score, response.model_score,
                     json.dumps(response.reason_codes, ensure_ascii=False), rule_version, response.model_version,
-                    "conv_features_v1" if response.model_version else FEATURE_SCHEMA_VERSION, correlation_id,
+                    MODEL_FEATURE_SCHEMA_VERSION if response.model_version else FEATURE_SCHEMA_VERSION, correlation_id,
                     response.decision_action.value, response.policy_version, response.scoring_mode, response.ml_probability,
                 ),
             )
@@ -314,13 +274,11 @@ class FraudRepository(ReviewBridgeMixin):
                 insert into fraud_feature_snapshots
                     (id, evaluation_id, object_type, object_id, schema_version, features_json, created_at)
                 values (%s, %s, %s, %s, %s, %s, %s)
-                on conflict (evaluation_id) do update
-                set schema_version = excluded.schema_version,
-                    features_json = excluded.features_json
+                on conflict (evaluation_id) do nothing
                 """,
                 (
                     uuid5(NAMESPACE_URL, f"fraud-feature:{result_id}"), result_id, request.object_type,
-                    request.object_id, "conv_features_v1" if response.model_version else FEATURE_SCHEMA_VERSION,
+                    request.object_id, MODEL_FEATURE_SCHEMA_VERSION if response.model_version else FEATURE_SCHEMA_VERSION,
                     json.dumps(response.model_features or request.features, ensure_ascii=False, sort_keys=True), now,
                 ),
             )
@@ -330,7 +288,7 @@ class FraudRepository(ReviewBridgeMixin):
                     insert into fraud_model_predictions
                         (id, evaluation_id, model_version_id, probability, score, scoring_mode,
                          decision_action, feature_schema_version, features_json, inference_ms, created_at)
-                    values (%s, %s, %s, %s, %s, %s, %s, 'conv_features_v1', %s, %s, %s)
+                    values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     on conflict (evaluation_id) do update
                     set model_version_id = excluded.model_version_id,
                         probability = excluded.probability,
@@ -343,7 +301,7 @@ class FraudRepository(ReviewBridgeMixin):
                     (
                         uuid5(NAMESPACE_URL, f"fraud-prediction:{result_id}"), result_id, response.model_id,
                         response.ml_probability, response.model_score or 0, response.scoring_mode or "Shadow",
-                        response.decision_action.value,
+                        response.decision_action.value, MODEL_FEATURE_SCHEMA_VERSION,
                         json.dumps(response.model_features or request.features, ensure_ascii=False, sort_keys=True), response.inference_ms or 0, now,
                     ),
                 )
@@ -410,6 +368,11 @@ class FraudRepository(ReviewBridgeMixin):
                         response.policy_version or 1, "Guarded activation requires explicit downstream approval", now,
                     ),
                 )
+
+            if event_payload_json is not None:
+                cursor.execute("update fraud_event_feature_inputs set output_event_json = %s where event_id = %s",
+                    (event_payload_json, result_id))
+        return event_payload_json
 
     def create_rule(self, request: FraudRuleWriteRequest, actor_id: UUID | None = None) -> FraudRuleSnapshot:
         rule_id = uuid4()
@@ -604,7 +567,7 @@ class FraudRepository(ReviewBridgeMixin):
             return [_to_model(row) for row in cursor.fetchall()]
 
     def register_model(self, request: FraudModelRegisterRequest, actor_id: UUID | None = None) -> FraudModelVersion:
-        if request.feature_schema_version != "conv_features_v1":
+        if request.feature_schema_version != MODEL_FEATURE_SCHEMA_VERSION:
             raise RepositoryConflictError("Model feature schema is not supported by serving")
         candidate_gate = bool(request.metrics.get("candidateGatePassed"))
         if not candidate_gate:
@@ -643,6 +606,7 @@ class FraudRepository(ReviewBridgeMixin):
             cursor.execute(_MODEL_SELECT + " where id = %s", (model_id,))
             return _to_model(cursor.fetchone())
 
+    # Kiểm cổng chất lượng trước khi đưa model vào canary hoặc active để dữ liệu PoC không thành model sản xuất.
     def transition_model(self, model_id: UUID, target: FraudModelStatus, actor_id: UUID | None = None) -> FraudModelVersion:
         now = datetime.now(timezone.utc)
         allowed = {
@@ -717,6 +681,7 @@ class FraudRepository(ReviewBridgeMixin):
                 raise RepositoryNotFoundError("No active fraud decision policy exists")
             return _to_policy(row)
 
+    # Chính sách tự động chỉ được bật khi model và giới hạn hành động đều đáp ứng điều kiện.
     def activate_policy(self, request: FraudDecisionPolicyWriteRequest, actor_id: UUID | None = None) -> FraudDecisionPolicy:
         if request.auto_action_enabled and (request.kill_switch_enabled or request.max_auto_actions_per_hour <= 0):
             raise RepositoryConflictError("Auto-action requires kill switch off and a positive hourly cap")
@@ -968,6 +933,7 @@ def _to_policy(row: Any) -> FraudDecisionPolicy:
     )
 
 
+# Chỉ chấp nhận nhãn miền nghiệp vụ và đủ chất lượng để tránh dùng kết quả dữ liệu ngoài miền cho quyết định thật.
 def _ensure_production_gate(model: FraudModelVersion) -> None:
     if model.dataset_scope != "affiliate-domain":
         raise RepositoryConflictError("Only affiliate-domain models can enter Canary or Active")

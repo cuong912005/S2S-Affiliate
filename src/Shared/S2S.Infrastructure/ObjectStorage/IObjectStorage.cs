@@ -2,6 +2,7 @@ namespace S2S.Infrastructure.ObjectStorage;
 
 public sealed record ObjectMetadata(long Size, string? ContentType, string? ETag);
 
+// Dùng object key thay đường dẫn máy để API và worker chia sẻ hợp đồng lưu trữ độc lập adapter.
 public interface IObjectStorage
 {
     Task<string> CreateUploadUrlAsync(string objectKey, TimeSpan lifetime, CancellationToken cancellationToken = default);

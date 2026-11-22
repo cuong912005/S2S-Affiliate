@@ -17,6 +17,7 @@ public sealed class ReconciliationResolutionsController(ReconciliationResolution
 {
     [HttpPost]
     [AuthorizePermission("reconciliations.resolve")]
+    // Quyết định cần quyền riêng vì có thể điều chỉnh số tiền hoặc trạng thái đơn thật.
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ReconciliationResolutionView>>>> Apply(Guid id, ApplyReconciliationResolutionsRequest request, CancellationToken ct)
         => Ok(ApiResponse<IReadOnlyList<ReconciliationResolutionView>>.Ok(await business.ApplyAsync(id, request, ct)));
 

@@ -4,6 +4,7 @@ import math
 from collections.abc import Sequence
 
 
+# Chặn xác suất bằng epsilon để nhóm không có mẫu không gây log hoặc phép chia vô hạn.
 def population_stability_index(
     expected_proportions: Sequence[float],
     actual_values: Sequence[float],

@@ -22,6 +22,7 @@ export type UserSettings = Versioned & {
   productUpdatesEnabled: boolean
 }
 
+// Các lệnh ghi hồ sơ chấp nhận data null vì server chỉ xác nhận thao tác thành công.
 export const profileApi = {
   async getProfile() {
     const response = await managementHttpClient.get<ApiResponse<UserProfile>>('/api/v1/profile')

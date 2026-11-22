@@ -10,6 +10,7 @@ public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> opti
 
     public static string PolicyName(string permission) => Prefix + permission;
 
+    // Chỉ tạo policy cho tiền tố quyền; các policy khác vẫn dùng cấu hình xác thực của host.
     public override Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
     {
         if (!policyName.StartsWith(Prefix, StringComparison.Ordinal))

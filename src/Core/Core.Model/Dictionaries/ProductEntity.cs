@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Dictionaries;
 
+// SKU thuộc phạm vi Advertiser; một mã giống nhau giữa hai nhà bán không phải cùng sản phẩm.
 [TableName("products")]
 [ReadViewName("vw_dictionary_products")]
 public sealed class ProductEntity : BaseEntity<Guid>

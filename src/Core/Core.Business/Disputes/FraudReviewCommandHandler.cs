@@ -22,6 +22,7 @@ public sealed class FraudReviewCommandHandler(IDbExecutor db,IUnitOfWorkFactory 
     {
         await ApplyAsync(message,ct);
     }
+    // Kiểm lại quyền hiện tại và chống lặp trước khi áp quyết định từ dịch vụ Fraud sang Core.
     public async Task<string> ApplyAsync(FraudReviewResolvedV1 message,CancellationToken ct)
     {
         var hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message,Json))));

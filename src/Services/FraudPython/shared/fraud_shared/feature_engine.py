@@ -1,10 +1,10 @@
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Protocol
 
 from .models import FraudEvaluationRequest
 
-FEATURE_SCHEMA_VERSION = "fraud_features_v1"
+FEATURE_SCHEMA_VERSION = "fraud_features_v2"
 logger = logging.getLogger(__name__)
 
 
@@ -17,29 +17,26 @@ class CompositeFeatureProvider:
         self._providers = providers
 
     def load_behavior_features(self, request: FraudEvaluationRequest) -> dict[str, str | int | float | bool | None]:
-        combined: dict[str, str | int | float | bool | None] = {}
         for provider in self._providers:
             try:
                 values = provider.load_behavior_features(request)
             except Exception:
                 logger.exception("Fraud feature provider failed; continuing with the remaining providers")
                 continue
-            for key, value in values.items():
-                existing = combined.get(key)
-                if key.endswith(("_5m", "_1h", "_24h")) and isinstance(existing, (int, float)) and isinstance(value, (int, float)):
-                    combined[key] = max(existing, value)
-                elif value is not None:
-                    combined[key] = value
-        return combined
+            # A rate and its counts must describe one coherent snapshot.
+            return values
+        return {}
 
 
 class FeatureExtractor:
-    def __init__(self, provider: BehaviorFeatureProvider | None = None) -> None:
+    def __init__(self, provider: BehaviorFeatureProvider | None = None, *, strict: bool = False) -> None:
         self._provider = provider
+        self._strict = strict
 
     def enrich(self, request: FraudEvaluationRequest) -> FraudEvaluationRequest:
         return request.model_copy(update={"features": self.extract(request)})
 
+    # Giữ ngữ cảnh request và lịch sử trong cùng lần trích xuất để các tỷ lệ không ghép từ snapshot lệch nhau.
     def extract(self, request: FraudEvaluationRequest) -> dict[str, str | int | float | bool | None]:
         metadata = request.metadata or {}
         features: dict[str, str | int | float | bool | None] = {
@@ -62,7 +59,10 @@ class FeatureExtractor:
         if click_timestamp:
             try:
                 clicked_at = datetime.fromisoformat(click_timestamp.replace("Z", "+00:00"))
-                features["click_to_conversion_seconds"] = max(0.0, (request.occurred_at - clicked_at).total_seconds())
+                clicked_at = clicked_at.replace(tzinfo=timezone.utc) if clicked_at.tzinfo is None else clicked_at.astimezone(timezone.utc)
+                duration = (request.occurred_at - clicked_at).total_seconds()
+                features["click_to_conversion_seconds"] = duration if duration >= 0 else None
+                features["invalid_click_time"] = duration < 0
             except ValueError:
                 features["click_to_conversion_seconds"] = None
 
@@ -70,6 +70,8 @@ class FeatureExtractor:
             try:
                 features.update(self._provider.load_behavior_features(request))
             except Exception:
+                if self._strict:
+                    raise
                 logger.exception("Could not load historical fraud features; using request-local features")
 
         return features

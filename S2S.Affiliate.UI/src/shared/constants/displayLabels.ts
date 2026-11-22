@@ -114,6 +114,7 @@ const reconciliationReasonLabels: Record<string, string> = {
   duplicate_order_id: 'Trùng mã đơn hàng', invalid_row: 'Dòng không hợp lệ',
 }
 
+// Chấp nhận mảng, JSON và chuỗi mã cũ để kết quả đối soát lịch sử vẫn hiển thị được.
 export function reconciliationReasons(value: string[] | string | null | undefined): string {
   if (!value) return '—'
   let codes: string[]

@@ -11,6 +11,7 @@ public sealed class ResourceOwnerHandler : AuthorizationHandler<ResourceOwnerReq
 {
     public const string PolicyName = "ResourceOwnerOrAdmin";
 
+    // So cả vai trò và mã chủ sở hữu vì cùng user ID không thay thế được điều kiện vai trò tài nguyên.
     protected override Task HandleRequirementAsync(
         AuthorizationHandlerContext context, ResourceOwnerRequirement requirement, OwnedResource resource)
     {

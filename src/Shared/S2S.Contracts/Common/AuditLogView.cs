@@ -2,6 +2,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Contracts.Common;
 
+// Giữ actor và correlation cùng snapshot để truy vết một thay đổi xuyên các bước xử lý.
 public sealed record AuditLogView(
     Guid Id,
     Guid? ActorId,

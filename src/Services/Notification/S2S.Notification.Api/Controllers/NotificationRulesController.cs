@@ -44,6 +44,7 @@ public sealed class NotificationRulesController(
     }
 
     [HttpPut("{scopeType}/{scopeKey}")]
+    // Kiểm rule theo catalog để người dùng không tắt thông báo bắt buộc hoặc dùng điều kiện không hỗ trợ.
     public async Task<ActionResult<ApiResponse<object?>>> UpsertAsync(
         string scopeType,
         string scopeKey,

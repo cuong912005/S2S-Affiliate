@@ -34,6 +34,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseS2SInfrastructure();
 app.UseCors();
+// Xác thực trước phân quyền để phạm vi báo cáo được gắn với danh tính đã kiểm chứng.
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

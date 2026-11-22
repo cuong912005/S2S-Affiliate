@@ -6,6 +6,7 @@ using S2S.Core.DataAccess.Repositories.Integrations;
 
 namespace S2S.Core.Business.Integrations;
 
+// Nhật ký lần gọi phục vụ chẩn đoán tích hợp mà không quyết định kết quả ghi nhận đơn.
 public interface IPostbackAttemptWriter
 {
     Task WriteAsync(Guid campaignId, string code, bool accepted, string correlationId, string? orderId, long durationMs);

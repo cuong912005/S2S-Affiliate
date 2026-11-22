@@ -76,6 +76,7 @@ def _select_threshold(y_true: np.ndarray, probability: np.ndarray, recall_target
     return max(candidates, key=lambda item: (item[0], item[2]))[2]
 
 
+# Giữ estimator đã fit khi calibration để bước chỉnh xác suất không huấn luyện lại trên tập dành riêng.
 def _calibrate_prefit(estimator: Pipeline, features: list[dict[str, float | str]], labels: np.ndarray) -> Any:
     try:
         from sklearn.frozen import FrozenEstimator
@@ -109,9 +110,14 @@ def _git_revision() -> str | None:
         return None
 
 
+# Chọn model, hiệu chỉnh xác suất và ngưỡng trên các phần riêng trước khi đánh giá tập test đã khóa.
 def train(config_path: Path) -> Path:
+    from .dataset import validate_training_snapshot
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     dataset_path = Path(config["dataset_path"])
+    if config.get("feature_schema_version", FEATURE_SCHEMA_VERSION) != FEATURE_SCHEMA_VERSION:
+        raise ValueError("Training config has an incompatible feature schema")
+    manifest = validate_training_snapshot(dataset_path)
     samples = load_snapshot(dataset_path)
     splits = temporal_split(samples)
     x_train, y_train = _xy(splits.train)
@@ -200,7 +206,6 @@ def train(config_path: Path) -> Path:
     }
     thresholds = {"review": review_threshold, "block": 0.95, "blockEnabled": False}
     manifest_path = dataset_path.with_suffix(".manifest.json")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     run_id = f"{config['model_name']}-{config['model_version']}-{manifest['snapshotSha256'][:8]}"
     run_dir = Path(config["output_root"]) / run_id
     run_dir.mkdir(parents=True, exist_ok=True)

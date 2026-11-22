@@ -69,6 +69,7 @@ public sealed class ConversionTypeDictionary
     protected override Task AuthorizeUpdateAsync(Guid id, UpdateConversionTypeRequest dto, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
     protected override Task AuthorizeDeleteAsync(Guid id, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
 
+    // Kiểm mã trùng trong danh mục riêng của Advertiser để không xung đột dữ liệu giữa đối tác.
     protected override async Task ValidateCreateAsync(CreateConversionTypeRequest dto, CancellationToken cancellationToken)
     {
         Validate(dto.Code, dto.Name, dto.Category, dto.AttributionWindowDays, dto.DefaultValue, dto.Currency);
@@ -102,6 +103,7 @@ public sealed class ConversionTypeDictionary
         }
     }
 
+    // Thêm phạm vi sở hữu ở server để bộ lọc client không đọc danh mục của Advertiser khác.
     private QueryFilter WithOwner(QueryFilter filter)
     {
         if (IsAdmin())

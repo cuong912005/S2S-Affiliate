@@ -21,6 +21,7 @@ const reasons: Record<string, string> = { pending: 'Đơn hàng đang chờ xét
 const money = (amount: number, currency: string) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(amount)} ${currency}`
 const date = (value: string) => new Date(value).toLocaleString('vi-VN')
 
+// Dùng read model Publisher để trạng thái thu nhập được giải thích mà không lộ dữ liệu duyệt nội bộ.
 export function PublisherConversionsPage() {
   const { currentUser } = useAuth()
   const [search, setSearch] = useState('')

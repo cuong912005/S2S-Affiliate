@@ -9,7 +9,11 @@ public sealed record ClickReceivedEvent(
     Guid PublisherId,
     string? IpAddress,
     string? UserAgent,
-    DateTime ClickedAt) : IntegrationEvent;
+    DateTime ClickedAt) : IntegrationEvent
+{
+    public string? Source { get; init; }
+    public string? SubId { get; init; }
+}
 
 public sealed record ConversionCreatedEvent(
     Guid ConversionId,
@@ -19,8 +23,20 @@ public sealed record ConversionCreatedEvent(
     string OrderId,
     decimal OrderAmount,
     decimal CommissionAmount,
-    DateTime ConvertedAt) : IntegrationEvent;
+    DateTime ConvertedAt) : IntegrationEvent
+{
+    // Immutable attribution context from the recorded click, never the current link.
+    // Nullable additions retain compatibility with historical v1 events.
+    public DateTime? ClickedAt { get; init; }
+    public string? IpAddress { get; init; }
+    public string? UserAgent { get; init; }
+    public string? Currency { get; init; }
+    public string? Source { get; init; }
+    public string? SubId { get; init; }
+    public bool? SignatureValid { get; init; }
+}
 
+// Mang giá trị trước và sau để consumer biết tác động của thay đổi mà không đọc lại đơn đang tiếp tục biến động.
 public sealed record ConversionChangedEvent(
     Guid ConversionId,
     Guid CampaignId,
@@ -61,6 +77,7 @@ public sealed record FraudEvaluatedEvent(
 public sealed record ReconciliationReadRequestedEvent(Guid ReconciliationId, Guid TaskId, Guid CampaignId, string ObjectStorageKey) : IntegrationEvent;
 public sealed record ReconciliationReadCompletedEvent(Guid ReconciliationId, Guid TaskId, int TotalRows, int ValidRows, int InvalidRows) : IntegrationEvent;
 public sealed record ReconciliationCompareRequestedEvent(Guid ReconciliationId, Guid TaskId, Guid CampaignId) : IntegrationEvent;
+public sealed record ReconciliationExportRequestedEvent(Guid ReconciliationId, Guid TaskId) : IntegrationEvent;
 public sealed record ReconciliationCompletedEvent(Guid ReconciliationId, Guid TaskId, int TotalRows, int MatchedRows, int MismatchedRows) : IntegrationEvent;
 public sealed record ReconciliationFailedEvent(Guid ReconciliationId, Guid TaskId, string ErrorCode, string ErrorMessage) : IntegrationEvent;
 public sealed record ReconciliationDeadLetterEvent(Guid ReconciliationId, Guid TaskId, string ErrorCode, string ErrorMessage, DateTime FailedAt) : IntegrationEvent;

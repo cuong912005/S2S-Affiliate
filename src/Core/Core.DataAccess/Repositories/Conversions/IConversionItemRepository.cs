@@ -3,6 +3,7 @@ using S2S.Core.Model.Conversions;
 
 namespace S2S.Core.DataAccess.Repositories.Conversions;
 
+// Bắt buộc giao dịch khi ghi nhiều dòng vì chi tiết phải nhất quán với đơn cha.
 public interface IConversionItemRepository : IBaseRepository<ConversionItemEntity, Guid>
 {
     Task<IReadOnlyList<ConversionItemEntity>> GetByConversionIdsAsync(

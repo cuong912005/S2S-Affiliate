@@ -48,6 +48,7 @@ function normalizeInvoice(invoice: InvoiceWireView): InvoiceView {
   return { ...invoice, status }
 }
 
+// Giữ tiền tệ trong hợp đồng hóa đơn để số tiền không bị hiểu như luôn dùng VND.
 export const invoicesApi = {
   async search(filter: QueryFilter) {
     const response = await managementHttpClient.post<ApiResponse<PagedResult<InvoiceWireView>>>(

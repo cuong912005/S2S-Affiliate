@@ -50,6 +50,7 @@ public sealed class ReconciliationItemRepository : BaseRepository<Reconciliation
         return rows.ToDictionary(x => Enum.IsDefined(typeof(ReconciliationOutcome), x.Outcome) ? ((ReconciliationOutcome)x.Outcome).ToString() : x.Outcome.ToString(), x => x.Count);
     }
 
+    // Xóa và dựng kết quả cùng giao dịch để retry không trộn snapshot của hai lần so sánh.
     public async Task ReplaceComparisonResultsAsync(Guid reconciliationId, IDbTransaction transaction, CancellationToken cancellationToken = default)
     {
         await _dbExecutor.ExecuteCommandAsync("delete from reconciliation_items where reconciliation_id=@reconciliationId", new { reconciliationId }, transaction, cancellationToken);

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace S2S.SharedKernel.Enums;
 
+// Truyền enum bằng tên để client hiểu trạng thái mà không phụ thuộc thứ tự khai báo số.
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CampaignParticipationMode { Open = 0, ApprovalRequired = 1 }
 [JsonConverter(typeof(JsonStringEnumConverter))]

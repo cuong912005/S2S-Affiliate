@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { appRoutes } from '../../shared/constants/routes'
 
+// Đưa người dùng về tổng quan khi thiếu quyền để không giữ họ ở route không thể sử dụng.
 export function ForbiddenPage() {
   const navigate = useNavigate()
 

@@ -22,6 +22,7 @@ def f1_for_rows(rows, indices):
     return 2*tp/(2*tp+fp+fn) if 2*tp+fp+fn else 0.
 
 
+# Chỉ so các fold khớp mẫu và nhãn để chênh lệch F1 không đến từ khác biệt tập đánh giá.
 def run(config, bootstrap=2000):
     root = Path(config['output'])
     destination = root/'report'; destination.mkdir(exist_ok=True)

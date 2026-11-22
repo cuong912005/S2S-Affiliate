@@ -8,6 +8,7 @@ import { profileApi, type UpdateUserProfileRequest, type UserSettings } from '..
 import { useAuth } from '../../auth/useAuth'
 import { NotificationRulesCard } from '../notifications/NotificationRulesCard'
 import { QueryError } from '../../shared/components/QueryError'
+import { GoogleAccountCard } from './GoogleAccountCard'
 
 type PasswordForm = { currentPassword: string; newPassword: string; confirmPassword: string }
 
@@ -18,6 +19,7 @@ const timezoneOptions = [
   { value: 'UTC', label: 'UTC (GMT+0)' },
 ]
 
+// Hồ sơ và cài đặt giữ phiên bản riêng để lưu một phần không ghi đè phần vừa đổi ở phiên khác.
 export function ProfilePage() {
   const [profileForm] = Form.useForm<UpdateUserProfileRequest>()
   const [settingsForm] = Form.useForm<UserSettings>()
@@ -94,6 +96,9 @@ export function ProfilePage() {
               <Button danger htmlType="submit" icon={<LockOutlined />} loading={passwordMutation.isPending}>Đổi mật khẩu</Button>
             </Form>
           </Card>
+        </Col>
+        <Col xs={24}>
+          <GoogleAccountCard />
         </Col>
         <Col xs={24}>
           <NotificationRulesCard />

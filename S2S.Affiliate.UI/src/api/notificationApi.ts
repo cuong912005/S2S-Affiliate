@@ -47,6 +47,7 @@ function ensureSuccess(response: ApiResponse<unknown>, fallback: string) {
   if (!response.success) throw new Error(response.message ?? fallback)
 }
 
+// Dùng cursor của server để tải thông báo tiếp theo ổn định khi có thông báo mới đến.
 export const notificationApi = {
   async getNotifications(params?: { limit?: number; unreadOnly?: boolean; cursor?: string }) {
     const response = await notificationHttpClient.get<ApiResponse<NotificationPage>>('/api/v1/notifications', { params })

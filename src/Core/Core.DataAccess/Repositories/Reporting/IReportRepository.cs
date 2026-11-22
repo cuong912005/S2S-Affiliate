@@ -2,6 +2,7 @@ using S2S.Contracts.Reports;
 
 namespace S2S.Core.DataAccess.Repositories.Reporting;
 
+// Dùng chung bộ lọc kỳ và đối tác giữa tổng hợp và phân rã để các góc báo cáo nhất quán.
 public interface IReportRepository
 {
     Task<ReportMetricView> GetMetricAsync(ReportRangeRequest request, CancellationToken cancellationToken = default);

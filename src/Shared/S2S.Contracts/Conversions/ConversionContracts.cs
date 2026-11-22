@@ -54,6 +54,7 @@ public sealed record RefundConversionRequest(decimal RefundAmount, string Reason
 
 public sealed record AdjustConversionAmountRequest(decimal Amount, string Reason) : VersionedRequest;
 
+// Mỗi đơn trong batch giữ phiên bản riêng để một trang cũ không duyệt nhầm đơn vừa được sửa.
 public sealed record BulkApproveConversionsRequest(IReadOnlyList<Guid> ConversionIds, string? Note)
 {
     public IReadOnlyDictionary<Guid, string>? RowVersions { get; init; }

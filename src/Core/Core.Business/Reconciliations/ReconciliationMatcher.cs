@@ -12,6 +12,7 @@ public interface IReconciliationMatcher
 
 public sealed class ReconciliationMatcher : IReconciliationMatcher
 {
+    // Dung sai tiền và cận ngày trên loại trừ giúp so sánh nhất quán giữa các kỳ đối soát.
     public ReconciliationMatchResult Match(NormalizedImportRow? uploaded, ConversionEntity? system, DateTime fromUtc, DateTime toUtc, decimal tolerance)
     {
         if (uploaded is null) return new(ReconciliationOutcome.OnlyInSystem, "only_in_system", null);

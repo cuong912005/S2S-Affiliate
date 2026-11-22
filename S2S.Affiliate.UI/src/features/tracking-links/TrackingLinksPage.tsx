@@ -43,6 +43,7 @@ const statusColor: Record<TrackingLinkStatus, string> = {
   Disabled: 'red',
 }
 
+// Giữ nguồn, SubId và phiên bản cùng bản link đang sửa để không làm mất thông tin phân nhóm.
 export function TrackingLinksPage() {
   const [form] = Form.useForm<TrackingLinkFormValue>()
   const { message } = App.useApp()

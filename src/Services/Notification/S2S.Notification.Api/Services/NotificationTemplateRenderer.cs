@@ -41,6 +41,7 @@ public sealed class NotificationTemplateRenderer
         };
     }
 
+    // Chỉ nhận đường dẫn điều hướng nội bộ để thông báo không dẫn người dùng tới trang ngoài tùy ý.
     public static string? ValidateActionUrl(string? actionUrl)
     {
         if (string.IsNullOrWhiteSpace(actionUrl))

@@ -25,6 +25,7 @@ public sealed class InvoiceRepository : BaseRepository<InvoiceEntity, Guid>, IIn
     public Task<InvoiceEntity?> GetForUpdateAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
         _dbExecutor.QuerySingleAsync<InvoiceEntity>("select * from invoices where id = @id and not is_deleted for update", new { id }, transaction, cancellationToken);
 
+    // Tách hóa đơn theo tiền tệ để không cộng các khoản hoa hồng khác đơn vị.
     public Task<InvoiceEntity?> GetByPublisherPeriodAsync(Guid publisherId, DateOnly periodFrom, DateOnly periodTo, string currency, IDbTransaction transaction, CancellationToken cancellationToken = default)
     {
         const string sql = """

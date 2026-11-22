@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Conversions;
 
+// Lưu tên, giá và tiền tệ tại lúc nhận đơn để lịch sử không đổi theo danh mục sản phẩm.
 [TableName("conversion_items")]
 [ReadViewName("vw_core_conversion_items")]
 public sealed class ConversionItemEntity : BaseEntity<Guid>

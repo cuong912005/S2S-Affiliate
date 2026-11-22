@@ -23,6 +23,7 @@ public sealed class CampaignParticipationController(CampaignParticipationBusines
 
     [HttpPost("api/v1/campaigns/{id:guid}/applications")]
     [AuthorizePermission(Permissions.CampaignParticipation.Submit)]
+    // Truyền cả phiên bản điều khoản và khóa chống lặp để đăng ký không bị tạo lại khi gửi lại request.
     public async Task<ActionResult<ApiResponse<CampaignParticipationView>>> Submit(Guid id, SubmitCampaignApplicationRequest request, CancellationToken ct) =>
         Ok(ApiResponse<CampaignParticipationView>.Ok(await business.SubmitAsync(id, request, ct)));
 

@@ -5,6 +5,7 @@ namespace S2S.Infrastructure.Database;
 
 public sealed class DateOnlyTypeHandler : SqlMapper.TypeHandler<DateOnly>
 {
+    // Giữ kiểu date của DB để ngày nghiệp vụ không bị dịch theo múi giờ khi ánh xạ.
     public override void SetValue(IDbDataParameter parameter, DateOnly value)
     {
         parameter.DbType = DbType.Date;

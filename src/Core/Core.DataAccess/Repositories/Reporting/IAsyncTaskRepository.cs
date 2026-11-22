@@ -4,6 +4,7 @@ using System.Data;
 
 namespace S2S.Core.DataAccess.Repositories.Reporting;
 
+// Heartbeat tách khỏi trạng thái hoàn tất để giám sát phân biệt job dài với worker đã dừng.
 public interface IAsyncTaskRepository : IBaseRepository<AsyncTaskEntity, Guid>
 {
     Task<int> ChangeStatusAsync(

@@ -17,6 +17,7 @@ namespace S2S.Core.Business.DependencyInjection;
 
 public static class BusinessServiceCollectionExtensions
 {
+    // Dùng scoped lifetime để danh tính và các nghiệp vụ cùng thuộc một phạm vi xử lý.
     public static IServiceCollection AddCoreBusiness(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
@@ -31,6 +32,7 @@ public static class BusinessServiceCollectionExtensions
         services.AddReportCsvExport();
         services.AddDisputeBusiness();
         services.AddScoped<IAuthBusiness, AuthBusiness>();
+        services.AddScoped<OAuthBusiness>();
         services.AddScoped<IUserBusiness, UserBusiness>();
         services.AddScoped<ICampaignBusiness, CampaignBusiness>();
         services.AddScoped<ITrackingBusiness, TrackingBusiness>();

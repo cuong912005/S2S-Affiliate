@@ -14,6 +14,7 @@ public sealed class ReconciliationEntity : BaseEntity<Guid>
     [ForeignKeyField("reconciliation_profiles", "id")]
     public Guid? ProfileId { get; set; }
 
+    // Chụp profile theo phiên để retry không diễn giải lại tệp bằng cấu hình mới.
     public string? ProfileSnapshotJson { get; set; }
 
     [RequiredField]

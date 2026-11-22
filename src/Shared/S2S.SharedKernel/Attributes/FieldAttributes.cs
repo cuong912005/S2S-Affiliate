@@ -1,5 +1,6 @@
 namespace S2S.SharedKernel.Attributes;
 
+// Metadata mô tả ràng buộc dữ liệu để model giữ quy ước ánh xạ độc lập câu SQL cụ thể.
 [AttributeUsage(AttributeTargets.Property, Inherited = false)]
 public sealed class RequiredFieldAttribute : Attribute
 {

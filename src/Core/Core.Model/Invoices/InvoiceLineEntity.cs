@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Invoices;
 
+// Chốt số tiền từng đơn để thay đổi về sau không âm thầm làm lệch hóa đơn đã lập.
 [TableName("invoice_lines")]
 public sealed class InvoiceLineEntity : BaseEntity<Guid>
 {

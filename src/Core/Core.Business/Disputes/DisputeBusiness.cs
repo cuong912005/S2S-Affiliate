@@ -53,6 +53,7 @@ public sealed partial class DisputeBusiness(DisputeRepository repository, IConve
         var c = await repository.GetAsync(id,ct:ct) ?? throw Missing(); Scope(c);
         return new(View(c),await repository.MessagesAsync(id,IsAdmin,ct),await repository.AttachmentsAsync(id,IsAdmin,ct),await repository.TransitionsAsync(id,ct));
     }
+    // Khóa theo đối tượng khiếu nại để yêu cầu đồng thời không tạo nhiều vụ việc đang mở.
     public Task<DisputeView> CreateAsync(CreateDisputeRequest request,CancellationToken ct)
     {
         Permission("disputes.create");
@@ -107,6 +108,7 @@ public sealed partial class DisputeBusiness(DisputeRepository repository, IConve
             return View((await repository.GetAsync(id,tx,ct:ct))!);
         },ct);
     }
+    // Quyết định khiếu nại và tác động lên đơn phải thành công trong cùng giao dịch.
     public Task<DisputeView> ActAsync(Guid id,string action,DisputeActionRequest request,CancellationToken ct)
     {
         Permission(action is "assign" ? "disputes.assign" : action is "resolve" ? "disputes.resolve" : "disputes.respond");
@@ -161,6 +163,7 @@ public sealed partial class DisputeBusiness(DisputeRepository repository, IConve
         var c=await repository.GetAsync(id,tx,true,ct) ?? throw Missing(); Scope(c);
         ConcurrencyGuard.EnsureCurrent(version,ConcurrencyGuard.Encode(c.RowVersion),"Dispute",id); return c;
     }
+    // Gắn khóa chống lặp với nội dung yêu cầu để retry không thực hiện quyết định lần nữa.
     private async Task<DisputeView> CommandAsync(string key,object request,Func<IDbTransaction,Task<DisputeView>> action,CancellationToken ct)
     {
         Text(key,100,"idempotency_key_required");
@@ -196,6 +199,7 @@ public sealed partial class DisputeBusiness(DisputeRepository repository, IConve
         return outbox.AddAsync(new OutboxMessageEntity { Id=id,Topic="notification.requested",MessageKey=c.Id.ToString(),PayloadJson=JsonSerializer.Serialize(n,Json),OccurredAt=now,CreatedAt=now,CreatedBy=Actor },tx,ct);
     }
     private DateTime Deadline(DateTime utc) => BusinessDeadline(utc,Math.Clamp(options.Value.ResponseBusinessDays,1,30),options.Value.Timezone,options.Value.Holidays);
+    // Tính hạn theo ngày làm việc tại múi giờ nghiệp vụ, bỏ qua cuối tuần và ngày nghỉ.
     public static DateTime BusinessDeadline(DateTime utc,int days,string timezone="Asia/Ho_Chi_Minh",IReadOnlyCollection<string>? holidays=null)
     {
         var zone=TimeZoneInfo.FindSystemTimeZoneById(timezone); var local=TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc,DateTimeKind.Utc),zone);

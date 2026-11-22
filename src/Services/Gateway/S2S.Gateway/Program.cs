@@ -44,6 +44,7 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 app.UseS2SInfrastructure();
+// Xác thực trước rate limit để giới hạn theo danh tính không dựa trên dữ liệu chưa tin cậy.
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -65,7 +66,10 @@ app.MapGet("/metrics", (GatewayMetrics metrics) => Results.Text(metrics.ToPromet
 app.MapHealthChecks("/health");
 
 MapProxy(app, "/api/v1/auth/login", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/login", "login", false);
+MapProxy(app, "/api/v1/auth/captcha", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/captcha", "gateway", false);
 MapProxy(app, "/api/v1/auth/refresh", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/refresh", "login", false);
+// OAuth endpoints enforce authorization in Management; start/callback/exchange must be reachable before login.
+MapProxy(app, "/api/v1/auth/oauth", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/oauth", "login", false);
 MapProxy(app, "/api/v1/auth", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth", "gateway", true);
 MapProxy(app, "/management", gatewayOptions.ManagementUrl, "gateway", true);
 MapProxy(app, "/dashboard", gatewayOptions.DashboardUrl, "gateway", true);

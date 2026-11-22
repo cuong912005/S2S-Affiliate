@@ -1,5 +1,6 @@
 namespace S2S.Core.Business.Contexts;
 
+// Tách danh tính đã xác thực khỏi HTTP để nghiệp vụ dùng chung thông tin audit và phân quyền.
 public interface IUserContext
 {
     Guid? UserId { get; }

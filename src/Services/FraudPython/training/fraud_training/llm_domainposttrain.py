@@ -18,6 +18,7 @@ from .llm_posttrain import LocalPolicy, serialize_row
 from .llm_research import freeze_protocol, save_fold, summarize
 
 
+# Chỉ dùng dữ liệu train khi tiếp tục pretrain để kiến thức miền không rò nhãn hoặc nội dung test.
 def domain_adapt(policy, rows, seed, steps=16):
     torch = policy.torch
     rng = np.random.default_rng(seed)

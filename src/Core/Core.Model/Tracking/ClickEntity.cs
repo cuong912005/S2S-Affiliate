@@ -33,6 +33,7 @@ public sealed class ClickEntity : BaseEntity<Guid>
     [MaxLengthField(200)]
     public string? SubId { get; set; }
 
+    // Phân biệt click cũ chưa chụp nguồn với click mới có nguồn thật sự để trống.
     public bool SourceSnapshotCaptured { get; set; }
 
     [MaxLengthField(100)]

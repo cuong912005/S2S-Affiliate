@@ -13,6 +13,7 @@ public sealed class ClickRepository : BaseRepository<ClickEntity, Guid>, IClickR
         _dbExecutor = dbExecutor;
     }
 
+    // Tra trực tiếp mã click đã ghi nhận để postback chỉ gắn với nguồn theo dõi có thật.
     public Task<ClickEntity?> GetByClickCodeAsync(string clickCode, CancellationToken cancellationToken = default)
     {
         const string sql = """

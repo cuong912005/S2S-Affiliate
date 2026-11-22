@@ -25,6 +25,7 @@ class Fold:
     inner: tuple[tuple[np.ndarray, np.ndarray], ...]
 
 
+# Tái dựng và đối chiếu snapshot để thay đổi adapter không âm thầm đổi tập thử nghiệm cũ.
 def audited_samples(source: Path, snapshot: Path) -> tuple[list[TrainingSample], dict[str, Any]]:
     samples, manifest = build_samples(source)
     saved_manifest = json.loads(snapshot.with_suffix(".manifest.json").read_text(encoding="utf-8"))
@@ -129,6 +130,7 @@ def _partitions(labels: np.ndarray, groups: np.ndarray, training: np.ndarray, se
     raise ValueError("Cannot create class-complete, site-disjoint fitting/calibration/threshold partitions")
 
 
+# Kiểm phân vùng để các mẫu phục vụ chọn model không xuất hiện trong tập đánh giá độc lập.
 def validate_fold(fold: Fold, labels: np.ndarray, groups: np.ndarray, grouped: bool) -> None:
     parts = (fold.fitting, fold.calibration, fold.threshold, fold.test)
     if any(not _both(labels, part) for part in parts):

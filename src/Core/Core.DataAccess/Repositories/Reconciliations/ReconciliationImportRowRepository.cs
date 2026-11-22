@@ -6,6 +6,7 @@ using System.Data;
 namespace S2S.Core.DataAccess.Repositories.Reconciliations;
 public sealed class ReconciliationImportRowRepository(IDbExecutor db) : BaseRepository<ReconciliationImportRowEntity, Guid>(db), IReconciliationImportRowRepository
 {
+    // Bỏ qua dòng đã lưu theo số dòng gốc để việc phát lại batch không nhân bản dữ liệu nhập.
     public async Task InsertBatchAsync(Guid reconciliationId, IReadOnlyList<ReconciliationImportRowEntity> rows, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         if (rows.Count == 0) return;

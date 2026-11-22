@@ -48,6 +48,7 @@ async function readyButton(name: string) {
   return button
 }
 
+// Kiểm retry phiên thử và việc giữ dữ liệu mẫu để chẩn đoán tích hợp không tạo dữ liệu thử trùng.
 it('runs the sandbox checklist, sends the selected negative preset, and clears credentials on revoke', async () => {
   const storage = vi.spyOn(Storage.prototype, 'setItem')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

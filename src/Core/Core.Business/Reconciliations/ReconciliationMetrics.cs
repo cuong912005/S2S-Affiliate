@@ -1,12 +1,16 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Net;
 using System.Text;
 
-namespace Core.Reconciliation.Worker;
+namespace S2S.Core.Business.Reconciliations;
 
 public sealed class ReconciliationMetrics
 {
     private long _readCompleted, _readFailed, _compareCompleted, _compareFailed, _rowsRead, _itemsCompared, _readDurationMs, _compareDurationMs, _leaseTimeouts;
+    // Cập nhật nguyên tử vì nhiều job có thể hoàn tất đồng thời trong cùng tiến trình.
     public void RecordRead(bool success, int rows, long durationMs) { if (success) Interlocked.Increment(ref _readCompleted); else Interlocked.Increment(ref _readFailed); Interlocked.Add(ref _rowsRead, rows); Interlocked.Add(ref _readDurationMs, durationMs); }
     public void RecordCompare(bool success, int items, long durationMs) { if (success) Interlocked.Increment(ref _compareCompleted); else Interlocked.Increment(ref _compareFailed); Interlocked.Add(ref _itemsCompared, items); Interlocked.Add(ref _compareDurationMs, durationMs); }
     public void RecordLeaseTimeout() => Interlocked.Increment(ref _leaseTimeouts);

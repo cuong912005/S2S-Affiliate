@@ -2,6 +2,7 @@
 import os
 
 
+# Producer và consumer phải dùng cùng cấu hình bảo mật để các đường retry không lệch kết nối chính.
 def common_kafka_config(bootstrap_servers: str | None = None) -> dict[str, str]:
     protocol = os.getenv("KAFKA_SECURITY_PROTOCOL", "PLAINTEXT").upper()
     if protocol not in {"PLAINTEXT", "SSL", "SASL_SSL", "SASL_PLAINTEXT"}:

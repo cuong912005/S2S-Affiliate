@@ -56,6 +56,7 @@ public sealed class NotificationsController(
     }
 
     [HttpPatch("{id:guid}/read")]
+    // Lệnh đọc gắn với user hiện tại rồi đồng bộ số chưa đọc cho các phiên realtime của cùng người.
     public async Task<ActionResult<ApiResponse<object?>>> MarkReadAsync(Guid id, CancellationToken cancellationToken)
     {
         var userId = UserId();

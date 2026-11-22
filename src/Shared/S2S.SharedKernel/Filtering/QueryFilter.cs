@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace S2S.SharedKernel.Filtering;
 
+// Bộ lọc dùng cấu trúc dữ liệu thay SQL để server kiểm soát trường, toán tử và phạm vi truy vấn.
 public sealed record QueryFilter
 {
     public int PageIndex { get; init; } = 1;

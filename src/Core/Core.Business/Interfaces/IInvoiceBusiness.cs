@@ -4,6 +4,7 @@ using S2S.SharedKernel.Results;
 
 namespace S2S.Core.Business.Interfaces;
 
+// Tách lập, phát hành và trả tiền để hóa đơn không bỏ qua bước kiểm tra dữ liệu chốt.
 public interface IInvoiceBusiness
 {
     Task<InvoiceView?> GetAsync(Guid id, CancellationToken cancellationToken = default);

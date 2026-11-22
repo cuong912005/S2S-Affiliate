@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.Model.PublisherConversions;
 
+// Read model chỉ mang dữ liệu công khai cho Publisher, tách khỏi thông tin quản trị của đơn.
 [TableName("vw_publisher_conversions")]
 public sealed class PublisherConversionReadEntity : BaseEntity<Guid>
 {

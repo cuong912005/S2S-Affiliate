@@ -82,6 +82,79 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: core-import-worker
+  namespace: s2s-affiliate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: core-import-worker
+  template:
+    metadata:
+      labels:
+        app: core-import-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+        prometheus.io/path: /metrics
+    spec:
+      containers:
+        - name: worker
+          image: registry.example.com/s2s/core-import-worker:latest
+          ports:
+            - name: metrics
+              containerPort: 9091
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+          volumeMounts:
+            - name: reconciliation-storage
+              mountPath: /data/reconciliation-objects
+      volumes:
+        - name: reconciliation-storage
+          persistentVolumeClaim:
+            claimName: reconciliation-storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-export-worker
+  namespace: s2s-affiliate
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: core-export-worker
+  template:
+    metadata:
+      labels:
+        app: core-export-worker
+    spec:
+      containers:
+        - name: worker
+          image: registry.example.com/s2s/core-export-worker:latest
+          envFrom:
+            - configMapRef:
+                name: s2s-config
+            - secretRef:
+                name: s2s-secret
+          volumeMounts:
+            - name: reconciliation-storage
+              mountPath: /data/reconciliation-objects
+      volumes:
+        - name: reconciliation-storage
+          persistentVolumeClaim:
+            claimName: reconciliation-storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: fraud-worker
   namespace: s2s-affiliate
 spec:

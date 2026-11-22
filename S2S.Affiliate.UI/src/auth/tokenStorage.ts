@@ -19,6 +19,7 @@ export const tokenStorage = {
     window.localStorage.setItem(expiresAtKey, tokens.expiresAt)
   },
 
+  // Xóa cả access, refresh và hạn phiên để trạng thái đăng xuất không còn thông tin gia hạn cũ.
   clear() {
     window.localStorage.removeItem(accessTokenKey)
     window.localStorage.removeItem(refreshTokenKey)

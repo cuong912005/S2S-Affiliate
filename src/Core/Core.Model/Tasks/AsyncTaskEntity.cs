@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.Model.Tasks;
 
+// Theo dõi heartbeat và số lần chạy để phân biệt tác vụ còn xử lý với lượt đã mất worker.
 [TableName("async_tasks")]
 public sealed class AsyncTaskEntity : BaseEntity<Guid>
 {

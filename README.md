@@ -1,5 +1,11 @@
 # S2S Affiliate Tracking Engine
 
+Đăng nhập Google OAuth/OpenID Connect: [cấu hình và triển khai](docs/GOOGLE_OAUTH.md).
+
+CAPTCHA chống brute force khi đăng nhập: [luồng xác thực và API](docs/LOGIN_CAPTCHA.md).
+
+Tài liệu kiến trúc tổng thể: [Kiến trúc hệ thống](docs/TAI_LIEU_KIEN_TRUC_HE_THONG.md) — thành phần, luồng dữ liệu, Kafka/CDC, Fraud, bảo mật và triển khai; đối chiếu mã nguồn ngày 08/11/2026.
+
 Solution rieng cho he thong S2S Affiliate Tracking Engine bang C#/.NET, tach khoi thu muc bao cao OOAD.
 
 ## Muc tieu giai doan 1
@@ -27,6 +33,9 @@ src/
       Core.Dashboard.Api/
     Worker/
       Core.Report.Worker/
+      Core.Reconciliation.Worker/
+      Core.Import.Worker/
+      Core.Export.Worker/
     Database/
       Core.Database.Migrator/
     Fraud/
@@ -46,6 +55,8 @@ deploy/
 ```
 
 ## Lenh co ban
+
+Luồng xử lý file và cách triển khai hai worker riêng: [Import/Export Workers](docs/IMPORT_EXPORT_WORKERS.md).
 
 ```powershell
 dotnet restore .\S2S.Affiliate.slnx

@@ -11,6 +11,7 @@ export const auditLogsApi = {
     const response = await managementHttpClient.post<ApiResponse<PagedResult<AuditLogView>>>('/api/v1/audit-logs/search', filter)
     return unwrapApiResponse(response.data, 'Không thể tải nhật ký thao tác.')
   },
+  // Chỉ tải snapshot khi mở chi tiết để danh sách audit không phải mang payload lớn.
   async getById(id: string) {
     const response = await managementHttpClient.get<ApiResponse<AuditLogDetailView>>(`/api/v1/audit-logs/${id}`)
     return unwrapApiResponse(response.data, 'Không thể tải chi tiết nhật ký.')

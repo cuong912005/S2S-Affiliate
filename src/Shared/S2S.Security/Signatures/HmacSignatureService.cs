@@ -12,6 +12,7 @@ public sealed class HmacSignatureService : IHmacSignatureService
         return Convert.ToHexString(hash).ToLowerInvariant();
     }
 
+    // So chữ ký theo thời gian cố định để kết quả từng byte không lộ qua thời gian phản hồi.
     public bool Verify(string payload, string signature, string secret)
     {
         var expected = Sign(payload, secret);

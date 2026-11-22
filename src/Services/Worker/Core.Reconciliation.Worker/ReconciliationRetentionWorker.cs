@@ -23,6 +23,7 @@ public sealed class ReconciliationRetentionWorker(
             await RunCleanupAsync(retentionDays, stoppingToken);
     }
 
+    // Dọn artifact hết hạn và xóa khóa tham chiếu để phiên cũ không tiếp tục trỏ tới tệp đã bị xóa.
     private async Task RunCleanupAsync(int retentionDays, CancellationToken cancellationToken)
     {
         try
@@ -37,7 +38,9 @@ public sealed class ReconciliationRetentionWorker(
                 foreach (var artifact in artifacts)
                 {
                     if (!string.IsNullOrWhiteSpace(artifact.InputObjectKey)) await storage.DeleteAsync(artifact.InputObjectKey, cancellationToken);
-                    if (!string.IsNullOrWhiteSpace(artifact.ResultObjectKey)) await storage.DeleteAsync(artifact.ResultObjectKey, cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(artifact.ResultObjectKey))
+                        foreach (var format in new[] { "csv", "xlsx", "pdf" })
+                            await storage.DeleteAsync(Path.ChangeExtension(artifact.ResultObjectKey, format), cancellationToken);
                     await repository.ClearArtifactKeysAsync(artifact.ReconciliationId, cancellationToken: cancellationToken);
                 }
                 logger.LogInformation("Removed artifacts for {Count} expired reconciliation sessions.", artifacts.Count);

@@ -22,6 +22,7 @@ public sealed class AuditLogsController(IAuditSearchBusiness business) : Control
         Ok(ApiResponse<PagedResult<AuditLogView>>.Ok(await business.SearchAsync(filter, cancellationToken)));
 
     [HttpGet("{id:guid}")]
+    // Chi tiết audit đi qua lớp lọc payload để dữ liệu nội bộ không được công khai nguyên dạng.
     public async Task<ActionResult<ApiResponse<AuditLogDetailView>>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         Ok(ApiResponse<AuditLogDetailView>.Ok(await business.GetAsync(id, cancellationToken)));
 }

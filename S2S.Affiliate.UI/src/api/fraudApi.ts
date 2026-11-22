@@ -126,6 +126,7 @@ export type FraudAlert = {
 
 export type FraudReviewApplication = { commandId: string; resolution: string; action: string; applicationStatus: 'Pending' | 'Applied' | 'Conflict' | 'ManualAction' | 'Rejected'; deliveryStatus: string; resultCode?: string }
 
+// Quyết định review và trạng thái áp dụng tại Core là hai kết quả riêng cần theo dõi độc lập.
 export const fraudApi = {
   async resolveReview(id: string, request: { resolution: FraudReviewResolution; action: 'RecordOnly' | 'Reopen'; expectedUpdatedAt: string; expectedConversionVersion?: string; idempotencyKey: string; note: string }) {
     return (await fraudHttpClient.post<FraudReviewApplication>(`/api/v1/fraud/reviews/${id}/resolve`, request)).data

@@ -32,6 +32,7 @@ public sealed class PublisherConversionRepository(IDbExecutor db) : IPublisherCo
         db.QuerySingleAsync<PublisherConversionReadEntity>("select * from vw_publisher_conversions where id = @id and publisher_id = @publisherId and not is_deleted",
             new { id, publisherId }, cancellationToken: cancellationToken);
 
+    // Ràng buộc Publisher ngay trong truy vấn lịch sử để mã đơn không mở quyền đọc chéo.
     public Task<IReadOnlyList<PublisherConversionHistoryView>> GetHistoryAsync(Guid id, Guid publisherId, CancellationToken cancellationToken) =>
         db.QueryAsync<PublisherConversionHistoryView>("""
             select h.id, h.occurred_at, h.status, h.order_amount, h.commission_amount, h.currency,

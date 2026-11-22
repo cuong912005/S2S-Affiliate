@@ -18,6 +18,7 @@ import { formatNumber } from '../../shared/utils/format'
 import { MetricCharts, RankingChart } from '../reports/ReportCharts'
 import { reportCards } from '../reports/reportData'
 
+// Chọn số liệu và lối tắt theo vai trò để tổng quan giữ đúng phạm vi công việc của người dùng.
 export function DashboardHomePage() {
   const { currentUser, hasPermission, hasAnyPermission } = useAuth()
   const navigate = useNavigate()

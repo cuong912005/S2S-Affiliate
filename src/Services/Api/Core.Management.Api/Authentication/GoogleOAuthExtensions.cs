@@ -1,0 +1,107 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.StackExchangeRedis;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using S2S.Core.Business.Authentication;
+using StackExchange.Redis;
+
+namespace S2S.Core.Management.Api.Authentication;
+
+public static class GoogleOAuthExtensions
+{
+    // Ràng buộc callback vào origin cấu hình để thông tin đăng nhập không chuyển tới host do client chọn.
+    public static IServiceCollection AddGoogleOAuth(this IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection("OAuth:Google");
+        var settings = section.Get<GoogleOAuthOptions>() ?? new();
+        services.AddOptions<GoogleOAuthOptions>().Bind(section)
+            .Validate(o => !o.Enabled || !string.IsNullOrWhiteSpace(o.ClientId) && !string.IsNullOrWhiteSpace(o.ClientSecret), "Google OAuth requires ClientId and ClientSecret.")
+            .Validate(o => GoogleOAuthOptions.ValidBaseUrl(o.PublicBaseUrl) && GoogleOAuthOptions.ValidBaseUrl(o.FrontendBaseUrl), "OAuth base URLs must be HTTPS origins (HTTP is allowed on loopback only).")
+            .ValidateOnStart();
+        services.AddScoped<GoogleOAuthFlow>();
+
+        services.AddDataProtection().SetApplicationName("S2S.Core.Management.GoogleOAuth");
+        if (!string.IsNullOrWhiteSpace(configuration.GetConnectionString("Redis")))
+        {
+            services.AddOptions<KeyManagementOptions>().Configure<IConnectionMultiplexer>((options, redis) =>
+                options.XmlRepository = new RedisXmlRepository(() => redis.GetDatabase(), "oauth:data-protection-keys"));
+        }
+
+        if (!settings.Enabled) return services;
+        // The handler's ticket event handles the response; no external cookie session is issued.
+        services.AddAuthentication().AddCookie("OAuthExternal", o => o.Cookie.Name = "s2s.oauth.external")
+            .AddOpenIdConnect(GoogleOAuthOptions.Scheme, options =>
+            {
+                options.SignInScheme = "OAuthExternal";
+                options.Authority = "https://accounts.google.com";
+                options.ClientId = settings.ClientId;
+                options.ClientSecret = settings.ClientSecret;
+                options.CallbackPath = GoogleOAuthOptions.CallbackPath;
+                options.ResponseType = OpenIdConnectResponseType.Code;
+                options.ResponseMode = OpenIdConnectResponseMode.Query;
+                options.UsePkce = true;
+                options.SaveTokens = false;
+                options.MapInboundClaims = false;
+                options.GetClaimsFromUserInfoEndpoint = false;
+                options.Scope.Clear();
+                options.Scope.Add("openid");
+                options.Scope.Add("email");
+                options.Scope.Add("profile");
+                // Lax cookies work on the top-level GET callback, including HTTP loopback development.
+                options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+                options.NonceCookie.SameSite = SameSiteMode.Lax;
+                var secure = new Uri(settings.PublicBaseUrl).Scheme == "https" ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+                options.CorrelationCookie.SecurePolicy = secure;
+                options.NonceCookie.SecurePolicy = secure;
+                options.Events = new OpenIdConnectEvents
+                {
+                    OnRedirectToIdentityProvider = context =>
+                    {
+                        // Use a configured public origin, never a client-controlled Host/forwarded header.
+                        context.ProtocolMessage.RedirectUri = settings.PublicBaseUrl.TrimEnd('/') + GoogleOAuthOptions.CallbackPath;
+                        context.ProtocolMessage.Prompt = "select_account";
+                        return Task.CompletedTask;
+                    },
+                    OnAuthorizationCodeReceived = context =>
+                    {
+                        context.TokenEndpointRequest!.RedirectUri = settings.PublicBaseUrl.TrimEnd('/') + GoogleOAuthOptions.CallbackPath;
+                        return Task.CompletedTask;
+                    },
+                    OnTicketReceived = async context =>
+                    {
+                        var flow = context.HttpContext.RequestServices.GetRequiredService<GoogleOAuthFlow>();
+                        context.HandleResponse();
+                        context.Response.Headers.CacheControl = "no-store";
+                        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+                        if (context.Principal?.FindFirstValue("email_verified") is not { } verified || !bool.TryParse(verified, out var valid) || !valid)
+                        {
+                            context.Response.Redirect(flow.FrontendRedirect(error: "oauth_email_unverified"));
+                            return;
+                        }
+                        if (context.Properties is null || !context.Properties.Items.TryGetValue("flow", out var raw) || string.IsNullOrEmpty(raw))
+                        {
+                            context.Response.Redirect(flow.FrontendRedirect(error: "oauth_invalid_request"));
+                            return;
+                        }
+                        var state = flow.Read(raw);
+                        var code = await context.HttpContext.RequestServices.GetRequiredService<OAuthBusiness>().IssueTicketAsync(
+                            context.Principal.FindFirstValue("sub") ?? "", context.Principal.FindFirstValue("email") ?? "",
+                            state.CodeChallenge, state.Link, context.HttpContext.RequestAborted);
+                        context.Response.Redirect(flow.FrontendRedirect(code, state.State));
+                    },
+                    OnRemoteFailure = context =>
+                    {
+                        var flow = context.HttpContext.RequestServices.GetRequiredService<GoogleOAuthFlow>();
+                        context.HandleResponse();
+                        context.Response.Headers.CacheControl = "no-store";
+                        context.Response.Headers["Referrer-Policy"] = "no-referrer";
+                        context.Response.Redirect(flow.FrontendRedirect(error: "oauth_failed"));
+                        return Task.CompletedTask;
+                    }
+                };
+            });
+        return services;
+    }
+}

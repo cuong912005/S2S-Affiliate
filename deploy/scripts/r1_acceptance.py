@@ -17,6 +17,7 @@ import zipfile
 from xml.sax.saxutils import escape
 import httpx
 from r1_common import ROOT, OUT, KUBE, NS, guard, kube, sql, save
+from captcha_login import captcha_fields
 
 class Acceptance:
     def __init__(self, base):
@@ -51,7 +52,8 @@ class Acceptance:
         raise AssertionError(label+' timed out')
 
     def login(self, name, email, password):
-        self.tokens[name]=self.call('POST','/management/api/v1/auth/login',{'email':email,'password':password},actor=None)['accessToken']
+        captcha = captcha_fields(lambda: self.call('GET', '/management/api/v1/auth/captcha', actor=None))
+        self.tokens[name]=self.call('POST','/management/api/v1/auth/login',{'email':email,'password':password, **captcha},actor=None)['accessToken']
 
     def user(self, name, role):
         email=f'{self.prefix}-{name}@acceptance.invalid'; password=secrets.token_urlsafe(22)+'Aa1!'

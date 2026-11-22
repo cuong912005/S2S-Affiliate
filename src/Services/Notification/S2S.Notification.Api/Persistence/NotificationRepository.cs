@@ -58,6 +58,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         return await connection.QuerySingleOrDefaultAsync<StoredNotificationRule>(command);
     }
 
+    // Chống lặp theo người nhận và idempotency key để một sự kiện không tạo hai thông báo.
     public async Task<StoredNotification?> InsertNotificationAsync(
         NotificationRequestedV1 request,
         Guid userId,
@@ -222,6 +223,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
     private static string EncodeCursor(DateTime time, Guid id) =>
         Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{time.ToUniversalTime().Ticks}|{id:D}"));
 
+    // Cursor chứa thời gian và ID để phân trang ổn định khi có thêm thông báo mới.
     private static (DateTime? Time, Guid? Id) DecodeCursor(string? cursor)
     {
         if (string.IsNullOrWhiteSpace(cursor))

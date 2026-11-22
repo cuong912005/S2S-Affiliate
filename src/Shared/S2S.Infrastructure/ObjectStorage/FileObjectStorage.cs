@@ -37,6 +37,7 @@ public sealed class FileObjectStorage(IConfiguration configuration) : IObjectSto
         return new(size, contentType, hash);
     }
     public Task<Stream> OpenReadAsync(string objectKey, CancellationToken cancellationToken = default) => Task.FromResult<Stream>(File.OpenRead(Resolve(objectKey)));
+    // Ghi qua tệp tạm trước khi thay thế để người đọc không thấy nội dung mới ghi một phần.
     public async Task UploadAsync(string objectKey, Stream content, string? contentType, CancellationToken cancellationToken = default)
     {
         var path = Resolve(objectKey); Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -72,6 +73,7 @@ public sealed class FileObjectStorage(IConfiguration configuration) : IObjectSto
         if (File.Exists(metadataPath)) File.Delete(metadataPath);
         return Task.CompletedTask;
     }
+    // Giới hạn đường dẫn trong thư mục lưu trữ để object key không truy cập tệp ngoài phạm vi.
     private string Resolve(string key)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Contains("..", StringComparison.Ordinal) || Path.IsPathRooted(key)

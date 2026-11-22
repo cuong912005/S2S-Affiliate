@@ -8,6 +8,7 @@ public sealed class HttpUserContext(IHttpContextAccessor httpContextAccessor) : 
 {
     private HttpContext? HttpContext => httpContextAccessor.HttpContext;
 
+    // Chấp nhận cả hai tên claim vì JWT có thể được ánh xạ bởi middleware xác thực.
     public Guid? UserId
     {
         get

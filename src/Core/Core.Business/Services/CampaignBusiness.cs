@@ -76,6 +76,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         await _access.EnsureOwnerAsync(entity.AdvertiserId, SystemRole.Advertiser, "campaign_not_found");
     }
 
+    // Lấy Advertiser từ phiên đăng nhập để client không tự gán chiến dịch cho tài khoản khác.
     protected override CampaignEntity CreateEntity(CreateCampaignRequest dto)
     {
         var campaign = new CampaignEntity
@@ -93,6 +94,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         return campaign;
     }
 
+    // Chỉ áp dụng trường được phép sửa; thông tin xác thực tích hợp có luồng quản lý riêng.
     protected override void ApplyUpdate(CampaignEntity entity, UpdateCampaignRequest dto)
     {
         entity.Name = dto.Name.Trim();

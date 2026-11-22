@@ -15,6 +15,7 @@ public sealed class UserSettingsRepository(IDbExecutor dbExecutor) : IUserSettin
         return dbExecutor.QuerySingleAsync<UserSettingsEntity>(sql, new { userId }, cancellationToken: cancellationToken);
     }
 
+    // Chỉ ghi khi phiên bản khớp để lần lưu đồng thời không âm thầm mất cấu hình của người dùng.
     public async Task UpsertAsync(UserSettingsEntity settings, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """

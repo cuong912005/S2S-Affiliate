@@ -28,6 +28,7 @@ public sealed class ProductsController(IProductDictionary dictionary)
 
     [HttpDelete("{id}")]
     [AuthorizePermission(Permissions.Products.Delete)]
+    // Xóa có phiên bản để không làm mất thay đổi danh mục đang được một màn hình khác lưu.
     public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken)
         => DeleteCoreAsync(id, rowVersion, cancellationToken);
 }

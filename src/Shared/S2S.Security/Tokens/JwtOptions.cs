@@ -1,5 +1,6 @@
 namespace S2S.Security.Tokens;
 
+// Tách hạn access và refresh token để cân bằng thời gian truy cập với vòng đời đăng nhập.
 public sealed class JwtOptions
 {
     public string Issuer { get; set; } = "s2s-affiliate";

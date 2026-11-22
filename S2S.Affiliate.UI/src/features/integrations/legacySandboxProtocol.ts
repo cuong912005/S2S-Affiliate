@@ -6,6 +6,7 @@ const amount = (value: number) => {
   return value.toFixed(2).replace(/\.?0+$/, '') || '0'
 }
 
+// Giữ payload legacy khi không có trường mở rộng để chữ ký tương thích các đối tác đang triển khai.
 export function legacySandboxPayload(request: SandboxPayload): string {
   const legacy = [request.clickId, request.orderId, amount(request.orderAmount), request.currency.toUpperCase(), request.status.toLowerCase(), request.timestamp].join('|')
   if (!request.conversionTypeId && !request.productId && !request.productSku?.trim() && !request.productName?.trim() &&
@@ -17,6 +18,7 @@ export function legacySandboxPayload(request: SandboxPayload): string {
     amount(item.unitPrice), amount(item.discountAmount ?? 0), item.currency?.trim().toUpperCase()].join(',')).join(';')
 }
 
+// Ký ngay trong trình duyệt để secret thử không phải gửi tới một API ký trung gian.
 export async function signSandboxPayload(request: SandboxPayload, secret: string): Promise<SandboxPayload> {
   if (!secret.trim()) throw new Error('Nhập secret sandbox trước khi ký.')
   const encoder = new TextEncoder()

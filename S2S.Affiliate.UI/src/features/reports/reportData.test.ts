@@ -6,6 +6,7 @@ import { categoryShares, conversionDistribution, currencyRows, reportCards, repo
 const product = (currency: string, netRevenue: number, conversions = 2): ProductPerformanceView => ({ productId: null, sku: 'A', productName: 'Áo', category: 'Thời trang', currency, conversions, unitsSold: 4, grossRevenue: netRevenue + 10, discountAmount: 10, netRevenue, averageUnitPrice: 25 })
 const category = (name: string, currency: string, netRevenue: number): ProductCategoryPerformanceView => ({ category: name, currency, uniqueProducts: 1, conversions: 2, unitsSold: 4, grossRevenue: netRevenue, discountAmount: 0, netRevenue, revenueShare: 0 })
 
+// Tiền tệ và số đơn trùng giữa dòng sản phẩm không được cộng gộp thành chỉ số sai nghĩa.
 describe('báo cáo theo loại tiền', () => {
   it('tách tiền tệ khi tổng hợp và không cộng số đơn có thể bị trùng', () => {
     const data = [product('VND', 100), product('VND', 200), product('USD', 20)]

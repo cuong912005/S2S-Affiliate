@@ -14,6 +14,7 @@ beforeAll(() => {
   const original = window.getComputedStyle; vi.spyOn(window, 'getComputedStyle').mockImplementation(e => original(e))
 })
 afterEach(cleanup)
+// Bước xem trước phải chốt quyết định và giữ nguyên khóa, phiên bản khi gửi lại sau lỗi mạng.
 it('requires preview and preserves the staged decision identity after a network failure', async () => {
   vi.mocked(api.search).mockResolvedValue({ items: [], pageIndex: 1, pageSize: 10, totalItems: 0, totalPages: 0 })
   vi.mocked(api.apply).mockRejectedValue(new Error('connection lost'))

@@ -8,6 +8,7 @@ public sealed class QueueLogger(ILogService logService) : IQueueLogger
     private const string LoggerName = "internalMonitor";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // Đưa thời gian về UTC để so sánh độ trễ của worker chạy ở các môi trường khác nhau.
     public void Log(QueueMonitorLog entry)
     {
         ArgumentNullException.ThrowIfNull(entry);

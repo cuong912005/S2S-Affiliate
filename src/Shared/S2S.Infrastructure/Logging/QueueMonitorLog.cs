@@ -2,6 +2,7 @@ using System.Text.Json;
 
 namespace S2S.Infrastructure.Logging;
 
+// Cho phép chưa có thời điểm kết thúc để theo dõi cả tác vụ vẫn đang chạy.
 public sealed record QueueMonitorLog(
     string? Type,
     string? Id,

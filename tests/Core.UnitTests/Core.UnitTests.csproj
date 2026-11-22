@@ -19,6 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Services\Worker\Core.Import.Worker\Core.Import.Worker.csproj" />
+    <ProjectReference Include="..\..\src\Services\Worker\Core.Export.Worker\Core.Export.Worker.csproj" />
+    <ProjectReference Include="..\..\src\Services\Worker\Core.Reconciliation.Worker\Core.Reconciliation.Worker.csproj" />
     <ProjectReference Include="..\..\src\Core\Core.DataAccess\Core.DataAccess.csproj" />
     <ProjectReference Include="..\..\src\Core\Core.Model\Core.Model.csproj" />
     <ProjectReference Include="..\..\src\Shared\S2S.Security\S2S.Security.csproj" />

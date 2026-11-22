@@ -2,6 +2,7 @@ using System.Data;
 
 namespace S2S.Infrastructure.Database;
 
+// Caller quyết định commit; dispose phải giải phóng giao dịch chưa hoàn thành.
 public interface IUnitOfWork : IAsyncDisposable
 {
     IDbConnection Connection { get; }

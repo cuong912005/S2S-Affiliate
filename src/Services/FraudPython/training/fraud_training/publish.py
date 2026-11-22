@@ -6,6 +6,7 @@ from pathlib import Path
 from minio import Minio
 
 
+# Đưa hash artifact vào object key để các phiên bản model không dùng chung một vị trí dễ bị ghi đè.
 def main() -> None:
     parser = argparse.ArgumentParser(description="Publish a verified fraud artifact to immutable object storage")
     parser.add_argument("--run-id", required=True)

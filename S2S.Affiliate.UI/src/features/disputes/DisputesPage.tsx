@@ -9,6 +9,7 @@ import { errorMessage } from '../../shared/utils/errors'
 
 const statuses: Record<string, string> = { Open: 'Mới mở', AwaitingAdvertiser: 'Chờ nhà quảng cáo', Escalated: 'Đã chuyển cấp', Resolved: 'Đã kết luận', Withdrawn: 'Đã rút' }
 const application: Record<string, string> = { Applied: 'Đã áp dụng: trở về chờ duyệt', PendingManualAction: 'Cần xử lý thủ công về tài chính', NoChange: 'Giữ nguyên chuyển đổi' }
+// Giữ phiên bản và khóa theo nội dung quyết định để retry không gửi thêm phản hồi hoặc áp lệnh lần nữa.
 export function DisputesPage() {
   const [params] = useSearchParams()
   const { hasAnyPermission, currentUser } = useAuth()

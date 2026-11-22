@@ -5,6 +5,7 @@ namespace S2S.Infrastructure.Kafka;
 
 public static class KafkaSecurityConfig
 {
+    // Báo lỗi ngay khi cấu hình giao thức sai để không âm thầm dùng kết nối khác dự kiến.
     public static T Apply<T>(T config, IConfiguration configuration) where T : ClientConfig
     {
         var protocol = configuration["Kafka:SecurityProtocol"] ?? "Plaintext";

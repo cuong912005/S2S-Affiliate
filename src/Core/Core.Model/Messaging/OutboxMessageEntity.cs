@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Messaging;
 
+// Event được lưu như dữ liệu giao dịch để relay phát tin sau commit và thử lại khi broker lỗi.
 [TableName("outbox_messages")]
 public sealed class OutboxMessageEntity : BaseEntity<Guid>
 {

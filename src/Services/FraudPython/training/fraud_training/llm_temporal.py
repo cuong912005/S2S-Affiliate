@@ -18,6 +18,7 @@ def parse_time(value):
     return result
 
 
+# Kiểm thời điểm phát sinh, tiếp nhận và biết nhãn để không dựng lịch sử có thông tin tương lai.
 def load_events(path):
     events = []
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -37,6 +38,7 @@ def load_events(path):
     return sorted(events, key=lambda event: (event.known_at, event.event_time, event.event_id))
 
 
+# Chỉ phản hồi từ nhãn đã đến hạn trong chu kỳ để mô phỏng đúng lượng thông tin có lúc quyết định.
 def replay(events, start, client, *, cycle_days=7, min_support=20, min_precision_lower_bound=.8):
     if cycle_days < 1:
         raise ValueError("Invalid cycle")

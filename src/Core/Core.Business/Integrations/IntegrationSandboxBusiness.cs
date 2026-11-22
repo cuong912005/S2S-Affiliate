@@ -20,6 +20,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
     IProductRepository products, IConversionTypeRepository conversionTypes, PartnerAccess access,
     IUnitOfWorkFactory unitOfWorkFactory, IHmacSignatureService hmac) : IIntegrationSandboxBusiness
 {
+    // Giới hạn thời gian và chiến dịch sở hữu để khóa thử không trở thành quyền truy cập lâu dài.
     public async Task<IntegrationSessionCreated> CreateSessionAsync(Guid campaignId, CreateIntegrationSessionRequest request, CancellationToken ct)
     {
         var campaign = await OwnCampaignAsync(campaignId, ct);
@@ -75,6 +76,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
         return click;
     }
 
+    // Giữ quy tắc xác thực giống postback thật nhưng ghi kết quả trong phạm vi sandbox.
     public async Task<SandboxPostbackResult> PostbackAsync(Guid sessionId, string apiKey, PostbackConversionRequest request, string correlationId, CancellationToken ct)
     {
         var timer = Stopwatch.StartNew();
@@ -144,6 +146,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
         return await repository.SearchAttemptsAsync(campaignId, request, ct);
     }
 
+    // Không cho dữ liệu thử tham chiếu sản phẩm hoặc loại chuyển đổi của chiến dịch khác.
     private async Task ValidateCatalogAsync(CampaignEntity campaign, PostbackConversionRequest request, CancellationToken ct)
     {
         if (request.ConversionTypeId is { } typeId)

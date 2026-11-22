@@ -74,6 +74,7 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
     [HttpPost("{id}/mark-paid")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Invoices.MarkPaid)]
+    // Yêu cầu riêng quyền trả tiền vì thao tác này chốt công nợ của các đơn trong hóa đơn.
     public async Task<ActionResult<ApiResponse<object?>>> MarkPaidAsync(
         [FromRoute] Guid id,
         [FromBody] MarkInvoicePaidRequest request,

@@ -34,6 +34,7 @@ function mount() {
   return client
 }
 
+// Giữ điều khoản đã đọc và khóa chống lặp khi đăng ký lại sau lỗi mạng.
 describe('campaign participation', () => {
   it('requires consent and preserves the idempotency key when retrying a failed join', async () => {
     vi.mocked(api.command).mockRejectedValueOnce(new Error('network error')).mockResolvedValue({ ...detail })

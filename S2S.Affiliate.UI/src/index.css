@@ -81,7 +81,7 @@ button, input { font: inherit; }
 .report-filter-field { flex: 1 1 240px; min-width: 0; }
 .report-filter-field .ant-select { width: 100%; }
 .report-export-controls { display: flex; align-items: flex-end; gap: 10px; margin-left: auto; }
-.report-export-controls .ant-select { width: 108px; }
+.report-export-controls .ant-select { width: 160px; }
 .report-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 0; }
 .report-context h2 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
 .report-context p { margin: 0; color: #64748b; font-size: 12px; }
@@ -126,6 +126,10 @@ button, input { font: inherit; }
 .login-title { margin: 0 0 12px; color: #182b3a; font-size: 28px; letter-spacing: -.6px; }
 .login-caption { margin: 0 0 32px; color: #64748b; font-size: 13px; line-height: 1.8; }
 .login-security { margin-top: 24px; color: #64748b; font-size: 11px; text-align: center; }
+.login-captcha-challenge { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; margin-bottom: 12px; }
+.login-captcha-challenge img { max-width: calc(100% - 44px); height: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+.login-captcha-challenge [role="status"] { color: #64748b; font-size: 13px; }
+.login-captcha-error { margin-bottom: 12px; }
 .muted-text { color: #64748b; }
 .full-page-state { display: grid; min-height: 100vh; place-items: center; background: #f3f6f8; }
 .route-loading { display: grid; min-height: 260px; place-items: center; }

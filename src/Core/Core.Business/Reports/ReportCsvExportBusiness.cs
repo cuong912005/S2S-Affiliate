@@ -9,6 +9,7 @@ using S2S.Core.Model.Messaging;
 using S2S.Core.Model.Tasks;
 using S2S.Infrastructure.Database;
 using S2S.Infrastructure.ObjectStorage;
+using S2S.Infrastructure.Exports;
 using S2S.SharedKernel.Enums;
 using S2S.SharedKernel.Events;
 using S2S.SharedKernel.Exceptions;
@@ -31,13 +32,13 @@ public sealed class ReportCsvExportBusiness(ReportCsvExportRepository exports, I
         await using var tx = await transactions.BeginAsync(cancellationToken: ct);
         await tasks.InsertAsync(task, tx.Transaction, ct);
         await exports.AddMetadataAsync(task.Id, actor.Role, asOf, tx.Transaction, ct);
-        var message = new ReportExportRequestedEvent(task.Id, scoped.ReportType, "csv", scoped.Range.FromDate, scoped.Range.ToDate)
+        var message = new ReportExportRequestedEvent(task.Id, scoped.ReportType, scoped.Format, scoped.Range.FromDate, scoped.Range.ToDate)
             { CorrelationId = actor.CorrelationId };
         await outbox.AddAsync(new OutboxMessageEntity { Id = message.EventId, Topic = KafkaTopics.ReportExportRequested,
             MessageKey = task.Id.ToString(), PayloadJson = JsonSerializer.Serialize(message, Json), OccurredAt = message.OccurredAt,
             CreatedAt = asOf, CreatedBy = actor.UserId }, tx.Transaction, ct);
         await tx.CommitAsync(ct);
-        return new ExportTaskView(task.Id, scoped.ReportType, task.Status, null, null, AsOf: asOf);
+        return new ExportTaskView(task.Id, scoped.ReportType, task.Status, null, null, AsOf: asOf, Format: scoped.Format);
     }
 
     private async Task<ReportExportJob?> GetOwnedAsync(Guid id, CancellationToken ct)
@@ -59,9 +60,10 @@ public sealed class ReportCsvExportBusiness(ReportCsvExportRepository exports, I
         var canDownload = job.Status == 3 && job.ObjectKey is not null && job.ExpiresAt > DateTime.UtcNow;
         return new ExportTaskView(id, job.TaskType[14..], (AsyncTaskStatus)job.Status,
             canDownload ? $"/api/v1/reports/export-tasks/{id}/download" : null, job.ErrorMessage,
-            job.ProgressPercent, job.Attempt, job.AsOf, job.ExpiresAt, job.SizeBytes, canDownload);
+            job.ProgressPercent, job.Attempt, job.AsOf, job.ExpiresAt, job.SizeBytes, canDownload, JobFormat(job));
     }
 
+    // Kiểm lại chủ sở hữu, trạng thái và hạn tệp tại thời điểm tải vì quyền truy cập có thể đã đổi.
     public async Task<ReportExportDownload> DownloadAsync(Guid id, CancellationToken ct)
     {
         var job = await GetOwnedAsync(id, ct) ?? throw DomainException.NotFound("export_task_not_found", "Khong tim thay tac vu.");
@@ -70,15 +72,20 @@ public sealed class ReportCsvExportBusiness(ReportCsvExportRepository exports, I
             throw new DomainException("export_expired", "Tep da het han. Hay tao yeu cau xuat moi.", 410);
         if (await storage.HeadAsync(job.ObjectKey, ct) is null)
             throw new DomainException("export_file_unavailable", "Tep khong con trong kho luu tru. Hay tao yeu cau moi.", 410);
-        return new ReportExportDownload(await storage.OpenReadAsync(job.ObjectKey, ct), "text/csv; charset=utf-8", $"report-{id:N}.csv");
+        var format = JobFormat(job);
+        return new ReportExportDownload(await storage.OpenReadAsync(job.ObjectKey, ct), TabularExport.ContentType(format), $"report-{id:N}.{format}");
     }
 
+    private static string JobFormat(ReportExportJob job) =>
+        TabularExport.NormalizeFormat(JsonSerializer.Deserialize<ExportReportRequest>(job.PayloadJson ?? "{}", Json)?.Format ?? "csv");
+
+    // Chỉ khởi động lại lượt thất bại sau khi kiểm quyền của người sở hữu tác vụ.
     public async Task<ExportTaskView> RetryAsync(Guid id, CancellationToken ct)
     {
         await GetOwnedAsync(id, ct);
         if (await exports.RetryAsync(id, actor.UserId!.Value, ct) == 0)
             throw DomainException.Conflict("export_retry_unavailable", "Chi thu lai tac vu that bai.");
-        // The durable Pending row is picked up by the recovery loop even if Kafka is unavailable.
+        // Reset and its new-run Kafka delivery are persisted atomically in RetryAsync.
         return (await GetAsync(id, ct))!;
     }
 }

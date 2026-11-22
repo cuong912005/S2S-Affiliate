@@ -6,6 +6,7 @@ public sealed record PermissionRequirement(string Permission) : IAuthorizationRe
 
 public sealed class PermissionHandler : AuthorizationHandler<PermissionRequirement>
 {
+    // Quyền phải có trong claim đã xác thực để thay đổi vai trò không tự bỏ qua quyền chi tiết.
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
         // Roles never bypass permission claims, including Admin.

@@ -239,6 +239,7 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
         return dbExecutor.QueryAsync<ProductCategoryPerformanceView>(sql, BuildParameters(request), cancellationToken: cancellationToken);
     }
 
+    // Dùng cùng cách quy đổi khoảng ngày cho các truy vấn để không lệch số liệu ở biên kỳ.
     private static object BuildParameters(ReportRangeRequest request)
     {
         return new

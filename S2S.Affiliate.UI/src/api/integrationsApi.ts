@@ -25,6 +25,7 @@ export type PostbackAttempt = {
 }
 export type AttemptPage = { items: PostbackAttempt[]; totalItems: number; pageIndex: number; pageSize: number }
 
+// Giữ API sandbox riêng để dữ liệu thử không đi vào luồng ghi nhận đơn thật.
 export const integrationsApi = {
   async create(campaignId: string, idempotencyKey: string) {
     const response = await managementHttpClient.post<ApiResponse<IntegrationCreated>>(`/api/v1/campaigns/${campaignId}/integration-tests`, { idempotencyKey, expiresInMinutes: 60 })

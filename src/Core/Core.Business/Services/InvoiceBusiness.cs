@@ -51,6 +51,7 @@ public sealed class InvoiceBusiness(
             result.TotalItems);
     }
 
+    // Chốt danh sách đơn đủ điều kiện trước khi lập hóa đơn để tránh tính hoa hồng trùng.
     public async Task<Guid> GenerateAsync(GenerateInvoiceRequest request, CancellationToken cancellationToken = default)
     {
         ValidatePeriod(request.PeriodFrom, request.PeriodTo);
@@ -146,6 +147,7 @@ public sealed class InvoiceBusiness(
         return ChangeStatusAsync(id, InvoiceStatus.Issued, AuditActions.Activate, DateTime.UtcNow, null, null, cancellationToken);
     }
 
+    // Thanh toán hóa đơn và cập nhật đơn liên quan phải thành công trong cùng giao dịch.
     public async Task MarkPaidAsync(Guid id, MarkInvoicePaidRequest request, CancellationToken cancellationToken = default)
     {
         if (request.PaidAt == default || request.PaidAt > DateTime.UtcNow.AddMinutes(5))
@@ -332,6 +334,7 @@ public sealed class InvoiceBusiness(
         }, transaction, cancellationToken);
     }
 
+    // Kiểm lại ảnh chốt vì đơn có thể đổi trạng thái hoặc số tiền sau lúc lập hóa đơn.
     private async Task<IReadOnlyList<ConversionEntity>> ValidateSnapshotAsync(
         InvoiceEntity invoice, System.Data.IDbTransaction transaction, CancellationToken cancellationToken)
     {

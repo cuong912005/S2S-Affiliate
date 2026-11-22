@@ -12,6 +12,7 @@ class TemporalSplits:
     test: list[TrainingSample]
 
 
+# Giữ năm phần theo thứ tự thời gian để fit, calibration, chọn ngưỡng và test dùng dữ liệu tách biệt.
 def temporal_split(samples: list[TrainingSample]) -> TemporalSplits:
     if len(samples) < 100:
         raise ValueError("At least 100 samples are required for the five-way temporal split")

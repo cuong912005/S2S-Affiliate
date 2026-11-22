@@ -28,6 +28,7 @@ public sealed class ConversionTypesController(IConversionTypeDictionary dictiona
 
     [HttpDelete("{id}")]
     [AuthorizePermission(Permissions.ConversionTypes.Delete)]
+    // Mang row version khi xóa để không loại bỏ danh mục vừa được một phiên khác cập nhật.
     public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken)
         => DeleteCoreAsync(id, rowVersion, cancellationToken);
 }

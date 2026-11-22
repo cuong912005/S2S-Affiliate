@@ -10,6 +10,7 @@ public sealed record PostbackProductItemRequest(
     decimal DiscountAmount = 0,
     string? Currency = null);
 
+// Timestamp và chữ ký xác thực lần gửi; OrderId giữ danh tính đơn khi đối tác retry.
 public sealed record PostbackConversionRequest(
     string ClickId,
     string OrderId,

@@ -6,6 +6,7 @@ import type { NotificationItem } from '../../api/notificationApi'
 import { useAuth } from '../../auth/useAuth'
 import { startNotificationHub, stopNotificationHub } from './notificationHub'
 
+// Tải lại dữ liệu sau reconnect để bù các thông báo có thể bị bỏ lỡ trong lúc mất kết nối.
 export function NotificationProvider({ children }: PropsWithChildren) {
   const { isAuthenticated } = useAuth()
   const queryClient = useQueryClient()

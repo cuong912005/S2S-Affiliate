@@ -17,6 +17,7 @@ using S2S.SharedKernel.Filtering;
 using S2S.SharedKernel.Results;
 using S2S.Infrastructure.ObjectStorage;
 using System.Text.Json;
+using S2S.Infrastructure.Exports;
 
 namespace S2S.Core.Business.Services;
 
@@ -52,6 +53,7 @@ public sealed class ReconciliationBusiness(
             result.TotalItems);
     }
 
+    // Chốt cấu hình nhập theo phiên để đổi profile sau đó không làm thay đổi cách đọc tệp cũ.
     public async Task<(Guid Id, string UploadUrl)> PrepareUploadAsync(PrepareReconciliationUploadRequest request, CancellationToken cancellationToken = default)
     {
         if (request.ToDate < request.FromDate) throw new DomainException("invalid_reconciliation_date", "Ngay ket thuc phai lon hon hoac bang ngay bat dau.");
@@ -104,6 +106,7 @@ public sealed class ReconciliationBusiness(
         await uow.CommitAsync(cancellationToken);
     }
 
+    // Lên lịch đọc bất đồng bộ để tệp lớn không giữ request HTTP trong suốt quá trình xử lý.
     public async Task<ReconciliationJobResponse> ReadAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var entity = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat."); EnsureAccess(entity);
@@ -119,6 +122,7 @@ public sealed class ReconciliationBusiness(
     public async Task<ReconciliationStatusView?> GetStatusAsync(Guid id, CancellationToken cancellationToken = default)
     { var e = await reconciliationRepository.GetByIdAsync(id, cancellationToken); if (e is not null) EnsureAccess(e); return e is null ? null : new(e.Id, e.Status, e.Stage, e.ProgressPercent, e.TotalRows, e.ValidRows, e.InvalidRows, e.MatchedRows, e.MismatchedRows, e.Stage == ReconciliationStage.Completed && !string.IsNullOrWhiteSpace(e.ResultObjectKey), e.ErrorCode, e.ErrorMessage); }
 
+    // Chỉ so sánh sau khi đọc xong để kết quả không dựa trên tệp mới nhập một phần.
     public async Task<ReconciliationJobResponse> CompareAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var e = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat."); EnsureAccess(e); if (e.Stage != ReconciliationStage.Validated) throw new DomainException("invalid_stage", "File chua duoc validate.");
@@ -126,16 +130,28 @@ public sealed class ReconciliationBusiness(
         await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken); await asyncTaskRepository.InsertAsync(task, uow.Transaction, cancellationToken); var changed = await reconciliationRepository.ChangeStageAsync(id, ReconciliationStage.Validated, ReconciliationStage.CompareQueued, AsyncTaskStatus.Pending, task.Id, uow.Transaction, cancellationToken); if (changed != 1) throw new DomainException("invalid_stage", "Phien dang duoc xu ly."); await outboxMessageRepository.AddAsync(new S2S.Core.Model.Messaging.OutboxMessageEntity { Id = Guid.NewGuid(), Topic = KafkaTopics.ReconciliationCompareRequested, MessageKey = id.ToString(), PayloadJson = JsonSerializer.Serialize(new ReconciliationCompareRequestedEvent(id, task.Id, e.CampaignId)), OccurredAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow, CreatedBy = userContext.UserId }, uow.Transaction, cancellationToken); await WriteAuditAsync("compare-reconciliation", id, null, new { task.Id }, uow.Transaction, cancellationToken); await uow.CommitAsync(cancellationToken); return new(id, task.Id, task.Status, ReconciliationStage.CompareQueued, $"/api/v1/reconciliations/{id}/status");
     }
 
-    public async Task<(Stream Content, string FileName, string ContentType)> OpenResultAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<(Stream Content, string FileName, string ContentType)> OpenResultAsync(Guid id, CancellationToken cancellationToken = default)
+        => OpenResultAsync(id, "csv", cancellationToken);
+
+    public async Task<(Stream Content, string FileName, string ContentType)> OpenResultAsync(Guid id, string format, CancellationToken cancellationToken = default)
     {
         var e = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
         EnsureAccess(e);
         if (e.Stage != ReconciliationStage.Completed || string.IsNullOrWhiteSpace(e.ResultObjectKey)) throw new DomainException("result_not_ready", "Ket qua chua san sang.");
-        var stream = await objectStorage.OpenReadAsync(e.ResultObjectKey, cancellationToken);
-        await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
-        await WriteAuditAsync("download-reconciliation-result", id, null, new { File = $"reconciliation-{id:N}.csv" }, uow.Transaction, cancellationToken);
-        await uow.CommitAsync(cancellationToken);
-        return (stream, $"reconciliation-{id:N}.csv", "text/csv; charset=utf-8");
+        format = TabularExport.NormalizeFormat(format);
+        var key = Path.ChangeExtension(e.ResultObjectKey, format);
+        if (await objectStorage.HeadAsync(key, cancellationToken) is null)
+            throw new DomainException("result_file_unavailable", "Tep ket qua chua co trong kho luu tru. Hay tao phien doi soat moi.", 410);
+        var stream = await objectStorage.OpenReadAsync(key, cancellationToken);
+        try
+        {
+            var fileName = $"reconciliation-{id:N}.{format}";
+            await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
+            await WriteAuditAsync("download-reconciliation-result", id, null, new { File = fileName }, uow.Transaction, cancellationToken);
+            await uow.CommitAsync(cancellationToken);
+            return (stream, fileName, TabularExport.ContentType(format));
+        }
+        catch { await stream.DisposeAsync(); throw; }
     }
 
     public async Task<ReconciliationResultView> GetResultAsync(Guid id, CancellationToken cancellationToken = default)
@@ -162,23 +178,28 @@ public sealed class ReconciliationBusiness(
         return new(result.Items.Select(ToDetailView).ToArray(), result.PageIndex, result.PageSize, result.TotalItems);
     }
 
+    // Tạo lượt xử lý lại theo giai đoạn lỗi để không dùng nhầm trạng thái của lượt trước.
     public async Task<ReconciliationJobResponse> RetryAsync(Guid id, RetryReconciliationRequest request, CancellationToken cancellationToken = default)
     {
         var entity = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
         EnsureAccess(entity);
         if (entity.Stage != ReconciliationStage.Failed) throw new DomainException("invalid_stage", "Chi co the retry phien that bai.");
-        var compare = string.Equals(request.Phase, "compare", StringComparison.OrdinalIgnoreCase)
-            || (string.IsNullOrWhiteSpace(request.Phase) && string.Equals(entity.ErrorCode, "compare_failed", StringComparison.OrdinalIgnoreCase));
-        var task = NewTask(compare ? "ReconciliationCompare" : "ReconciliationRead", id);
+        var previous = entity.CurrentTaskId.HasValue ? await asyncTaskRepository.GetByIdAsync(entity.CurrentTaskId.Value, cancellationToken) : null;
+        var export = string.Equals(entity.ErrorCode, "export_failed", StringComparison.OrdinalIgnoreCase)
+            && (string.IsNullOrWhiteSpace(request.Phase) || string.Equals(request.Phase, "export", StringComparison.OrdinalIgnoreCase));
+        var compare = !export && (string.Equals(request.Phase, "compare", StringComparison.OrdinalIgnoreCase)
+            || (string.IsNullOrWhiteSpace(request.Phase) && (string.Equals(entity.ErrorCode, "compare_failed", StringComparison.OrdinalIgnoreCase)
+                || previous?.TaskType == "ReconciliationCompare")));
+        var task = NewTask(export ? "ReconciliationExport" : compare ? "ReconciliationCompare" : "ReconciliationRead", id);
         await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
         await asyncTaskRepository.InsertAsync(task, uow.Transaction, cancellationToken);
-        var queued = compare ? ReconciliationStage.CompareQueued : ReconciliationStage.ReadQueued;
+        var queued = export ? ReconciliationStage.ExportQueued : compare ? ReconciliationStage.CompareQueued : ReconciliationStage.ReadQueued;
         if (await reconciliationRepository.QueueRetryAsync(id, ReconciliationStage.Failed, queued, task.Id, uow.Transaction, cancellationToken) != 1) throw new DomainException("invalid_stage", "Phien dang duoc xu ly.");
-        IntegrationEvent message = compare
+        IntegrationEvent message = export ? new ReconciliationExportRequestedEvent(id, task.Id) : compare
             ? new ReconciliationCompareRequestedEvent(id, task.Id, entity.CampaignId)
             : new ReconciliationReadRequestedEvent(id, task.Id, entity.CampaignId, entity.ObjectStorageKey);
-        await AddOutboxAsync(compare ? KafkaTopics.ReconciliationCompareRequested : KafkaTopics.ReconciliationReadRequested, id, message, uow.Transaction, cancellationToken);
-        await WriteAuditAsync("retry-reconciliation", id, null, new { Phase = compare ? "compare" : "read", task.Id }, uow.Transaction, cancellationToken);
+        await AddOutboxAsync(export ? KafkaTopics.ReconciliationExportRequested : compare ? KafkaTopics.ReconciliationCompareRequested : KafkaTopics.ReconciliationReadRequested, id, message, uow.Transaction, cancellationToken);
+        await WriteAuditAsync("retry-reconciliation", id, null, new { Phase = export ? "export" : compare ? "compare" : "read", task.Id }, uow.Transaction, cancellationToken);
         await uow.CommitAsync(cancellationToken);
         return new(id, task.Id, AsyncTaskStatus.Pending, queued, $"/api/v1/reconciliations/{id}/status");
     }

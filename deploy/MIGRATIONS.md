@@ -1,5 +1,9 @@
 # Database migrations và GitOps
 
+Google OAuth: version `0033__oauth_identities.sql` include
+`database/032_oauth_identities.sql`, bổ sung `user_external_identities` và
+`oauth_login_tickets`. Xem [hướng dẫn cấu hình Google](../docs/GOOGLE_OAUTH.md).
+
 ## Luồng triển khai
 
 ```text
@@ -144,6 +148,23 @@ lease 2 phút/heartbeat 20 giây, tối đa 3 retry tự động. Dispute deadli
 qua Disputes:FilingDays/ResponseBusinessDays/Timezone/Holidays.
 Chi tiết và bằng chứng tại [F4–F6](../docs/F456_IMPLEMENTATION_RESULTS_2026-11-01.md).
 
+CSV/report Kafka Retry (02/11/2026): Core `0031__report_kafka_retry.sql` / init
+`030` bổ sung `run_id` và `delivery_sequence`. Không sửa migration 0029 đã apply.
+Tạo topic `report.export.retry` và `report.export.dead-letter`, bên cạnh
+`report.export.requested`. Debezium vẫn là publisher duy nhất của Core outbox.
+
+Khi chuyển từ worker cũ, tạm ngưng API xuất/Retry và dừng toàn bộ Report Worker cũ trước migration; migration
+enqueue một lần các task Pending/Running cũ, kể cả khi offset đã commit. Sau đó
+chạy worker mới, không đăng ký `ReportExportRecoveryWorker`. Không có quét bảng
+task định kỳ. Worker giữ record chưa commit khi chờ lease/backoff, pause đúng
+partition và tiếp tục poll Kafka. Lỗi retry được lưu cùng outbox trong transaction;
+backoff 10/30 giây, tối đa 3 lượt xử lý tính cả lượt đầu, sau đó Failed + DLQ.
+Nút Retry tạo run mới và event requested cùng transaction, giữ task ID/asOf.
+Message run/sequence cũ không được kích hoạt lại tác vụ mới. Rollback cần dừng
+worker mới trước khi đổi; không chạy đồng thời recovery worker cũ và retry worker
+mới vì worker cũ không phát retry event. Chi tiết:
+[Report Kafka Retry](../docs/REPORT_EXPORT_KAFKA_RETRY_2026-11-02.md).
+
 ```powershell
 $env:MIGRATOR_CONNECTION_STRING = 'Host=localhost;Port=5433;Database=s2s_core;Username=s2s;Password=s2s_dev_password'
 dotnet run --project src/Services/Database/Core.Database.Migrator/Core.Database.Migrator.csproj
@@ -151,3 +172,23 @@ dotnet run --project src/Services/Database/Core.Database.Migrator/Core.Database.
 
 Docker production dùng `deploy/docker/migration/Dockerfile`; Kubernetes truyền
 `MIGRATOR_CONNECTION_STRING` từ `s2s-core-migration` hoặc `s2s-fraud-migration`.
+
+Fraud event-time (08/11/2026): Fraud `0005__event_time_features.sql` include
+`database/fraud/014_event_time_features.sql`, bổ sung currency/signature projection
+và `fraud_event_feature_inputs` bất biến. Apply migration trước Fraud API/worker
+mới, sau đó rollout Core Tracking/Postback phát event schema 2 có click context.
+Consumer mới vẫn đọc v1. Redis chỉ cache snapshot đã commit, không trộn velocity
+với DB; không cần flush các key velocity cũ để chuyển đổi.
+
+ML schema đổi sang `conv_features_v2`: rebuild dataset/retrain và qua quality gate;
+artifact v1 không được loader mới sử dụng. Khi chưa có model v2 phù hợp, chấm bằng
+rule fallback. Replay giữ quyết định và output đã lưu, không tự rescore bằng model
+mới. Input có retention độc lập raw payload. Không thay checksum migration cũ.
+Xem [quy tắc thời gian, phạm vi legacy và rollout](../docs/FRAUD_EVENT_TIME_PIPELINE.md).
+
+Import/export worker (14/11/2026): Core `0032__import_export_workers.sql` include
+`database/031_import_export_workers.sql`, đưa các kết quả đối soát CSV cũ vào
+`reconciliation.export.requested` cùng task mới trong một transaction. Drain compare
+đang chạy trước migration, tạo topic mới rồi rollout API/UI và bốn Core worker.
+`Core.Import.Worker` nhận read; `Core.Export.Worker` nhận report export/retry và
+reconciliation export. Xem [Import/Export Workers](../docs/IMPORT_EXPORT_WORKERS.md).

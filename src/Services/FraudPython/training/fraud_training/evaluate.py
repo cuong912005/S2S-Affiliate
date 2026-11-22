@@ -10,6 +10,7 @@ from .dataset import load_snapshot, sha256_file
 from .split import temporal_split
 
 
+# Đánh giá model đã đóng gói và ghi báo cáo ra ngoài run gốc để không sửa bằng chứng huấn luyện.
 def evaluate_business_report(run_dir: Path, output: Path, dataset_path: Path | None = None) -> dict:
     """Evaluate a packaged prefit sigmoid HGB without refitting or changing it."""
     if output.resolve().is_relative_to(run_dir.resolve()):

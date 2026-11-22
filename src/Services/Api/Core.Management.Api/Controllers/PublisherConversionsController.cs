@@ -25,6 +25,7 @@ public sealed class PublisherConversionsController(IPublisherConversionBusiness 
         Ok(ApiResponse<PublisherConversionView>.Ok(await business.GetAsync(id, cancellationToken)));
 
     [HttpGet("{id:guid}/timeline")]
+    // Dùng lịch sử công khai theo quyền Publisher để không lộ payload audit quản trị.
     public async Task<ActionResult<ApiResponse<PublisherConversionTimeline>>> TimelineAsync(Guid id, CancellationToken cancellationToken) =>
         Ok(ApiResponse<PublisherConversionTimeline>.Ok(await business.GetTimelineAsync(id, cancellationToken)));
 }

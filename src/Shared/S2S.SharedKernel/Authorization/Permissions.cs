@@ -1,5 +1,6 @@
 namespace S2S.SharedKernel.Authorization;
 
+// Mã quyền là hợp đồng giữa JWT, API và UI nên cần giữ ổn định khi đổi tên tính năng.
 public static class Permissions
 {
     public static class Users

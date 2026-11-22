@@ -52,6 +52,7 @@ public sealed class PublisherConversionBusiness(IPublisherConversionRepository r
     public async Task<PublisherConversionView> GetAsync(Guid id, CancellationToken cancellationToken) =>
         ToView(await GetOwnedAsync(id, cancellationToken));
 
+    // Lịch sử công khai phải được kiểm tra quyền sở hữu như chính đơn hàng.
     public async Task<PublisherConversionTimeline> GetTimelineAsync(Guid id, CancellationToken cancellationToken)
     {
         var conversion = await GetOwnedAsync(id, cancellationToken);
@@ -112,6 +113,7 @@ public sealed class AuditSearchBusiness(IAuditLogRepository repository, PartnerA
 
 public static class ReadQueryGuard
 {
+    // Giới hạn trường và kích thước bộ lọc trước khi chúng được chuyển thành truy vấn dữ liệu.
     public static QueryFilter Validate(QueryFilter filter, IReadOnlySet<string> fields, string defaultSort)
     {
         if (filter.PageIndex < 1 || filter.PageIndex > 100000 || filter.PageSize is < 1 or > 200 ||

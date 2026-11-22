@@ -4,6 +4,7 @@ namespace S2S.SharedKernel.Authorization;
 
 public static class RolePermissionMap
 {
+    // Chọn bộ quyền tường minh cho từng vai trò để vai trò mới không mặc nhiên được cấp quyền.
     public static IReadOnlySet<string> ForRole(SystemRole role) => role switch
     {
         SystemRole.Admin => AdminPermissions,

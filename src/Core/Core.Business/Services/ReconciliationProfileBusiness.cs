@@ -39,6 +39,7 @@ public sealed class ReconciliationProfileBusiness(
         return id;
     }
 
+    // Kiểm phiên bản trước khi đổi profile để tránh ghi đè cấu hình nhập vừa được sửa.
     public async Task UpdateAsync(Guid id, UpsertReconciliationProfileRequest request, CancellationToken cancellationToken = default)
     {
         var entity = await repository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("profile_not_found", "Khong tim thay mau import.");
@@ -53,6 +54,7 @@ public sealed class ReconciliationProfileBusiness(
         await uow.CommitAsync(cancellationToken);
     }
 
+    // Advertiser dùng danh tính phiên; chỉ Admin được chọn phạm vi đối tác khác.
     private Guid ResolveAdvertiser(Guid? requested)
     {
         if (userContext.Role == nameof(SystemRole.Advertiser)) return userContext.UserId ?? throw new DomainException("unauthorized", "Khong xac dinh duoc advertiser.");

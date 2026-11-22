@@ -37,6 +37,7 @@ export function RankingChart({ title, caption, rows, valueLabel, suffix, color =
   )
 }
 
+// Biểu đồ phân bổ dùng tập dòng đã chọn để tỷ trọng khớp phạm vi báo cáo đang xem.
 export function DistributionChart({ title, caption, rows, centerValue, centerLabel, suffix }: {
   title: string
   caption: string

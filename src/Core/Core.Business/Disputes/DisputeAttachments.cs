@@ -6,6 +6,7 @@ namespace S2S.Core.Business.Disputes;
 
 public sealed partial class DisputeBusiness
 {
+    // Kiểm tra nội dung thực và giới hạn dung lượng trước khi lưu bằng chứng khiếu nại.
     public async Task<DisputeAttachmentView> UploadAsync(Guid id,string rowVersion,string visibility,string name,string contentType,Stream content,CancellationToken ct)
     {
         Permission("disputes.respond"); Visibility(visibility);
@@ -41,6 +42,7 @@ public sealed partial class DisputeBusiness
     }
     private static bool ValidUtf8(byte[] bytes)
     { try { _=new UTF8Encoding(false,true).GetString(bytes); return true; } catch(DecoderFallbackException) { return false; } }
+    // Chỉ Admin đọc được bằng chứng nội bộ, kể cả khi đối tác biết mã tệp.
     public async Task<(Stream Content,string Name,string ContentType)> DownloadAsync(Guid id,Guid attachmentId,CancellationToken ct)
     {
         Permission("disputes.read-own"); var c=await repository.GetAsync(id,ct:ct)??throw Missing(); Scope(c);

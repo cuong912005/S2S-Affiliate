@@ -5,6 +5,7 @@ using S2S.SharedKernel.Events;
 
 namespace Core.Report.Worker;
 
+// Cùng nhóm consumer nhận các thay đổi đơn để cập nhật read model báo cáo theo sự kiện.
 public sealed class ConversionReportWorker(
     IServiceProvider serviceProvider,
     IConsumer<string, string> consumer,

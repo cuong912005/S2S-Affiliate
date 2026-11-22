@@ -15,6 +15,7 @@ public sealed class TrackingLinkRepository : BaseRepository<TrackingLinkEntity, 
         _dbExecutor = dbExecutor;
     }
 
+    // Đọc trạng thái hiện tại từ DB để lệnh tắt link có hiệu lực với click tiếp theo.
     public Task<TrackingLinkEntity?> GetByTrackingCodeAsync(string trackingCode, CancellationToken cancellationToken = default)
     {
         const string sql = """

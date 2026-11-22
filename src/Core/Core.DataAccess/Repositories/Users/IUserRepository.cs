@@ -3,6 +3,7 @@ using S2S.Core.Model.Users;
 
 namespace S2S.Core.DataAccess.Repositories.Users;
 
+// Tách thao tác phiên và quyền vì chúng cần cập nhật phiên bản token cùng dữ liệu tài khoản.
 public interface IUserRepository : IBaseRepository<UserEntity, Guid>
 {
     Task<UserEntity?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);

@@ -1,76 +1,47 @@
-import hashlib
-import os
-from datetime import timezone
-from typing import Any
+﻿"""Cache-aside for committed immutable inputs, not a second velocity calculator.
 
+Never merge partial Redis windows with DB counts. Eviction/outage only causes a DB
+read; cache population happens strictly after the input transaction commits.
+"""
+import hashlib
+import json
+import os
+from typing import Any
+from uuid import UUID
+
+from .behavior_history import SEMANTICS_VERSION
 from .models import FraudEvaluationRequest
 
 
-class RedisBehaviorFeatureStore:
-    def __init__(self, client: Any, hash_salt: str) -> None:
+class RedisFeatureSnapshotCache:
+    def __init__(self, client: Any, ttl_seconds: int = 3600) -> None:
         self._client = client
-        self._hash_salt = hash_salt
+        self._ttl_seconds = ttl_seconds
 
     @classmethod
-    def from_environment(cls) -> "RedisBehaviorFeatureStore | None":
+    def from_environment(cls):
         url = os.getenv("REDIS_URL")
         if not url:
             return None
         from redis import Redis
+        return cls(Redis.from_url(url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2))
 
-        return cls(Redis.from_url(url, decode_responses=True), os.getenv("FRAUD_HASH_SALT", "local-development-salt"))
+    def _key(self, event_id: UUID) -> str:
+        return f"fraud:feature-input:{SEMANTICS_VERSION}:{event_id}"
 
-    def load_behavior_features(self, request: FraudEvaluationRequest) -> dict[str, int | float]:
-        timestamp = request.occurred_at.astimezone(timezone.utc).timestamp()
-        keys = self._keys(request)
-        pipe = self._client.pipeline(transaction=False)
-        for key, window in keys:
-            pipe.zremrangebyscore(key, 0, timestamp - window)
-            pipe.zcount(key, timestamp - window, timestamp)
-        results = pipe.execute()
-        counts = [int(results[index]) for index in range(1, len(results), 2)]
-        names = [name for name, _, _ in self._feature_keys(request)]
-        features = dict(zip(names, counts, strict=True))
-        click_count = features.get("publisher_click_count_1h", 0)
-        features["publisher_conversion_rate_1h"] = (
-            features.get("publisher_conversion_count_1h", 0) / click_count if click_count else 0
-        )
-        return features
+    # Kiểm checksum snapshot trước khi dùng cache để dữ liệu lỗi không thay thế đầu vào đã chốt trong DB.
+    def get(self, event_id: UUID) -> FraudEvaluationRequest | None:
+        raw = self._client.get(self._key(event_id))
+        if raw is None:
+            return None
+        envelope = json.loads(raw)
+        payload = envelope["request"]
+        if hashlib.sha256(payload.encode()).hexdigest() != envelope["sha256"]:
+            return None
+        return FraudEvaluationRequest.model_validate_json(payload)
 
-    def record(self, request: FraudEvaluationRequest) -> None:
-        timestamp = request.occurred_at.astimezone(timezone.utc).timestamp()
-        member = str(request.object_id)
-        pipe = self._client.pipeline(transaction=False)
-        signature_valid = str((request.metadata or {}).get("signatureValid", "")).strip().lower()
-        for name, key, window in self._feature_keys(request):
-            if name == "publisher_click_count_1h" and request.object_type != "Click":
-                continue
-            if name == "publisher_conversion_count_1h" and request.object_type != "Conversion":
-                continue
-            if name == "failed_signature_count_1h" and signature_valid not in {"0", "false", "no", "off"}:
-                continue
-            pipe.zadd(key, {member: timestamp})
-            pipe.expire(key, int(window) + 300)
-        pipe.execute()
-
-    def _keys(self, request: FraudEvaluationRequest) -> list[tuple[str, int]]:
-        return [(key, window) for _, key, window in self._feature_keys(request)]
-
-    def _feature_keys(self, request: FraudEvaluationRequest) -> list[tuple[str, str, int]]:
-        metadata = request.metadata or {}
-        dimensions = [
-            ("ip_conversion_count_5m", "ip", request.ip_address, 300),
-            ("ip_conversion_count_1h", "ip", request.ip_address, 3600),
-            ("device_conversion_count_1h", "device", metadata.get("deviceId"), 3600),
-            ("failed_signature_count_1h", "failed-signature", request.ip_address, 3600),
-            ("publisher_click_count_1h", "publisher-click", str(request.publisher_id) if request.publisher_id else None, 3600),
-            ("publisher_conversion_count_1h", "publisher", str(request.publisher_id) if request.publisher_id else None, 3600),
-        ]
-        return [
-            (name, f"fraud:velocity:{namespace}:{self._hash(namespace, value)}:{window}", window)
-            for name, namespace, value, window in dimensions
-            if value
-        ]
-
-    def _hash(self, namespace: str, value: str) -> str:
-        return hashlib.sha256(f"{self._hash_salt}:{namespace}:{value.strip()}".encode("utf-8")).hexdigest()
+    # Chỉ ghi nếu khóa chưa tồn tại để cache không sửa lại snapshot bất biến của cùng event.
+    def put(self, event_id: UUID, request: FraudEvaluationRequest) -> None:
+        payload = request.model_dump_json(by_alias=True)
+        self._client.set(self._key(event_id), json.dumps({"request": payload,
+            "sha256": hashlib.sha256(payload.encode()).hexdigest()}), ex=self._ttl_seconds, nx=True)

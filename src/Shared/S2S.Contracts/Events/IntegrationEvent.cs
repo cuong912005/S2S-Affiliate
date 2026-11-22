@@ -1,5 +1,6 @@
 namespace S2S.Contracts.Events;
 
+// Event ID chống xử lý trùng, còn correlation ID nối các sự kiện khác nhau trong cùng luồng.
 public abstract record IntegrationEvent
 {
     public Guid EventId { get; init; } = Guid.NewGuid();

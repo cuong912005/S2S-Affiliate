@@ -93,6 +93,7 @@ public sealed class ConversionEntity : BaseEntity<Guid>
         Status = targetStatus;
     }
 
+    // Chỉ khôi phục đơn bị từ chối hoặc gian lận để quay lại quy trình xét duyệt.
     public void Reopen()
     {
         if (Status is not (ConversionStatus.Rejected or ConversionStatus.Fraud))
@@ -124,6 +125,7 @@ public sealed class ConversionEntity : BaseEntity<Guid>
         OrderAmount = saleAmount;
     }
 
+    // Giảm hoa hồng theo tỷ lệ hoàn tiền để phần còn lại phản ánh giá trị đơn thực giữ lại.
     public void Refund(decimal refundAmount)
     {
         ConversionState.For(Status).EnsureCanRefund();

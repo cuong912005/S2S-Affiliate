@@ -81,7 +81,7 @@ services:
       kafka:
         condition: service_healthy
     command: >
-      sh -ec "for topic in click.received conversion.created conversion.approved conversion.rejected conversion.fraud conversion.cancelled conversion.refunded conversion.adjusted conversion.paid conversion.reopened fraud.evaluated fraud.review.resolved.v1 fraud.review.applied.v1 fraud.rule.published fraud.model.activated fraud.policy.activated fraud.retry fraud.dead-letter reconciliation.read.requested reconciliation.read.completed reconciliation.compare.requested reconciliation.completed reconciliation.failed reconciliation.dead-letter invoice.generate.requested report.export.requested notification.requested notification.dead-letter; do
+      sh -ec "for topic in click.received conversion.created conversion.approved conversion.rejected conversion.fraud conversion.cancelled conversion.refunded conversion.adjusted conversion.paid conversion.reopened fraud.evaluated fraud.review.resolved.v1 fraud.review.applied.v1 fraud.rule.published fraud.model.activated fraud.policy.activated fraud.retry fraud.dead-letter reconciliation.read.requested reconciliation.read.completed reconciliation.compare.requested reconciliation.export.requested reconciliation.completed reconciliation.failed reconciliation.dead-letter invoice.generate.requested report.export.requested report.export.retry report.export.dead-letter notification.requested notification.dead-letter; do
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic $$topic --partitions 3 --replication-factor 1;
       done;
       for topic in s2s.connect.configs s2s.connect.offsets s2s.connect.status; do
@@ -224,6 +224,11 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       SERVICE_NAME: core-management-api
+      OAuth__Google__Enabled: ${GOOGLE_OAUTH_ENABLED:-false}
+      OAuth__Google__ClientId: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      OAuth__Google__ClientSecret: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      OAuth__Google__PublicBaseUrl: ${GOOGLE_OAUTH_PUBLIC_BASE_URL:-http://localhost:8083}
+      OAuth__Google__FrontendBaseUrl: ${GOOGLE_OAUTH_FRONTEND_BASE_URL:-http://localhost:5173}
       ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379
@@ -353,6 +358,62 @@ services:
     environment:
       DOTNET_ENVIRONMENT: Development
       SERVICE_NAME: core-report-worker
+      ELK_LOG_URL: http://logstash:8080
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+      ObjectStorage__Root: /data/reconciliation-objects
+    volumes:
+      - reconciliation_objects:/data/reconciliation-objects
+
+  core-import-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Worker/Core.Import.Worker/Core.Import.Worker.csproj
+        ENTRY_DLL: Core.Import.Worker.dll
+    container_name: s2s-core-import-worker
+    depends_on:
+      postgres-core-seed:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_started
+      redis:
+        condition: service_started
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      SERVICE_NAME: core-import-worker
+      ELK_LOG_URL: http://logstash:8080
+      ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
+      ConnectionStrings__Redis: redis:6379
+      Kafka__BootstrapServers: kafka:9092
+      ObjectStorage__Root: /data/reconciliation-objects
+    volumes:
+      - reconciliation_objects:/data/reconciliation-objects
+
+  core-export-worker:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/worker/Dockerfile
+      args:
+        PROJECT_PATH: src/Services/Worker/Core.Export.Worker/Core.Export.Worker.csproj
+        ENTRY_DLL: Core.Export.Worker.dll
+    container_name: s2s-core-export-worker
+    depends_on:
+      postgres-core-seed:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_started
+      redis:
+        condition: service_started
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      SERVICE_NAME: core-export-worker
       ELK_LOG_URL: http://logstash:8080
       ConnectionStrings__CoreDatabase: Host=postgres-core;Port=5432;Database=s2s_core;Username=s2s;Password=s2s_dev_password
       ConnectionStrings__Redis: redis:6379

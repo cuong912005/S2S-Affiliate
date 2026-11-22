@@ -1,5 +1,6 @@
 import { Alert, Button } from 'antd'
 
+// Cho phép retry ngay tại vùng lỗi để không phải tải lại các phần khác của màn hình.
 export function QueryError({ onRetry, description = 'Vui lòng thử lại. Nếu lỗi tiếp tục xảy ra, hãy kiểm tra kết nối của bạn.' }: {
   onRetry: () => unknown
   description?: string

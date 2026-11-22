@@ -4,6 +4,7 @@ namespace S2S.Infrastructure.Logging;
 
 public static class StartupExtension
 {
+    // Ưu tiên cấu hình theo môi trường và dùng bản chung khi chưa có tệp riêng.
     public static string LoadConfig(IConfiguration configuration, string environmentName)
     {
         ArgumentNullException.ThrowIfNull(configuration);

@@ -1,5 +1,6 @@
 namespace S2S.Notification.Api.Models;
 
+// Tách quyết định lưu và realtime để có thông báo trong hộp thư mà không bắt buộc phát trực tiếp.
 public sealed record StoredNotification(
     Guid Id,
     Guid RecipientUserId,

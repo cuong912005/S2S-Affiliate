@@ -4,10 +4,13 @@ import { RequireAuth } from '../auth/RequireAuth'
 import { RequirePermission } from '../auth/RequirePermission'
 import { DashboardLayout } from './layout/DashboardLayout'
 import { appRoutes } from '../shared/constants/routes'
+import { OAuthCallbackPage } from '../features/auth/OAuthCallbackPage'
 
 import { CampaignsPage, ConversionsPage, DashboardHomePage, InvoicesPage, LoginPage, ReconciliationsPage, ReportsPage, AuditLogsPage, FraudPage, ForbiddenPage, TrackingLinksPage, UsersPage, ProfilePage, PublisherConversionsPage, IntegrationCenterPage, DisputesPage, PageLoading } from './pages'
 
+// Ghép kiểm đăng nhập và kiểm quyền ở route để truy cập URL trực tiếp vẫn được kiểm soát.
 export const router = createBrowserRouter([
+  { path: '/oauth/callback', element: <OAuthCallbackPage /> },
   {
     path: appRoutes.login,
     element: <PageLoading><LoginPage /></PageLoading>,

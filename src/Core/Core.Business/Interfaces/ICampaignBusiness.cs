@@ -3,6 +3,7 @@ using S2S.Core.Model.Campaigns;
 
 namespace S2S.Core.Business.Interfaces;
 
+// Tách lệnh đổi trạng thái chiến dịch vì mỗi bước có điều kiện nghiệp vụ riêng.
 public interface ICampaignBusiness : IBaseBusiness<CampaignEntity, Guid, CreateCampaignRequest, UpdateCampaignRequest, CampaignView>
 {
     Task ActivateAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default);

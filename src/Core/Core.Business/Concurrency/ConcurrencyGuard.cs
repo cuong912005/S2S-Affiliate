@@ -13,6 +13,7 @@ public static class ConcurrencyGuard
     public static void EnsureCurrent<TKey>(BaseEntity<TKey> entity, string? expectedVersion)
         => EnsureCurrent(expectedVersion, Encode(entity.RowVersion), entity.GetType().Name, entity.Id);
 
+    // Buộc client gửi phiên bản đã đọc để tránh ghi đè thay đổi của phiên khác.
     public static void EnsureCurrent(string? expectedVersion, string currentVersion, string entityName, object? entityId)
     {
         if (string.IsNullOrWhiteSpace(expectedVersion))

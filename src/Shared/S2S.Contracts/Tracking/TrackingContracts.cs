@@ -3,6 +3,7 @@ using S2S.Contracts.Common;
 
 namespace S2S.Contracts.Tracking;
 
+// Không nhận Publisher ID khi tạo link để nguồn ghi nhận luôn thuộc người đăng nhập.
 public sealed record CreateTrackingLinkRequest(
     Guid CampaignId,
     string? Source,

@@ -32,6 +32,7 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
             cancellationToken: cancellationToken);
     }
 
+    // Danh mục chỉ công khai chiến dịch hợp lệ; bộ lọc client không được nới điều kiện này.
     public async Task<S2S.SharedKernel.Results.PagedResult<CampaignEntity>> GetPublisherCatalogAsync(
         S2S.SharedKernel.Filtering.QueryFilter filter, CancellationToken cancellationToken = default)
     {

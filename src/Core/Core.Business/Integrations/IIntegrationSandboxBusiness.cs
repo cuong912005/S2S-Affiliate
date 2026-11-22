@@ -3,6 +3,7 @@ using S2S.Contracts.Postbacks;
 
 namespace S2S.Core.Business.Integrations;
 
+// Luồng thử tích hợp dùng phiên riêng để không đưa dữ liệu kiểm thử vào đơn thật.
 public interface IIntegrationSandboxBusiness
 {
     Task<IntegrationSessionCreated> CreateSessionAsync(Guid campaignId, CreateIntegrationSessionRequest request, CancellationToken ct);

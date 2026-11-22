@@ -26,6 +26,7 @@ public sealed class ReconciliationProfileRepository(IDbExecutor db) : BaseReposi
         return (await db.QuerySingleAsync<Guid>(sql, entity, transaction, cancellationToken))!;
     }
 
+    // Đổi row version ngay khi ghi để các màn hình đang giữ cấu hình cũ nhận xung đột.
     public async Task UpdateProfileAsync(ReconciliationProfileEntity entity, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """

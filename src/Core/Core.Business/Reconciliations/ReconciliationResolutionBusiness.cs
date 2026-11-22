@@ -36,6 +36,7 @@ public sealed class ReconciliationResolutionBusiness(
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    // Mỗi dòng có khóa chống lặp riêng để gửi lại một phần batch không áp quyết định lần nữa.
     public async Task<IReadOnlyList<ReconciliationResolutionView>> ApplyAsync(Guid sessionId, ApplyReconciliationResolutionsRequest request, CancellationToken ct = default)
     {
         Require("reconciliations.resolve");
@@ -80,6 +81,7 @@ public sealed class ReconciliationResolutionBusiness(
         return new(page.Items.Select(Read).ToArray(), page.PageIndex, page.PageSize, page.TotalItems);
     }
 
+    // Kiểm phiên bản lúc so sánh và lúc áp dụng để không điều chỉnh đơn đã thay đổi.
     private async Task<ReconciliationResolutionView> ApplyLineAsync(Guid sessionId, ReconciliationResolutionLineRequest line, CancellationToken ct)
     {
         await using var uow = await units.BeginAsync(cancellationToken: ct);

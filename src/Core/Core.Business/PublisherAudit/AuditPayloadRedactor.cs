@@ -15,6 +15,7 @@ public static class AuditPayloadRedactor
         { "Pending", "Approved", "Rejected", "Fraud", "Paid", "Cancelled", "Refunded", "PartiallyRefunded", "Draft", "Issued",
           "Active", "Paused", "Ended", "Disabled", "Suspended", "Left", "Admin", "Advertiser", "Publisher", "Percent", "Fixed", "Open", "ApprovalRequired" };
 
+    // Chỉ công khai trường trong danh sách cho phép để payload cũ hoặc trường mới không làm lộ dữ liệu.
     public static JsonElement? Redact(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;

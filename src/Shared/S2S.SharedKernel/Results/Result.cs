@@ -1,5 +1,6 @@
 namespace S2S.SharedKernel.Results;
 
+// Biểu diễn thất bại dự kiến bằng giá trị để caller quyết định cách phản hồi mà không cần exception.
 public class Result
 {
     protected Result(bool isSuccess, Error error)

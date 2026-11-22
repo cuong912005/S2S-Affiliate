@@ -75,6 +75,9 @@ spec:
           {{- end }}
           envFrom:
             - configMapRef: {name: s2s-config}
+            {{- if and (eq $name "core-management-api") $.Values.oauth.google.enabled }}
+            - secretRef: {name: {{ $.Values.oauth.google.secretName }}}
+            {{- end }}
             {{- range $group := $app.secretGroups }}
             - secretRef: {name: {{ (index $.Values.secrets $group).name }}}
             {{- end }}

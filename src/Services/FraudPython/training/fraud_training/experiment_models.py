@@ -151,6 +151,7 @@ class SigmoidCalibrator:
         return self.model.predict_proba(self._logits(probability))[:, 1]
 
 
+# Chọn tham số trên phần phát triển của fold để nhãn test không tác động quá trình chọn model.
 def tune(name: str, values: list[dict], labels: np.ndarray, splits: tuple, config: dict,
          seed: int, feature_set: str) -> tuple[dict, list[dict]]:
     candidates = config.get(f"{name}_candidates", [config.get("tabpfn_parameters", {}) if name == "tabpfn" else {}])

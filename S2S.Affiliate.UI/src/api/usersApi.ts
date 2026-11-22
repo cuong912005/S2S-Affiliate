@@ -32,6 +32,7 @@ export type UserView = Versioned & {
   createdAt: string
 }
 
+// Các thay đổi quyền và trạng thái đi qua lệnh riêng để server thu hồi phiên tương ứng.
 export const usersApi = {
   async search(filter: QueryFilter) {
     const response = await managementHttpClient.post<ApiResponse<PagedResult<UserView>>>('/api/v1/users/search', filter)

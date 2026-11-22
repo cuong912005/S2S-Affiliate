@@ -51,6 +51,7 @@ public sealed class CampaignEntity : BaseEntity<Guid>
     [MaxLengthField(500)]
     public string? PostbackSecret { get; set; }
 
+    // Ràng buộc phần trăm tại model để mọi đường cập nhật đều không vượt giá trị đơn.
     public void ConfigureCommission(CommissionType commissionType, decimal commissionValue)
     {
         if (commissionValue <= 0)
@@ -67,6 +68,7 @@ public sealed class CampaignEntity : BaseEntity<Guid>
         CommissionValue = commissionValue;
     }
 
+    // Làm tròn hoa hồng tại điểm tính để các luồng ghi đơn dùng cùng kết quả.
     public decimal CalculateCommission(decimal orderAmount)
     {
         if (orderAmount < 0)
@@ -79,6 +81,7 @@ public sealed class CampaignEntity : BaseEntity<Guid>
             : CommissionValue;
     }
 
+    // Chiến dịch đã kết thúc không được mở lại để giữ vòng đời và số liệu kỳ cũ ổn định.
     public void TransitionTo(CampaignStatus targetStatus, DateOnly today)
     {
         if (Status == CampaignStatus.Ended && targetStatus != CampaignStatus.Ended)

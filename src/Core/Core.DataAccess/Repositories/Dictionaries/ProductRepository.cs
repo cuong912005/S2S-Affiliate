@@ -12,6 +12,7 @@ public sealed class ProductRepository : BaseRepository<ProductEntity, Guid>, IPr
         _dbExecutor = dbExecutor;
     }
 
+    // So SKU trong phạm vi Advertiser để không gán nhầm sản phẩm của đối tác khác.
     public Task<ProductEntity?> GetByAdvertiserAndSkuAsync(
         Guid advertiserId,
         string sku,

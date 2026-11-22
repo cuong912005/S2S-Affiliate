@@ -8,6 +8,7 @@ type RequirePermissionProps = PropsWithChildren<{
   permissions: string[]
 }>
 
+// Kiểm quyền ở route để URL nhập trực tiếp không bỏ qua điều kiện hiển thị menu.
 export function RequirePermission({ children, permissions }: RequirePermissionProps) {
   const { hasAnyPermission } = useAuth()
 

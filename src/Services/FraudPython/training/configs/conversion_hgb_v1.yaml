@@ -1,7 +1,7 @@
 model_name: conversion-hgb-poc
 model_version: 1.0.0-poc
 dataset_scope: poc-external
-feature_schema_version: conv_features_v1
+feature_schema_version: conv_features_v2
 seed: 20260923
 dataset_path: artifacts/fraud-training/datasets/conversion-poc-v1.jsonl
 output_root: artifacts/fraud-training/runs

@@ -32,19 +32,19 @@ def drills(test):
     test.wait(lambda:sql('s2s_core',f"select count(*) from conversions where id='{lagged}' and fraud_evaluation_id is not null;"),lambda n:n=='1','CDC lag recovery')
     test.checks['cdcPauseResumeRecoversDurableEvent']=True
     reports='/data/reconciliation-objects/reports'
-    mode=kube('-n',NS,'exec','deployment/core-report-worker','--','stat','-c','%a',reports).stdout.strip()
+    mode=kube('-n',NS,'exec','deployment/core-export-worker','--','stat','-c','%a',reports).stdout.strip()
     assert re.fullmatch('[0-7]{3,4}',mode)
     try:
-        kube('-n',NS,'exec','deployment/core-report-worker','--','chmod','000',reports)
+        kube('-n',NS,'exec','deployment/core-export-worker','--','chmod','000',reports)
         task=test.export()
         state=test.wait(lambda:test.export_state(task),lambda s:s['status']=='Failed','bounded storage failure',seconds=100)
         assert state['attempt']==3
-    finally: kube('-n',NS,'exec','deployment/core-report-worker','--','chmod',mode,reports)
+    finally: kube('-n',NS,'exec','deployment/core-export-worker','--','chmod',mode,reports)
     test.call('POST',f'/dashboard/api/v1/reports/export-tasks/{task}/retry',{},actor='publisher')
     test.wait(lambda:test.export_state(task),lambda s:s['status']=='Completed','storage recovery explicit retry')
     assert b'VND' in test.download(task)
     test.checks['storageOutageFailsBoundedlyAndRecoversSameTask']=True
-    for worker in ['core-report-worker','fraud-worker']:
+    for worker in ['core-report-worker','core-import-worker','core-export-worker','fraud-worker']:
         kube('-n',NS,'rollout','restart','deployment/'+worker)
         kube('-n',NS,'rollout','status','deployment/'+worker,'--timeout=180s',timeout=200)
     assert test.download(test.csv_task)==test.csv_bytes

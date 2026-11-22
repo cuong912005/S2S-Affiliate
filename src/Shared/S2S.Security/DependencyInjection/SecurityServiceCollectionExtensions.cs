@@ -11,6 +11,7 @@ namespace S2S.Security.DependencyInjection;
 
 public static class SecurityServiceCollectionExtensions
 {
+    // Kết hợp quyền thao tác và quyền sở hữu để endpoint có thể áp cả hai lớp kiểm tra.
     public static IServiceCollection AddS2SSecurity(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<JwtOptions>(configuration.GetSection("Jwt"));

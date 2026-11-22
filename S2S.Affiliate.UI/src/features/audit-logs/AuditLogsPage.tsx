@@ -11,6 +11,7 @@ import { QueryError } from '../../shared/components/QueryError'
 import { ReportDateRange, type DateRange } from '../../shared/components/ReportDateRange'
 import type { QueryFilter } from '../../shared/types/api'
 
+// Dùng cận ngày kết thúc loại trừ để bao trọn ngày người dùng chọn khi lọc audit.
 export function AuditLogsPage() {
   const { currentUser } = useAuth()
   const [dateRange, setDateRange] = useState<DateRange>([dayjs().subtract(29, 'day'), dayjs()])

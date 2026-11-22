@@ -10,6 +10,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
+from captcha_login import captcha_fields
 
 ROOT = Path(__file__).resolve().parents[2]
 KUBE = ["kubectl", "--kubeconfig", "artifacts/staging/kubeconfig"]
@@ -42,10 +43,17 @@ def main():
         raise SystemExit("Smoke writes are restricted to kind-s2s-staging")
     token = os.getenv("FRAUD_BEARER_TOKEN")
     if not token:
+        def fetch_captcha():
+            status, body = http("http://127.0.0.1:18000/management/api/v1/auth/captcha")
+            if status != 200:
+                raise RuntimeError("Cannot load login CAPTCHA")
+            return json.loads(body)["data"]
+        captcha = captcha_fields(fetch_captcha)
         # This account belongs to the explicit local demo seed, never production.
         status, login = http("http://127.0.0.1:18000/management/api/v1/auth/login", {
             "email": os.getenv("STAGING_SMOKE_EMAIL", "admin@example.com"),
             "password": os.getenv("STAGING_SMOKE_PASSWORD", "123456"),
+            **captcha,
         })
         if status != 200:
             raise SystemExit("Local demo login failed; supply FRAUD_BEARER_TOKEN or STAGING_SMOKE_EMAIL/STAGING_SMOKE_PASSWORD")
@@ -76,7 +84,7 @@ def main():
         checks["frontendAssets"] = status == 200 and b"localhost:8083" not in script
         status, login_body = http("http://127.0.0.1:18000/management/api/v1/auth/login",
                          {"email": "staging-probe@example.invalid", "password": "invalid-test-password"})
-        checks["loginProxiedThroughGateway"] = status == 400 and json.loads(login_body).get("errorCode") == "invalid_login"
+        checks["loginProxiedThroughGateway"] = status == 400 and json.loads(login_body).get("errorCode") == "captcha_required"
         object_id = str(uuid4())
         unauthenticated_status, _ = http(f"http://127.0.0.1:{port}/api/v1/fraud/evaluate", {
             "objectType": "Conversion", "objectId": object_id,

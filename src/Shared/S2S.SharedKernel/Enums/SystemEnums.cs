@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace S2S.SharedKernel.Enums;
 
+// Giá trị enum được dùng trong dữ liệu lưu trữ; đổi số có thể làm đổi nghĩa trạng thái lịch sử.
 public enum SystemRole
 {
     Admin = 1,
@@ -106,7 +107,9 @@ public enum ReconciliationStage
     Comparing = 8,
     Completed = 9,
     Failed = 10,
-    Cancelled = 11
+    Cancelled = 11,
+    ExportQueued = 12,
+    Exporting = 13
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

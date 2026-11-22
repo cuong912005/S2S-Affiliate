@@ -4,6 +4,7 @@ using S2S.SharedKernel.Enums;
 
 namespace S2S.Core.DataAccess.Repositories.Campaigns;
 
+// Danh mục Publisher có phạm vi công khai riêng với danh sách chiến dịch do Advertiser sở hữu.
 public interface ICampaignRepository : IBaseRepository<CampaignEntity, Guid>
 {
     Task<S2S.SharedKernel.Results.PagedResult<CampaignEntity>> GetPublisherCatalogAsync(S2S.SharedKernel.Filtering.QueryFilter filter, CancellationToken cancellationToken = default);

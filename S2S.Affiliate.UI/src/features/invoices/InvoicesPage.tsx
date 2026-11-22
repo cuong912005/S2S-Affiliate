@@ -70,6 +70,7 @@ function saveJsonFile(fileName: string, data: unknown) {
   URL.revokeObjectURL(url)
 }
 
+// Đọc invoiceId từ URL để thông báo mở đúng hóa đơn, đồng thời giữ bộ lọc trong phạm vi quyền hiện tại.
 export function InvoicesPage() {
   const { currentUser, hasPermission } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()

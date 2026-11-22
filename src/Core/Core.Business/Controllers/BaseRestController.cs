@@ -58,6 +58,7 @@ public abstract class BaseRestController<TEntity, TKey, TCreateDto, TUpdateDto, 
     }
 
     // Deletion is opt-in: every concrete controller must declare its permission.
+    // Yêu cầu phiên bản khi xóa để thao tác trên bản dữ liệu cũ không xóa nhầm thay đổi mới.
     protected async Task<ActionResult<ApiResponse<object?>>> DeleteCoreAsync(
         [FromRoute] TKey id,
         [FromQuery] string? rowVersion,

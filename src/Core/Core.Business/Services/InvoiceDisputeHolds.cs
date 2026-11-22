@@ -3,6 +3,7 @@ using Dapper;
 
 namespace S2S.Core.Business.Services;
 
+// Khoản đang khiếu nại cần được giữ lại trước khi hóa đơn đi vào bước thanh toán.
 internal static class InvoiceDisputeHolds
 {
     internal static async Task<HashSet<Guid>> QueryDisputeHoldsAsync(this IDbConnection connection,Guid[] ids,IDbTransaction transaction,CancellationToken ct)

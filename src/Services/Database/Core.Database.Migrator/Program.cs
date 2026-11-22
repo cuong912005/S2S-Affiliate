@@ -42,6 +42,7 @@ if (files.Length == 0)
 }
 
 Console.WriteLine($"Found {files.Length} migration(s) in {migrationsPath}.");
+// Mỗi migration được kiểm checksum và ghi lịch sử để không chạy lại phiên bản đã áp dụng.
 foreach (var file in files)
 {
     var version = Path.GetFileNameWithoutExtension(file);
@@ -181,6 +182,7 @@ static async Task<T?> ScalarAsync<T>(
     return result is null or DBNull ? default : (T)result;
 }
 
+// Theo dõi chuỗi include để phát hiện vòng lặp trước khi gửi script tới DB.
 static string ExpandIncludes(string file, HashSet<string> stack)
 {
     var fullPath = Path.GetFullPath(file);

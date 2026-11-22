@@ -70,6 +70,7 @@ export const campaignsApi = {
     return unwrapApiResponse(response.data, 'Không thể tạo chiến dịch.')
   },
 
+  // Gửi phiên bản đã đọc cùng nội dung form để server phát hiện ghi đè dữ liệu cũ.
   async update(id: string, request: UpdateCampaignRequest) {
     const response = await managementHttpClient.put<ApiResponse<null>>(`/api/v1/campaigns/${id}`, request)
     return ensureApiSuccess(response.data, 'Không thể cập nhật chiến dịch.')

@@ -20,6 +20,7 @@ const queryClient = new QueryClient({
   },
 })
 
+// Đặt thông báo bên trong AuthProvider để kết nối realtime đi theo vòng đời phiên đăng nhập.
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <ConfigProvider

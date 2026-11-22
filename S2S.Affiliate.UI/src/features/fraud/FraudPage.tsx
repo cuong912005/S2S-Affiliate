@@ -35,6 +35,7 @@ const ruleStatusColor: Record<FraudRuleStatus, string> = {
   Archived: 'default',
 }
 
+// Tách quản lý rule và hàng đợi review để điểm rủi ro không bị hiểu là quyết định cuối cùng của đơn.
 export function FraudPage() {
   const [form] = Form.useForm<FraudFormValue>()
   const { message } = App.useApp()

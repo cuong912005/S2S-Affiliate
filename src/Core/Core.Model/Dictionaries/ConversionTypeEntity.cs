@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Dictionaries;
 
+// Cửa sổ ghi nhận và giá trị mặc định thuộc từng Advertiser vì chính sách đối tác có thể khác nhau.
 [TableName("conversion_types")]
 [ReadViewName("vw_dictionary_conversion_types")]
 public sealed class ConversionTypeEntity : BaseEntity<Guid>

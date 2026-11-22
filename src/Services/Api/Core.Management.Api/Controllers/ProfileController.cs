@@ -34,6 +34,7 @@ public sealed class ProfileController(IUserBusiness userBusiness) : ControllerBa
     }
 
     [HttpPost("change-password")]
+    // Thông báo đăng nhập lại vì đổi mật khẩu làm mất hiệu lực thông tin phiên hiện tại.
     public async Task<ActionResult<ApiResponse<object?>>> ChangePasswordAsync([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken)
     {
         await userBusiness.ChangeMyPasswordAsync(request, cancellationToken);

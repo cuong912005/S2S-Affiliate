@@ -3,6 +3,7 @@ using S2S.SharedKernel.Entities;
 
 namespace S2S.Core.Model.Reconciliations;
 
+// Giữ số dòng gốc và lỗi chuẩn hóa để đối tác tìm đúng vị trí cần sửa trong tệp.
 [TableName("reconciliation_import_rows")]
 public sealed class ReconciliationImportRowEntity : BaseEntity<Guid>
 {

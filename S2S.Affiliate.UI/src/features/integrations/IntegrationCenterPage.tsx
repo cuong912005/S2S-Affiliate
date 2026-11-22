@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/useAuth'
 import { QueryError } from '../../shared/components/QueryError'
 import { legacySandboxPayload, newSandboxPayload, signSandboxPayload } from './legacySandboxProtocol'
 
+// Khóa sandbox chỉ giữ trong phiên thao tác để việc thử tích hợp không lưu secret vào dữ liệu giao diện lâu dài.
 export function IntegrationCenterPage() {
   const { currentUser, hasAnyPermission } = useAuth()
   const { message } = App.useApp()

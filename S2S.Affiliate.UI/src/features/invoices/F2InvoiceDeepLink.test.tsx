@@ -34,6 +34,7 @@ function show(invoiceId: string) {
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/invoices?invoiceId=${invoiceId}`]}><InvoicesPage /></MemoryRouter></QueryClientProvider>)
 }
 
+// Deep link phải kiểm mã và quyền để thông báo không mở nhầm hóa đơn ngoài phạm vi người xem.
 it('applies the exact invoice deep-link filter, allows clearing it, and avoids unauthorized user lookup', async () => {
   const invoiceId = 'bf14c7ac-dc6c-4dfe-9f5b-04b0ea9bd78d'
   show(invoiceId)

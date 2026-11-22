@@ -47,6 +47,7 @@ class FraudMetrics:
             if fallback_reason:
                 self._model_fallbacks[fallback_reason] += 1
 
+    # Đọc metric dưới khóa để request scrape không thấy bộ đếm đang cập nhật một phần.
     def render(self) -> str:
         with self._lock:
             lines = [

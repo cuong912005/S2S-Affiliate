@@ -50,6 +50,7 @@ public sealed class UsersController
 
     [HttpPost("{id}/change-role")]
     [AuthorizePermission(Permissions.Users.ChangeRole)]
+    // Đổi vai trò qua lệnh riêng để đồng thời cập nhật quyền và thu hồi phiên cũ.
     public async Task<ActionResult<ApiResponse<object?>>> ChangeRoleAsync(
         [FromRoute] Guid id,
         [FromBody] UpdateUserRolesRequest request,

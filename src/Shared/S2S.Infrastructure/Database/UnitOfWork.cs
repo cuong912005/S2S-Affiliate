@@ -46,6 +46,7 @@ public sealed class UnitOfWork : IUnitOfWork
         _completed = true;
     }
 
+    // Tự rollback nếu chưa commit để lỗi giữa luồng không để lại thay đổi một phần.
     public async ValueTask DisposeAsync()
     {
         if (!_completed)

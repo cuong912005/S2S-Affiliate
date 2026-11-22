@@ -4,6 +4,7 @@ using S2S.SharedKernel.Results;
 
 namespace S2S.Core.Business.Interfaces;
 
+// Tách tải tệp, đọc và so sánh để công việc dài được theo dõi và retry theo từng giai đoạn.
 public interface IReconciliationBusiness
 {
     Task<ReconciliationView?> GetAsync(Guid id, CancellationToken cancellationToken = default);
@@ -17,6 +18,7 @@ public interface IReconciliationBusiness
     Task<ReconciliationStatusView?> GetStatusAsync(Guid id, CancellationToken cancellationToken = default);
     Task<ReconciliationJobResponse> CompareAsync(Guid id, CancellationToken cancellationToken = default);
     Task<(Stream Content, string FileName, string ContentType)> OpenResultAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<(Stream Content, string FileName, string ContentType)> OpenResultAsync(Guid id, string format, CancellationToken cancellationToken = default);
     Task<ReconciliationResultView> GetResultAsync(Guid id, CancellationToken cancellationToken = default);
     Task<PagedResult<ReconciliationImportRowView>> GetPreviewAsync(Guid id, QueryFilter filter, CancellationToken cancellationToken = default);
     Task<PagedResult<ReconciliationItemDetailView>> GetItemsAsync(Guid id, QueryFilter filter, CancellationToken cancellationToken = default);
