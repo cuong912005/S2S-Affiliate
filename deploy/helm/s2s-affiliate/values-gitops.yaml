@@ -1,39 +1,39 @@
 imageRegistry: ghcr.io/cuong912005
-imageTag: dc87e3d6d3ee83d61c40e469212981752520b18f
+imageTag: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
 imageTags:
-  frontend: dc87e3d6d3ee83d61c40e469212981752520b18f
-  gateway: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-tracking-api: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-postback-api: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-management-api: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-dashboard-api: dc87e3d6d3ee83d61c40e469212981752520b18f
-  notification-api: dc87e3d6d3ee83d61c40e469212981752520b18f
-  fraud-api: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-report-worker: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-import-worker: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-export-worker: dc87e3d6d3ee83d61c40e469212981752520b18f
-  core-reconciliation-worker: dc87e3d6d3ee83d61c40e469212981752520b18f
-  fraud-worker: dc87e3d6d3ee83d61c40e469212981752520b18f
+  frontend: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  gateway: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-tracking-api: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-postback-api: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-management-api: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-dashboard-api: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  notification-api: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  fraud-api: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-report-worker: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-import-worker: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-export-worker: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  core-reconciliation-worker: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  fraud-worker: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
 imageDigests:
-  frontend: sha256:dfa65c425bf08431240ee7f3e0819d85a6f006252954d511f4d8c0ca277e7dfe
-  gateway: sha256:d260a532777b940c48dda22d9e28518cd11f0b935b8d8f721e8d959848bc6dfb
-  core-tracking-api: sha256:c65790487a8921fe630076865648c9c07710a16a836af554257fac9c90d60165
-  core-postback-api: sha256:2f16a37f3ac9765b611a17c4fa57be1039fb631858de59174da355550e42aaf4
-  core-management-api: sha256:24682ad5c7be8e89b61035060add8c4cd5b8614307d2c81dc6216eb4e19166d9
-  core-dashboard-api: sha256:749cc6fcc0e979a55bcc3074aaf98dde7b210b0c103b942ae47a6e3a7b267db0
-  notification-api: sha256:62765581b58ab27d85926fbe6d0f042dac6881afc3bf568a521eff3bcf8073c3
-  fraud-api: sha256:ce3375045b69a18fee44ae27828528e6ebdd82fcc1276bdf35d9952012faf771
-  core-report-worker: sha256:385499dd89a7b134ed8496952823f8e3359130fc53a16d46753e73f8036fe4dc
-  core-import-worker: sha256:61c52c0aea3cf93d70b9d909a3bc4ade31d7150dfda879a111bc5ed0e5cffebe
-  core-export-worker: sha256:69cf81bfab2b4e72c849b202f366cb0724b5e402299b1d4186d020d8e381fc02
-  core-reconciliation-worker: sha256:164068c7ad6b2ec4d265e9077c48ae209067a0ed913680e4be1879610b3a6502
-  fraud-worker: sha256:c2c1016d0eaea0c0b87a21b23a557bf441369075ab98593e6dec68356e30f164
+  frontend: sha256:5ee04d009344a0856c95c4b58021214ddbb8ac32db8e463d513d1fed37aa1128
+  gateway: sha256:ab165dcfea4d5909ea3ba2b1c8325a548d63a676cc25648676b584f60bcf24d7
+  core-tracking-api: sha256:3cf4e153794a7cddf02ae0ec10036c3f1105018c57a05749010133c561febe3e
+  core-postback-api: sha256:d2d4f867bbf9fcf633c4429de35625c2b5e8dc050905dcd99fabd49d91093ea8
+  core-management-api: sha256:888503474412b985d9d617153c7963c4745a493f11f551b4b124e4605a46a98d
+  core-dashboard-api: sha256:430b60b89d1a3bc487168b732c387069da9faffb9beb7b91d95156bcdeac34d0
+  notification-api: sha256:9b5bc8a335d7ee13390b113199412dea6a631e23aebfd057b852ee961bd516a4
+  fraud-api: sha256:b2c63aaadb88208b8b96d7a5150cf51ecee129047291d5f16447f304c34fcfc8
+  core-report-worker: sha256:ee914c78e9495952e721a4323544503c60fd10268a4a5b30c85dfcfceccb5498
+  core-import-worker: sha256:dce1191b0ee87492ed40dd2098df23eccfc3254b425b9bd8bf6f3dfbebd1e96b
+  core-export-worker: sha256:771d48c4d9bb1010d0838c116ee33ca582b4b388fe8e9093a013ef2caff82e6c
+  core-reconciliation-worker: sha256:06bfd28cf45f214ca7ea12ebf6d4b0965452b4fc742e9dde08c10cd9d7097f66
+  fraud-worker: sha256:348a21a257daf3dbc88db11fcab57987a51efde87757dd0e843505e44e59087c
 migration:
-  imageTag: dc87e3d6d3ee83d61c40e469212981752520b18f
-  imageDigest: sha256:d5d7692c642c8ddb2522e3d98feaeb1da026ea40120241114a6771d31f0300be
+  imageTag: 1cf6feb0a37795bbe3b024839704bd4eb5c60d08
+  imageDigest: sha256:3cce78830f3dcf4982b55ab04e59c4137098f0eaf0dd9c1c4bb893b97bfc0807
 config:
-  trackingBaseUrl: http://127.0.0.1:18000/tracking/click
+  trackingBaseUrl: https://103.77.208.178/tracking/click
 oauth:
   google:
-    publicBaseUrl: http://127.0.0.1:18000
-    frontendBaseUrl: http://127.0.0.1:18000
+    publicBaseUrl: https://103.77.208.178
+    frontendBaseUrl: https://103.77.208.178
