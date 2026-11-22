@@ -1,10 +1,13 @@
 [CmdletBinding()]
-param([switch]$PrepareOnly)
+param(
+    [switch]$PrepareOnly,
+    [ValidateSet('root', 'ghcr')][string]$Kind = 'root'
+)
 
 $ErrorActionPreference = 'Stop'
 $taskRepository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
 $taskPrivateDirectory = Join-Path $taskRepository 'artifacts/vps-private'
-$taskCredentialPath = Join-Path $taskPrivateDirectory 'root-credential.xml'
+$taskCredentialPath = Join-Path $taskPrivateDirectory ($Kind + '-credential.xml')
 
 if (-not (Test-Path -LiteralPath $taskPrivateDirectory)) {
     New-Item -ItemType Directory -Path $taskPrivateDirectory -Force | Out-Null
@@ -33,11 +36,13 @@ if ($PrepareOnly) {
     return
 }
 
-$taskPassword = Read-Host 'Root password for the VPS (hidden input)' -AsSecureString
+$taskPrompt = if ($Kind -eq 'root') { 'Root password for the VPS (hidden input)' } else { 'GHCR classic PAT with read:packages (hidden input)' }
+$taskUsername = if ($Kind -eq 'root') { 'root' } else { 'cuong912005' }
+$taskPassword = Read-Host $taskPrompt -AsSecureString
 if ($taskPassword.Length -eq 0) {
     throw 'Password is empty. No credential was saved.'
 }
-$taskCredential = New-Object Management.Automation.PSCredential('root', $taskPassword)
+$taskCredential = New-Object Management.Automation.PSCredential($taskUsername, $taskPassword)
 $taskCredential | Export-Clixml -LiteralPath $taskCredentialPath -Force
 $taskPassword.Dispose()
 Write-Host 'Credential saved with Windows DPAPI in the Git-ignored private directory.'

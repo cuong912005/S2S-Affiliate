@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
 using S2S.Core.Business.Authentication;
@@ -46,6 +47,9 @@ public sealed class GoogleOAuthTests : PartnerApiFixture
                 TokenEndpoint = "https://google-fixture.invalid/token"
             };
             options.Configuration.SigningKeys.Add(_google.Key);
+            // ASP.NET has already initialized the default manager before this
+            // test PostConfigure callback. Replace it as well as Configuration.
+            options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(options.Configuration);
             options.Backchannel = new HttpClient(_google);
         });
     }
