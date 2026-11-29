@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Full SHA of a successful CI release
+        description: Full SHA from main with a successful CI run
         required: true
         type: string
 permissions:
@@ -19,8 +19,9 @@ jobs:
   deploy:
     if: >-
       vars.VPS_DEPLOY_ENABLED == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
@@ -49,6 +50,10 @@ jobs:
           VPS_VERIFY_USER: ${{ vars.VPS_VERIFY_USER }}
           VPS_KNOWN_HOSTS: ${{ vars.VPS_SSH_KNOWN_HOSTS }}
         run: |
+          if [[ ! "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ ]] || ! git merge-base --is-ancestor "$RELEASE_SHA" origin/main; then
+            echo 'Release SHA must belong to main'
+            exit 1
+          fi
           if [ "$AUTOMATIC_RELEASE" = true ] && [ "$(git rev-parse origin/main)" != "$RELEASE_SHA" ]; then
             echo 'Skipping superseded release'
             exit 0
