@@ -3,6 +3,8 @@ export const appRoutes = {
   login: '/login',
   dashboard: '/',
   campaigns: '/campaigns',
+  products: '/products',
+  conversionTypes: '/conversion-types',
   trackingLinks: '/tracking-links',
   conversions: '/conversions',
   publisherConversions: '/publisher-conversions',

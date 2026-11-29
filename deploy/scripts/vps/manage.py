@@ -745,7 +745,7 @@ def inspect_github(branch="main", workflow="ci.yml"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("inspect", "prepare-credential", "prepare-key", "secure-local-key", "install-key", "bootstrap-registry", "bootstrap-topics", "bootstrap-backup", "backup-and-verify", "bootstrap-verifier", "enable-deploy", "configure-public-origin", "check-public-health", "dispatch-health", "http-smoke", "fetch-captcha", "login-check", "open-tunnel", "configure-web-forward", "fetch-admin", "inspect-registry-access", "bootstrap-git-access", "promote-release", "promote-gitops", "inspect-github", "inspect-ci-log", "run", "upload"))
+    parser.add_argument("action", choices=("inspect", "prepare-credential", "prepare-key", "secure-local-key", "install-key", "bootstrap-registry", "bootstrap-topics", "bootstrap-backup", "backup-and-verify", "bootstrap-verifier", "enable-deploy", "configure-public-origin", "check-public-health", "dispatch-health", "http-smoke", "fetch-captcha", "login-check", "open-tunnel", "configure-web-forward", "fetch-admin", "inspect-registry-access", "bootstrap-git-access", "promote-release", "promote-gitops", "inspect-github", "inspect-ci-log", "deploy-elk", "verify-elk", "fetch-elk-account", "run", "upload"))
     parser.add_argument("--port", type=int, default=22)
     parser.add_argument("--branch", default="main")
     parser.add_argument("--workflow", default="ci.yml")
@@ -819,7 +819,11 @@ def main():
         return
     client = connect(args.port, interactive=args.interactive)
     try:
-        if args.action == "inspect":
+        if args.action in ("deploy-elk", "verify-elk", "fetch-elk-account"):
+            import elk
+            operation = {"deploy-elk": elk.deploy, "verify-elk": elk.verify, "fetch-elk-account": elk.fetch_account}[args.action]
+            operation(client, sys.modules[__name__])
+        elif args.action == "inspect":
             inspect(client)
         elif args.action == "install-key":
             install_key(client)

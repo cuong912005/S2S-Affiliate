@@ -470,7 +470,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                 select id, evaluation_id, object_type, object_id, risk_score, priority, status,
                        assignee_id, due_at, resolution, note, evidence_json, created_at, updated_at, resolved_at
                 from fraud_review_cases
-                where (%s is null or status = %s)
+                where (%s::text is null or status = %s)
                 order by
                     case priority when 'Critical' then 1 when 'High' then 2 when 'Medium' then 3 else 4 end,
                     due_at, created_at
@@ -539,7 +539,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                 select id, evaluation_id, severity, status, adapter, payload_json, attempts,
                        created_at, delivered_at, acknowledged_at
                 from fraud_alerts
-                where (%s is null or status = %s)
+                where (%s::text is null or status = %s)
                 order by case severity when 'Critical' then 1 else 2 end, created_at desc
                 limit %s
                 """,

@@ -1,6 +1,10 @@
 import axios from 'axios'
 
 const errorLabels: Record<string, string> = {
+  product_sku_exists: 'Mã SKU đã tồn tại trong danh mục của chủ sở hữu.',
+  conversion_type_code_exists: 'Mã loại chuyển đổi đã tồn tại trong danh mục của chủ sở hữu.',
+  product_not_found: 'Sản phẩm không tồn tại hoặc nằm ngoài phạm vi quản lý của bạn.',
+  conversion_type_not_found: 'Loại chuyển đổi không tồn tại hoặc nằm ngoài phạm vi quản lý của bạn.',
   concurrency_conflict: 'Dữ liệu đã được người khác thay đổi. Thay đổi của bạn chưa được lưu. Vui lòng tải lại dữ liệu và kiểm tra trước khi lưu lại.',
   row_version_required: 'Vui lòng tải lại dữ liệu trước khi lưu thay đổi.',
   invalid_credentials: 'Email hoặc mật khẩu không đúng.',

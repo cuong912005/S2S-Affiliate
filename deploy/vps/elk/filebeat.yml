@@ -1,0 +1,39 @@
+filebeat.inputs:
+  - type: filestream
+    id: s2s-k3s-containers
+    prospector.scanner.symlinks: true
+    close.on_state_change.removed: false
+    paths:
+      - /var/log/containers/*_s2s-vps_*.log
+      - /var/log/containers/*_kube-system_*.log
+    parsers:
+      - container:
+          stream: all
+          format: cri
+    processors:
+      - add_kubernetes_metadata:
+          host: ${NODE_NAME}
+          scope: node
+          matchers:
+            - logs_path:
+                logs_path: /var/log/containers/
+      - add_fields:
+          target: service
+          fields:
+            environment: Production
+      - add_fields:
+          target: ''
+          fields:
+            logType: container
+            ingest_route: filebeat
+queue.mem:
+  events: 1024
+  flush.min_events: 128
+output.logstash:
+  hosts: ['logstash:5044']
+  bulk_max_size: 128
+logging.level: warning
+logging.to_files: false
+http.enabled: true
+http.host: 0.0.0.0
+http.port: 5066

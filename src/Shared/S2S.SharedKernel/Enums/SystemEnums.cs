@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 namespace S2S.SharedKernel.Enums;
 
 // Giá trị enum được dùng trong dữ liệu lưu trữ; đổi số có thể làm đổi nghĩa trạng thái lịch sử.
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SystemRole
 {
     Admin = 1,
@@ -10,6 +11,7 @@ public enum SystemRole
     Publisher = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum UserStatus
 {
     Active = 1,
@@ -17,6 +19,7 @@ public enum UserStatus
     Deleted = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CampaignStatus
 {
     Draft = 1,
@@ -25,12 +28,14 @@ public enum CampaignStatus
     Ended = 4
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CommissionType
 {
     Percent = 1,
     FixedAmount = 2
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TrackingLinkStatus
 {
     Active = 1,
@@ -60,6 +65,7 @@ public enum ConversionStatus
     PartiallyRefunded = 8
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum InvoiceStatus
 {
     Draft = 1,

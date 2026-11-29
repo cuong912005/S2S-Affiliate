@@ -5,6 +5,7 @@ import { RequirePermission } from '../auth/RequirePermission'
 import { DashboardLayout } from './layout/DashboardLayout'
 import { appRoutes } from '../shared/constants/routes'
 import { OAuthCallbackPage } from '../features/auth/OAuthCallbackPage'
+import { ProductsPage, ConversionTypesPage } from './pages'
 
 import { CampaignsPage, ConversionsPage, DashboardHomePage, InvoicesPage, LoginPage, ReconciliationsPage, ReportsPage, AuditLogsPage, FraudPage, ForbiddenPage, TrackingLinksPage, UsersPage, ProfilePage, PublisherConversionsPage, IntegrationCenterPage, DisputesPage, PageLoading } from './pages'
 
@@ -27,6 +28,14 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
+      {
+        path: 'products',
+        element: <RequirePermission permissions={['products.read']}><PageLoading><ProductsPage /></PageLoading></RequirePermission>,
+      },
+      {
+        path: 'conversion-types',
+        element: <RequirePermission permissions={['conversion-types.read']}><PageLoading><ConversionTypesPage /></PageLoading></RequirePermission>,
+      },
       {
         index: true,
         element: <PageLoading><DashboardHomePage /></PageLoading>,

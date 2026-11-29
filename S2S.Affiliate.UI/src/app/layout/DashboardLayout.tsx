@@ -9,6 +9,8 @@ import {
   SettingOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
+  AppstoreOutlined,
+  TagsOutlined,
   TeamOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -29,6 +31,8 @@ const { Header, Content, Sider } = Layout
 const menuItems = [
   { key: appRoutes.dashboard, icon: <DashboardOutlined />, label: 'Tổng quan', permissions: [] },
   { key: appRoutes.campaigns, icon: <ShopOutlined />, label: 'Chiến dịch', permissions: ['campaigns.read'] },
+  { key: appRoutes.products, icon: <AppstoreOutlined />, label: 'Danh mục sản phẩm', permissions: ['products.read'] },
+  { key: appRoutes.conversionTypes, icon: <TagsOutlined />, label: 'Loại chuyển đổi', permissions: ['conversion-types.read'] },
   {
     key: appRoutes.trackingLinks,
     icon: <LinkOutlined />,

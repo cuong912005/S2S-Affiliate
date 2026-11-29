@@ -82,7 +82,9 @@ public sealed class ConversionTypeDictionary
     protected override async Task ValidateUpdateAsync(Guid id, UpdateConversionTypeRequest dto, CancellationToken cancellationToken)
     {
         Validate(dto.Code, dto.Name, dto.Category, dto.AttributionWindowDays, dto.DefaultValue, dto.Currency);
-        var duplicate = await _repository.GetByAdvertiserAndCodeAsync(RequireUserId(), dto.Code.Trim(), cancellationToken);
+        var entity = await _repository.GetByIdAsync(id, cancellationToken)
+            ?? throw DomainException.NotFound("conversion_type_not_found", "Khong tim thay loai chuyen doi.");
+        var duplicate = await _repository.GetByAdvertiserAndCodeAsync(entity.AdvertiserId, dto.Code.Trim(), cancellationToken);
         if (duplicate is not null && duplicate.Id != id)
         {
             throw DomainException.Conflict("conversion_type_code_exists", "Ma loai chuyen doi da ton tai.");

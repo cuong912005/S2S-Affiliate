@@ -84,7 +84,9 @@ public sealed class ProductDictionary
     protected override async Task ValidateUpdateAsync(Guid id, UpdateProductRequest dto, CancellationToken cancellationToken)
     {
         Validate(dto.Sku, dto.Name, dto.UnitPrice, dto.Currency, dto.ImageUrl, dto.ProductUrl);
-        var duplicate = await _repository.GetByAdvertiserAndSkuAsync(RequireUserId(), dto.Sku.Trim(), cancellationToken);
+        var entity = await _repository.GetByIdAsync(id, cancellationToken)
+            ?? throw DomainException.NotFound("product_not_found", "Khong tim thay san pham.");
+        var duplicate = await _repository.GetByAdvertiserAndSkuAsync(entity.AdvertiserId, dto.Sku.Trim(), cancellationToken);
         if (duplicate is not null && duplicate.Id != id)
         {
             throw DomainException.Conflict("product_sku_exists", "Ma SKU da ton tai.");
