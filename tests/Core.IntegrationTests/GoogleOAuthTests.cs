@@ -106,7 +106,7 @@ public sealed class GoogleOAuthTests : PartnerApiFixture
         var login = await DataAsync(await ExchangeAsync(await FlowAsync()));
         var session = login.GetProperty("session");
         Assert.Equal(Publisher, session.GetProperty("userId").GetGuid());
-        Assert.Equal((int)SystemRole.Publisher, session.GetProperty("role").GetInt32());
+        Assert.Equal(nameof(SystemRole.Publisher), session.GetProperty("role").GetString());
         var token = session.GetProperty("accessToken").GetString()!;
         using var meRequest = new HttpRequestMessage(HttpMethod.Get, "/api/v1/auth/me");
         meRequest.Headers.Authorization = new("Bearer", token);
