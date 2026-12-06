@@ -120,7 +120,7 @@ Import-Csv "$replay/cached/summary.csv" |
 `status.json` phải có `status: complete` và `accounting.calls: 0`. Bảng sau gộp 961 dự đoán kiểm tra của năm lượt `record`, áp dụng ngưỡng tối đa F1 chọn riêng trên tập chọn ngưỡng của mỗi lượt.
 
 | Phương án | Precision | Recall | F1 | TP | FP | FN | TN |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | CatBoost | 75,79% | 54,96% | 63,72% | 72 | 23 | 59 | 807 |
 | CatBoost + Gemini, chỉ dùng dữ liệu mẫu đang xét | 82,76% | 54,96% | 66,06% | 72 | 15 | 59 | 815 |
 
