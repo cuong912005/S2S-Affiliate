@@ -65,7 +65,7 @@ def main():
             for db, role in (("s2s_core", "core_runtime"), ("s2s_fraud", "fraud_runtime"))
         )
         assert checks["separateRuntimeCredentials"]
-        # Run a new migration that creates a table and then fails inside the same transaction.
+        # Chạy một migration mới tạo bảng rồi cố ý thất bại trong cùng giao dịch.
         test = yaml_objects_for_failed_migration(ns)
         k("-n", ns, "delete", "job", "migration-failure-drill", "--ignore-not-found", "--wait=true")
         k("apply", "-f", "-", input=json.dumps({"apiVersion": "v1", "kind": "List", "items": test}))
@@ -76,7 +76,7 @@ def main():
         save()
         print("Migration failure: rolled back DDL and history", flush=True)
 
-        # Successful upgrade, followed by a deliberately unavailable image and atomic rollback.
+        # Sau khi nâng cấp thành công, thử ảnh không khả dụng để kiểm tra hoàn tác nguyên tử.
         release_args = ["s2s", "deploy/helm/s2s-affiliate", "-f", "deploy/staging/values-local.yaml"]
         before = json.loads(helm("history", "s2s", "-o", "json").stdout)
         good_revision = str(next(item["revision"] for item in reversed(before) if item["status"] == "deployed"))
@@ -98,7 +98,7 @@ def main():
         save()
         print("Upgrade/automatic rollback/explicit rollback: passed", flush=True)
 
-        # Restore to new databases; never overwrite the source databases.
+        # Khôi phục vào các cơ sở dữ liệu mới để bảo toàn dữ liệu nguồn.
         restore_backups(k, sql, ns, output)
         checks["coreAndFraudBackupRestoredToSeparateDatabases"] = True
         evidence["helmHistory"] = json.loads(helm("history", "s2s", "-o", "json").stdout)
@@ -123,7 +123,7 @@ def restore_backups(k, sql, ns, output):
         assert sql(clone, "select marker from public.staging_release_probe where id=1") == "before-upgrade"
         assert sql(clone, 'select count(*) from "schema".migration_history') == sql(db, 'select count(*) from "schema".migration_history')
         pod = json.loads(k("-n", ns, "get", "pods", "-l", "app=postgres", "-o", "json").stdout)["items"][0]["metadata"]["name"]
-        # kubectl cp treats a Windows drive colon as a remote spec; use a relative path.
+        # kubectl cp hiểu dấu hai chấm sau ký tự ổ đĩa Windows là đích từ xa. Dùng đường dẫn tương đối.
         destination = Path("artifacts/staging") / f"{db}-{stamp}.dump"
         k("-n", ns, "cp", f"{pod}:{remote}", str(destination))
 

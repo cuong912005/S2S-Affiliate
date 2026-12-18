@@ -19,7 +19,7 @@ def digest(value) -> str:
 
 
 def replace_when_available(temporary, target):
-    # Windows/OneDrive readers may briefly open the destination without delete sharing.
+    # Trình đọc trên Windows hoặc OneDrive có thể tạm mở tệp đích mà không cho tiến trình khác xóa tệp.
     for attempt in range(40):
         try:
             temporary.replace(target)
@@ -69,12 +69,12 @@ class CaseIndex:
 
     def score(self, row, query_id, query_group, k):
         cases = self.retrieve(row, query_id, query_group, k)
-        # Fixed beta(1,1) smoothing; ranking score, not a calibrated fraud probability.
+        # Làm trơn beta(1,1) cố định để tạo điểm xếp hạng. Điểm chưa được hiệu chỉnh thành xác suất gian lận.
         return (1 + sum(case["label"] for case in cases)) / (len(cases) + 2)
 
 
 def evidence_context(row, cases=()):
-    # Deliberate allowlist: no query ID, source path, scenario, label or post-decision notes.
+    # Danh sách trường cho phép loại trừ ID truy vấn, đường dẫn nguồn, kịch bản, nhãn và ghi chú sau quyết định.
     return {"event": dict(row), "cases": list(cases), "promptVersion": PROMPT_VERSION}
 
 
@@ -177,7 +177,7 @@ class EvidenceClient:
             with self._state_lock:
                 self.cache_hits += 1
             return {**cached["result"], "cacheHit": True, "elapsedMs": 0.0}
-        # Reserve a deliberately generous UTF-8 byte bound + output cap before sending.
+        # Trước khi gửi, dành dư hạn mức theo số byte UTF-8 và cộng giới hạn đầu ra.
         reservation = len(json.dumps(messages).encode()) + max_output + 256
         reserve_cost = ((reservation-max_output)*self.input_price + max_output*self.output_price)/1e6 if self.input_price is not None and self.output_price is not None else 0.0
         with self._state_lock:
@@ -187,7 +187,7 @@ class EvidenceClient:
             self.calls += 1
             self.reserved_tokens += reservation
             self.cost_upper_bound += reserve_cost
-            self._save_ledger()  # Reserve before sending, including crashes/timeouts on resume.
+            self._save_ledger()  # Ghi nhận phần hạn mức đã dành trước khi gửi, kể cả khi tiếp tục chạy sau sự cố hoặc quá thời gian chờ.
         started = perf_counter()
         result = {"status": "error", "cacheHit": False, "inputTokens": None, "outputTokens": None}
         try:
@@ -207,11 +207,11 @@ class EvidenceClient:
             value = json.loads(response["choices"][0]["message"]["content"])
             result.update(status="ok", value=value)
         except Exception as error:
-            # No provider error message/body: it may contain a credential or request content.
+            # Bỏ thông báo và nội dung lỗi từ nhà cung cấp vì chúng có thể chứa thông tin xác thực hoặc nội dung yêu cầu.
             result["errorType"] = type(error).__name__
             if isinstance(error, HTTPError):
                 result["httpStatus"] = error.code
-                # Record only safe quota metadata, never error text or request/credential echoes.
+                # Chỉ ghi siêu dữ liệu hạn mức an toàn. Bỏ nội dung lỗi và bản sao yêu cầu hoặc thông tin xác thực.
                 try:
                     body = json.loads(error.read())
                     detail = body.get("error", {}) if isinstance(body, dict) else body[0].get("error", {})
@@ -228,7 +228,7 @@ class EvidenceClient:
         result["elapsedMs"] = (perf_counter() - started) * 1000
         with self._state_lock:
             self._save_ledger()
-        # Persist valid JSON responses only; transient network/parse failures can be retried on resume.
+        # Chỉ lưu phản hồi JSON hợp lệ. Có thể thử lại lỗi mạng hoặc lỗi phân tích cú pháp tạm thời khi tiếp tục chạy.
         if result["status"] == "ok":
             temporary = path.with_suffix(".tmp")
             temporary.write_text(json.dumps({"identity": identity, "result": result, "checksum": digest(result)},

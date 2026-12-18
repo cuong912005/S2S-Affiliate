@@ -32,7 +32,7 @@ public sealed partial class OAuthBusiness(
         return new(user.Id, user.TokenVersion);
     }
 
-    // Called only after the OIDC handler has validated signature, audience, issuer and nonce.
+    // Chỉ gọi sau khi trình xử lý OIDC đã xác minh chữ ký, audience, issuer và nonce.
     // Ràng buộc vé đăng nhập với PKCE để mã bị lộ không đủ tạo phiên.
     public async Task<string> IssueTicketAsync(string subject, string email, string challenge, OAuthLinkContext? link, CancellationToken ct)
     {
@@ -72,6 +72,7 @@ public sealed partial class OAuthBusiness(
         return new(false, await auth.LoginExternalAsync(owner.Id, ct));
     }
 
+    // Lấy các danh tính đã liên kết với tài khoản hiện tại.
     public Task<IReadOnlyList<ExternalIdentityResponse>> ListAsync(CancellationToken ct) =>
         repository.ListAsync(userContext.UserId ?? throw new DomainException("unauthorized", "Chưa đăng nhập.", 401), ct);
 

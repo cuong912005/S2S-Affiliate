@@ -17,6 +17,7 @@ public sealed class ReconciliationItemRepository : BaseRepository<Reconciliation
         _dbExecutor = dbExecutor;
     }
 
+    // Đọc các dòng kết quả theo mã phiên đối soát.
     public Task<IReadOnlyList<ReconciliationItemEntity>> GetByReconciliationIdAsync(Guid reconciliationId, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -30,6 +31,7 @@ public sealed class ReconciliationItemRepository : BaseRepository<Reconciliation
         return _dbExecutor.QueryAsync<ReconciliationItemEntity>(sql, new { reconciliationId }, cancellationToken: cancellationToken);
     }
 
+    // Lấy dữ liệu phân trang kết quả so sánh của phiên.
     public async Task<PagedResult<ReconciliationItemEntity>> GetPagedAsync(Guid reconciliationId, QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var pageSize = Math.Clamp(filter.PageSize, 1, 200);
@@ -44,6 +46,7 @@ public sealed class ReconciliationItemRepository : BaseRepository<Reconciliation
         return new(items, pageIndex, pageSize, total);
     }
 
+    // Đếm kết quả theo từng nhóm sai lệch của phiên.
     public async Task<IReadOnlyDictionary<string, int>> GetOutcomeCountsAsync(Guid reconciliationId, CancellationToken cancellationToken = default)
     {
         var rows = await _dbExecutor.QueryAsync<OutcomeCount>("select outcome, count(*)::integer count from reconciliation_items where reconciliation_id=@reconciliationId and is_deleted=false group by outcome", new { reconciliationId }, cancellationToken: cancellationToken);

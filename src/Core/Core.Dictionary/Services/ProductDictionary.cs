@@ -63,6 +63,7 @@ public sealed class ProductDictionary
         entity.ProductUrl, entity.IsActive, entity.CreatedAt, entity.UpdatedAt)
         { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
 
+    // Lấy danh sách sản phẩm theo nhà quảng cáo.
     public override Task<S2S.SharedKernel.Results.PagedResult<ProductView>> GetPagedAsync(
         QueryFilter filter, CancellationToken cancellationToken = default)
         => base.GetPagedAsync(WithOwner(filter), cancellationToken);
@@ -81,6 +82,7 @@ public sealed class ProductDictionary
         }
     }
 
+    // Kiểm tra dữ liệu cập nhật và SKU trùng trước khi lưu.
     protected override async Task ValidateUpdateAsync(Guid id, UpdateProductRequest dto, CancellationToken cancellationToken)
     {
         Validate(dto.Sku, dto.Name, dto.UnitPrice, dto.Currency, dto.ImageUrl, dto.ProductUrl);

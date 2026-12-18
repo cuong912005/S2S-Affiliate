@@ -31,7 +31,7 @@ def transform(rows, name):
         elif name == "duration_square_log":
             value["duration_square_log"] = math.log1p(duration) ** 2
         elif name == "browser_duration":
-            # Fixed bins, no target-dependent cutoff or unsupported free-form generated code.
+            # Dùng các khoảng đã cố định và loại bỏ ngưỡng phụ thuộc nhãn đích hoặc mã tự do được sinh ngoài phạm vi hỗ trợ.
             value["browser_duration"] = f"{row['browser']}|{int(math.log1p(duration))}"
         elif name == "without_site":
             value.pop("site", None)
@@ -134,7 +134,7 @@ class ReflectionState:
         return {"status": "accepted" if check["accepted"] else "rejected", "version": self.version, "verification": check}
 
     def score(self, score, features):
-        # Correct only the declared ordinal boundary (level 3 -> 4), never high/low cases.
+        # Chỉ hiệu chỉnh điểm ranh giới thứ bậc đã công bố (mức 3 lên 4), giữ nguyên các trường hợp điểm cao và thấp.
         if score != 0.5:
             return score
         for rule in self.rules:

@@ -1,5 +1,5 @@
-﻿# Local build fallback: GHCR authentication succeeds but package pulls are denied.
-# Preserve the existing database volume while running this full baseline.
+﻿# Chuyển sang dựng image cục bộ khi xác thực GHCR thành công nhưng không có quyền tải package.
+# Giữ volume cơ sở dữ liệu hiện tại khi chạy bộ khởi tạo đầy đủ này.
 services:
   postgres-core:
     volumes: !override

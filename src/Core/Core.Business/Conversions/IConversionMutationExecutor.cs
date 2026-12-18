@@ -15,8 +15,8 @@ public sealed record ConversionMutationCommand(
     decimal? Amount = null,
     Guid? DecisionId = null);
 
-// The caller supplies the authenticated actor, including its trusted permission set.
-// Background consumers must resolve the actor from a trusted authorization source.
+// Bên gọi truyền tác nhân đã xác thực cùng tập quyền lấy từ nguồn tin cậy.
+// Tiến trình tiêu thụ nền phải xác định tác nhân từ nguồn phân quyền tin cậy.
 public sealed record ConversionMutationActor(
     Guid UserId,
     string Role,
@@ -33,8 +33,8 @@ public sealed record ConversionMutationActor(
 
 public interface IConversionMutationExecutor
 {
-    // Never commits. All conversion, audit, public-history trigger and outbox writes
-    // participate in the caller's transaction and roll back with its decision.
+    // Bên gọi chịu trách nhiệm commit. Mọi thao tác ghi chuyển đổi, nhật ký kiểm toán, trigger lịch sử công khai và outbox
+    // đều thuộc giao dịch của bên gọi và cùng được hoàn tác nếu giao dịch bị hủy.
     Task<ConversionEntity> ExecuteAsync(
         ConversionMutationCommand command,
         ConversionMutationActor actor,

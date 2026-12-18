@@ -22,12 +22,14 @@ class RuleEngine:
         reason_codes: list[str] = []
         risk_score = 0.0
 
+        # Mỗi luật Active khớp sẽ cộng điểm và để lại mã gồm ID luật và phiên bản.
         for rule in self._rules:
             if _matches(rule.condition_expression, request):
                 matched.append(rule.name)
                 reason_codes.append(f"rule:{rule.rule_id}:v{rule.version}")
                 risk_score += rule.risk_score
 
+        # Chặn điểm trong khoảng 0–100. Mốc 60 là tín hiệu bắt buộc kiểm duyệt ở bước chính sách.
         risk_score = max(0.0, min(risk_score, 100.0))
         decision = FraudDecision.suspicious if risk_score >= 60 else FraudDecision.valid
         return FraudEvaluationResponse(
@@ -56,6 +58,7 @@ def _matches_legacy(condition: str, request: FraudEvaluationRequest) -> bool:
     normalized = condition.lower()
     object_type = request.object_type.strip().lower()
 
+    # Hai luật thiếu ngữ cảnh mặc định dành cho Click. Conversion có các cờ đặc trưng riêng.
     if normalized == "missing_ip":
         return object_type == "click" and not request.ip_address
     if normalized == "missing_user_agent":

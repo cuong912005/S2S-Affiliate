@@ -1,4 +1,4 @@
-# Isolated from the serving/training environment: TabPFN v2 requires sklearn <1.7.
+# Dùng môi trường riêng với môi trường phục vụ và huấn luyện vì TabPFN v2 yêu cầu sklearn <1.7.
 numpy==2.2.6
 scipy==1.15.3
 scikit-learn==1.6.1

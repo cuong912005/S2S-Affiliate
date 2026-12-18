@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-# The serving/training suite does not require optional experiment dependencies.
+# Bộ kiểm thử phục vụ và huấn luyện không cần cài các phụ thuộc thử nghiệm tùy chọn.
 pytest.importorskip("pandas")
 pytest.importorskip("catboost")
 pytest.importorskip("tabpfn")

@@ -6,8 +6,8 @@ using Microsoft.Extensions.Configuration;
 
 namespace S2S.Infrastructure.ObjectStorage;
 
-/// Local/private storage implementation used by development and tests. Production can replace it
-/// with an S3/MinIO adapter without changing API or worker contracts.
+/// Lưu trữ cục bộ và riêng tư dùng khi phát triển và kiểm thử. Môi trường production có thể thay
+/// bằng bộ tích hợp S3 hoặc MinIO mà vẫn giữ giao diện của API và worker.
 public sealed class FileObjectStorage(IConfiguration configuration) : IObjectStorage
 {
     private readonly string _root = Path.GetFullPath(configuration["ObjectStorage:Root"] ?? Path.Combine(AppContext.BaseDirectory, "objects"));
@@ -27,12 +27,12 @@ public sealed class FileObjectStorage(IConfiguration configuration) : IObjectSto
             try
             {
                 var metadata = JsonSerializer.Deserialize<StoredMetadata>(await File.ReadAllTextAsync(metadataPath, cancellationToken));
-                // A crash or concurrent upload may leave metadata for older bytes.
+                // Sự cố hoặc tải lên đồng thời có thể để lại siêu dữ liệu của nội dung cũ hơn.
                 if (metadata?.ETag == hash && MediaTypeHeaderValue.TryParse(metadata.ContentType, out var parsed))
                     contentType = parsed.ToString();
             }
-            catch (FileNotFoundException) { } // A concurrent delete is harmless.
-            catch (JsonException) { } // Legacy/corrupt metadata falls back to the file extension.
+            catch (FileNotFoundException) { } // Việc xóa đồng thời được xử lý an toàn.
+            catch (JsonException) { } // Nếu siêu dữ liệu cũ hoặc bị hỏng, suy ra kiểu tệp từ phần mở rộng.
         }
         return new(size, contentType, hash);
     }

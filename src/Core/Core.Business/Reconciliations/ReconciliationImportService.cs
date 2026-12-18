@@ -51,8 +51,8 @@ public sealed class ReconciliationImportService : IReconciliationImportService
         var culture = ResolveCulture(profile.Culture);
         var rowCount = 0;
 
-        // ReadFromAsync already advances to the following row. Advancing again
-        // here would skip that row in compact (unindented) worksheet XML.
+        // ReadFromAsync đã chuyển đến hàng kế tiếp. Nếu tiến thêm một lần nữa
+        // thì sẽ bỏ qua hàng đó trong XML bảng tính dạng gọn, không thụt lề.
         while (!reader.EOF)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -171,8 +171,8 @@ public sealed class ReconciliationImportService : IReconciliationImportService
         await using var stream = entry.Open();
         using var reader = XmlReader.Create(stream, SafeXmlSettings());
         var values = new List<string>();
-        // ReadFromAsync leaves the cursor at the next sibling. Do not advance
-        // twice or compact shared-string tables lose every second entry.
+        // ReadFromAsync đặt con trỏ ở nút cùng cấp kế tiếp. Chỉ tiến một lần
+        // để tránh bỏ qua một mục sau mỗi mục đọc được trong bảng chuỗi dùng chung dạng gọn.
         while (!reader.EOF)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -17,6 +17,7 @@ public sealed class LoginCaptchaService(ILoginCaptchaStore store, TimeProvider c
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(2);
     private const string Alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
+    // Tạo CAPTCHA có thời hạn và lưu dữ liệu để xác minh.
     public async Task<LoginCaptchaResponse> IssueAsync(CancellationToken cancellationToken = default)
     {
         var id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
@@ -34,7 +35,7 @@ public sealed class LoginCaptchaService(ILoginCaptchaStore store, TimeProvider c
         return new LoginCaptchaResponse(id, "data:image/png;base64," + Convert.ToBase64String(image), expiresAt);
     }
 
-    // Validate before checking credentials; every submitted challenge permits only one attempt.
+    // Xác minh CAPTCHA trước khi kiểm tra thông tin đăng nhập. Mỗi thử thách đã gửi chỉ được dùng một lần.
     public async Task ValidateAsync(string? id, string? answer, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(id))

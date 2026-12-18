@@ -31,6 +31,7 @@ if (app.Environment.IsDevelopment())
 app.UseS2SInfrastructure();
 app.UseCors();
 app.MapControllers();
+// Trả trạng thái hoạt động của Postback API.
 app.MapHealthChecks("/api/v1/system/health");
 
 app.Run();

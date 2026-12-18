@@ -1,4 +1,4 @@
-"""Comparable estimators and fold-local preprocessing for the offline benchmark."""
+"""Mô hình và cách chuẩn bị đặc trưng theo từng lượt chia của thực nghiệm Times."""
 
 from typing import Any
 
@@ -16,6 +16,7 @@ from fraud_shared.ml.feature_schema import FEATURE_NAMES
 from .dataset import TrainingSample
 
 
+# Bộ engineered giữ ba cột full và thêm hai cột từ thời lượng.
 FEATURE_SETS = {
     "duration": ("duration",),
     "duration_browser": ("duration", "browser"),
@@ -35,14 +36,17 @@ def features(samples: list[TrainingSample], feature_set: str) -> list[dict[str, 
         return [dict(sample.features) for sample in samples]
     result = []
     for sample in samples:
+        # Thời lượng tính bằng giây. Giá trị âm đánh dấu trường hợp thiếu.
         duration = float(sample.features.get("click_to_conversion_seconds", -1))
         if not np.isfinite(duration):
             raise ValueError("Duration must be finite")
+        # Log thu hẹp chênh lệch thời lượng lớn. Cờ thiếu giúp phân biệt với 0 giây.
         values = {
             "duration": duration, "duration_log": float(np.log1p(max(0, duration))),
             "duration_missing": float(duration < 0), "browser": str(sample.features.get("browser_family", "Unknown")),
             "site": str(sample.features.get("channel", "Unknown")),
         }
+        # Xuất đúng các cột đã chọn cho lần chạy này.
         result.append({name: values[name] for name in FEATURE_SETS[feature_set]})
     return result
 
@@ -112,6 +116,7 @@ class Estimator:
         positions = [self.columns.index(name) for name in self.categories]
         if positions:
             if fit:
+                # TabPFN học mã trình duyệt và trang từ tập huấn luyện. Nhóm mới nhận mã -1.
                 self.encoder = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
                 matrix[:, positions] = self.encoder.fit_transform(frame[self.categories])
             else:
@@ -121,12 +126,14 @@ class Estimator:
     def fit(self, values: list[dict], labels: np.ndarray):
         transformed = self._input(values, fit=True)
         if self.name == "catboost":
+            # CatBoost nhận trình duyệt và mã trang dưới dạng biến phân loại.
             self.model.fit(transformed, labels, cat_features=self.categories)
         else:
             self.model.fit(transformed, labels)
         return self
 
     def probability(self, values: list[dict]) -> np.ndarray:
+        # Cột 1 là xác suất thuộc lớp gian lận.
         probability = np.asarray(self.model.predict_proba(self._input(values))[:, 1], dtype=float)
         if probability.shape != (len(values),) or not np.isfinite(probability).all() or np.any((probability < 0) | (probability > 1)):
             raise ValueError("Invalid model probabilities")
@@ -134,7 +141,7 @@ class Estimator:
 
 
 class SigmoidCalibrator:
-    """Platt-style sigmoid of clipped probability logits; never refits the predictor."""
+    """Học hàm sigmoid trên điểm dự đoán từ tập hiệu chỉnh."""
 
     @staticmethod
     def _logits(probability: np.ndarray) -> np.ndarray:
@@ -156,7 +163,7 @@ def tune(name: str, values: list[dict], labels: np.ndarray, splits: tuple, confi
          seed: int, feature_set: str) -> tuple[dict, list[dict]]:
     candidates = config.get(f"{name}_candidates", [config.get("tabpfn_parameters", {}) if name == "tabpfn" else {}])
     reports = []
-    # TabPFN's pretrained model is fixed; it has no dataset-specific grid search.
+    # Mô hình TabPFN được huấn luyện trước và cố định, không dò lưới tham số theo từng bộ dữ liệu.
     if name in {"tabpfn", "dummy", "duration_rule"}:
         return candidates[0], reports
     for parameters in candidates:
@@ -167,5 +174,6 @@ def tune(name: str, values: list[dict], labels: np.ndarray, splits: tuple, confi
             probability = estimator.probability([values[index] for index in validation])
             scores.append(float(average_precision_score(labels[validation], probability)))
         reports.append({"parameters": parameters, "innerAveragePrecision": scores, "meanAP": float(np.mean(scores))})
+    # Chọn tham số có AP trung bình cao nhất trên các lượt chia bên trong fitting.
     best = max(range(len(reports)), key=lambda index: reports[index]["meanAP"])
     return candidates[best], reports

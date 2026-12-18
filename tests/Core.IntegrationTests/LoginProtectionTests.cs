@@ -20,7 +20,7 @@ using S2S.SharedKernel.Exceptions;
 
 namespace Core.IntegrationTests;
 
-// Real HTTP middleware/controller checks; credentials are stubbed, no database required.
+// Kiểm thử trực tiếp middleware và controller HTTP, dùng thông tin xác thực giả lập và không cần cơ sở dữ liệu.
 public sealed class LoginProtectionTests : IAsyncLifetime
 {
     private WebApplication _app = null!;

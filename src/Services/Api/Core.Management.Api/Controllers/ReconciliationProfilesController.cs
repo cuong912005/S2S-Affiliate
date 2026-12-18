@@ -15,16 +15,18 @@ namespace S2S.Core.Management.Api.Controllers;
 [AuthorizePermission(Permissions.ReconciliationProfiles.Manage)]
 public sealed class ReconciliationProfilesController(IReconciliationProfileBusiness business) : ControllerBase
 {
+    // Liệt kê cấu hình ánh xạ tệp đối soát.
     [HttpGet]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ReconciliationProfileView>>>> GetAsync(CancellationToken cancellationToken)
         => Ok(ApiResponse<IReadOnlyList<ReconciliationProfileView>>.Ok(await business.GetAsync(cancellationToken)));
 
+    // Tạo cấu hình ánh xạ tệp đối soát.
     [HttpPost]
     public async Task<ActionResult<ApiResponse<IdResponse<Guid>>>> CreateAsync([FromBody] UpsertReconciliationProfileRequest request, CancellationToken cancellationToken)
     { var id = await business.CreateAsync(request, cancellationToken); return StatusCode(StatusCodes.Status201Created, ApiResponse<IdResponse<Guid>>.Ok(new(id))); }
 
+    // Cập nhật cấu hình ánh xạ tệp theo phiên bản được gửi.
     [HttpPut("{id:guid}")]
-    // Giữ kiểm phiên bản ở nghiệp vụ để hai màn hình không ghi đè cấu hình ánh xạ tệp.
     public async Task<ActionResult<ApiResponse<object?>>> UpdateAsync(Guid id, [FromBody] UpsertReconciliationProfileRequest request, CancellationToken cancellationToken)
     { await business.UpdateAsync(id, request, cancellationToken); return Ok(ApiResponse<object?>.Ok(null)); }
 }

@@ -50,7 +50,7 @@ def main():
         with zipfile.ZipFile(archive) as z, z.open(name+'.tar.gz') as compressed, gzip.GzipFile(fileobj=compressed) as source:
             tar=folder/(name+'.tar')
             with tar.open('wb') as output: shutil.copyfileobj(source,output)
-        # Docker manifest preserves the exact registry SHA tag and config digest.
+        # Manifest Docker giữ nguyên thẻ SHA trên registry và mã băm của cấu hình.
         import tarfile
         with tarfile.open(tar) as saved:
             manifest=json.load(saved.extractfile('manifest.json'))
@@ -59,7 +59,7 @@ def main():
         return name,tar,artifact
     results=[]
     with ThreadPoolExecutor(max_workers=3) as pool:
-        # Imports stay sequential: avoid simultaneous containerd image imports.
+        # Nhập từng ảnh tuần tự để tránh chạy nhiều thao tác nhập ảnh containerd cùng lúc.
         for name,tar,artifact in pool.map(download,artifacts):
             run([str(ROOT/'artifacts/deploy-tools/kind.exe'),'load','image-archive',str(tar),'--name','s2s-staging'],timeout=300)
             results.append({'workload':name,'artifactId':artifact['id'],'artifactDigest':artifact.get('digest')})

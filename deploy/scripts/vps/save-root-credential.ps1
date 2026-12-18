@@ -13,11 +13,11 @@ if (-not (Test-Path -LiteralPath $taskPrivateDirectory)) {
     New-Item -ItemType Directory -Path $taskPrivateDirectory -Force | Out-Null
 }
 
-# Protect the directory before writing the credential. Export-Clixml uses Windows
-# DPAPI for the SecureString; decryption is tied to this Windows user and machine.
+# Đặt quyền truy cập thư mục trước khi ghi thông tin xác thực. Export-Clixml mã hóa SecureString bằng
+# DPAPI của Windows. Chỉ đúng người dùng trên chính máy Windows đó mới giải mã được.
 $taskIdentity = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-# Change only the DACL. A new DirectorySecurity object passed to Set-Acl may
-# also request audit/owner privileges on an existing directory.
+# Chỉ đổi DACL. Truyền một DirectorySecurity mới cho Set-Acl có thể khiến lệnh
+# yêu cầu thêm quyền kiểm toán hoặc quyền chủ sở hữu trên thư mục hiện có.
 $taskGrant = '*' + $taskIdentity + ':(OI)(CI)F'
 $taskAclOutput = & icacls.exe $taskPrivateDirectory /grant:r $taskGrant /inheritance:r /Q 2>&1
 if ($LASTEXITCODE -ne 0) {

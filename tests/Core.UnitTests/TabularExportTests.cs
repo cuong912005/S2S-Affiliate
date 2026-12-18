@@ -49,7 +49,7 @@ public sealed class TabularExportTests
         using var pdf = PdfReader.Open(stream, PdfDocumentOpenMode.Import);
         Assert.True(pdf.PageCount > 1);
         Assert.Equal("Báo cáo tiếng Việt", pdf.Info.Title);
-        // Both regular and bold Unicode fonts are embedded, not dependent on the host.
+        // Đã nhúng phông Unicode thường và đậm để không phụ thuộc vào phông của máy chủ.
         Assert.Contains("/FontFile2", Encoding.Latin1.GetString(stream.ToArray()));
     }
 

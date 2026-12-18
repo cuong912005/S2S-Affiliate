@@ -17,7 +17,7 @@ Dapper.DefaultTypeMap.MatchNamesWithUnderscores = true;
 var databaseConnection = builder.Configuration.GetConnectionString("CoreDatabase")
     ?? throw new InvalidOperationException("ConnectionStrings:CoreDatabase is required.");
 builder.Services.AddSingleton(NpgsqlDataSource.Create(databaseConnection));
-// Stateless repository shares the thread-safe data source and opens a connection per operation.
+// Repository không giữ trạng thái, dùng chung nguồn dữ liệu an toàn giữa các luồng và mở một kết nối cho mỗi thao tác.
 builder.Services.AddSingleton<NotificationRepository>();
 builder.Services.AddSingleton<NotificationRuleCatalog>();
 builder.Services.AddSingleton<NotificationRuleEvaluator>();
@@ -71,8 +71,10 @@ app.UseCors();
 // SignalR và HTTP dùng cùng xác thực để thông báo chỉ tới đúng người sở hữu phiên.
 app.UseAuthentication();
 app.UseAuthorization();
+// Trả trạng thái hoạt động của Notification API.
 app.MapHealthChecks("/health");
 app.MapControllers();
+// Mở kết nối SignalR để gửi cập nhật thông báo cho người nhận.
 app.MapHub<NotificationHub>("/hubs/notifications", options =>
 {
     options.CloseOnAuthenticationExpiration = true;

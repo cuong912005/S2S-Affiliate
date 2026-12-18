@@ -46,7 +46,7 @@ def secret(name, namespace, data, secret_type='Opaque', labels=None):
                 'type': secret_type, 'stringData': data}
     if labels:
         document['metadata']['labels'] = labels
-    # Use server-side apply so credentials are not duplicated in last-applied annotations.
+    # Dùng server-side apply để thông tin xác thực không bị sao chép vào chú thích last-applied.
     kube('apply', '--server-side', '--field-manager=s2s-gitops-bootstrap', '-f', '-', data=document)
 
 assert kube('config', 'current-context').strip() == 'kind-s2s-staging'

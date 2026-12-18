@@ -20,6 +20,7 @@ public sealed class ReconciliationProfileBusiness(
     IUnitOfWorkFactory unitOfWorkFactory,
     IUserContext userContext) : IReconciliationProfileBusiness
 {
+    // Liệt kê cấu hình ánh xạ trong phạm vi được cấp.
     public async Task<IReadOnlyList<ReconciliationProfileView>> GetAsync(CancellationToken cancellationToken = default)
     {
         var advertiserId = userContext.Role == nameof(SystemRole.Advertiser) ? userContext.UserId : null;
@@ -27,6 +28,7 @@ public sealed class ReconciliationProfileBusiness(
         return rows.Select(ToView).ToArray();
     }
 
+    // Chuẩn hóa ánh xạ cột trước khi tạo cấu hình đối soát.
     public async Task<Guid> CreateAsync(UpsertReconciliationProfileRequest request, CancellationToken cancellationToken = default)
     {
         var advertiserId = ResolveAdvertiser(request.AdvertiserId);
@@ -39,7 +41,7 @@ public sealed class ReconciliationProfileBusiness(
         return id;
     }
 
-    // Kiểm phiên bản trước khi đổi profile để tránh ghi đè cấu hình nhập vừa được sửa.
+    // Kiểm tra phiên bản cấu hình ánh xạ trước khi lưu thay đổi.
     public async Task UpdateAsync(Guid id, UpsertReconciliationProfileRequest request, CancellationToken cancellationToken = default)
     {
         var entity = await repository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("profile_not_found", "Khong tim thay mau import.");

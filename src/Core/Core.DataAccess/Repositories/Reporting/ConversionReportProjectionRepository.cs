@@ -33,6 +33,7 @@ public sealed class ConversionReportProjectionRepository(IDbExecutor dbExecutor)
         return affectedRows == 1;
     }
 
+    // Chỉ cập nhật báo cáo từ sự kiện có thời điểm bằng hoặc sau bản ghi hiện tại.
     public Task UpsertAsync(
         ConversionChangedEvent message,
         IDbTransaction transaction,

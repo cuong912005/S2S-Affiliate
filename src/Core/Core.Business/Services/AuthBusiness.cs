@@ -99,6 +99,7 @@ public sealed class AuthBusiness(
         return ToLoginResponse(user, token);
     }
 
+    // Lấy danh tính và tập quyền từ phiên hiện tại.
     public Task<CurrentUserResponse> GetCurrentUserAsync(CancellationToken cancellationToken = default)
     {
         if (!userContext.UserId.HasValue || !Enum.TryParse<SystemRole>(userContext.Role, out var role))

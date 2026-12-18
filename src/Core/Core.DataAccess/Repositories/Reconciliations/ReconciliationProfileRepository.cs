@@ -9,9 +9,11 @@ public sealed class ReconciliationProfileRepository(IDbExecutor db) : BaseReposi
     public Task<ReconciliationProfileEntity?> GetActiveForAdvertiserAsync(Guid profileId, Guid advertiserId, CancellationToken cancellationToken = default)
         => db.QuerySingleAsync<ReconciliationProfileEntity>("select * from reconciliation_profiles where id=@profileId and advertiser_id=@advertiserId and is_active=true and is_deleted=false", new { profileId, advertiserId }, cancellationToken: cancellationToken);
 
+    // Đọc các cấu hình ánh xạ đang hoạt động trong phạm vi yêu cầu.
     public Task<IReadOnlyList<ReconciliationProfileEntity>> GetActiveListAsync(Guid? advertiserId, CancellationToken cancellationToken = default)
         => db.QueryAsync<ReconciliationProfileEntity>("select * from reconciliation_profiles where is_active=true and is_deleted=false and (@advertiserId is null or advertiser_id=@advertiserId) order by name", new { advertiserId }, cancellationToken: cancellationToken);
 
+    // Chèn cấu hình ánh xạ vào bảng profile đối soát.
     public async Task<Guid> InsertProfileAsync(ReconciliationProfileEntity entity, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         entity.Id = entity.Id == Guid.Empty ? Guid.NewGuid() : entity.Id;

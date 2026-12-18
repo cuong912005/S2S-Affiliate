@@ -41,7 +41,7 @@ public sealed class ImportExportWorkerTests
             sheet.Cell(2, 3).Value = 123.45m;
             sheet.Cell(2, 4).Value = "VND";
             sheet.Cell(2, 5).Value = "2026-11-14T09:00:00Z";
-            sheet.Row(2).CopyTo(sheet.Row(3)); // Consecutive compact XML rows, with a duplicate order.
+            sheet.Row(2).CopyTo(sheet.Row(3)); // Các hàng XML dạng gọn nằm liên tiếp, có một đơn hàng bị trùng.
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);
             state.Storage.Files["input.xlsx"] = stream.ToArray();

@@ -1,4 +1,4 @@
-"""Durable feature inputs and event-time history owned by Fraud's database."""
+"""Đọc lịch sử theo thời điểm sự kiện và lưu bộ đặc trưng đã chốt trong Fraud DB."""
 import hashlib
 import json
 import logging
@@ -15,7 +15,9 @@ logger = logging.getLogger(__name__)
 
 class EventTimeFeatureMixin:
     def _history_features(self, cursor, request, observed_before):
+        # Băm khóa IP, thiết bị và mã đơn để so với các khóa đã lưu trong PostgreSQL.
         target = Observation.from_request(request, self._hash)
+        # Lọc theo lúc xảy ra và lúc nhận, rồi giữ lần nhận đầu của mỗi đối tượng.
         cursor.execute("""
             select distinct on (object_type, object_id)
                 object_type, object_id, occurred_at, campaign_id, publisher_id,
@@ -71,6 +73,7 @@ class EventTimeFeatureMixin:
         if cache:
             try:
                 cached = cache.get(event_id)
+                # Chấp nhận bộ đặc trưng trong Redis khi đúng đối tượng và đúng phiên bản.
                 if (cached and cached.object_id == request.object_id and cached.object_type == request.object_type
                         and cached.features.get("behavior_semantics_version") == SEMANTICS_VERSION):
                     return cached
@@ -80,15 +83,18 @@ class EventTimeFeatureMixin:
             cursor.execute("select request_json, input_sha256 from fraud_event_feature_inputs where event_id = %s", (event_id,))
             saved = cursor.fetchone()
             if not saved:
-                # Serialize duplicate deliveries, only while creating the first input.
+                # Xử lý tuần tự các lần gửi trùng trong giai đoạn tạo đầu vào lần đầu.
                 cursor.execute("select received_at from fraud_raw_events where event_id = %s for update", (event_id,))
                 row = cursor.fetchone()
                 if not row:
                     raise ValueError("Persist the raw event before freezing its features")
+                # Mốc nhận lần đầu được giữ trong bản ghi thô, kể cả khi worker xử lý lại muộn hơn.
                 observed_before = row[0]
+                # Đọc lại sau khi khóa vì tiến trình khác có thể đã lưu đầu vào.
                 cursor.execute("select request_json, input_sha256 from fraud_event_feature_inputs where event_id = %s", (event_id,))
                 saved = cursor.fetchone()
             if saved:
+                # Đối chiếu mã băm trước khi đọc lại bộ đặc trưng từ cơ sở dữ liệu.
                 if hashlib.sha256(saved[0].encode()).hexdigest() != saved[1]:
                     raise ValueError("Feature input checksum mismatch")
                 enriched = FraudEvaluationRequest.model_validate_json(saved[0])
@@ -96,6 +102,7 @@ class EventTimeFeatureMixin:
                 contextual = self._legacy_click_context(cursor, request, observed_before)
                 history = self._history_features(cursor, contextual, observed_before)
 
+                # Bộ cung cấp này trả đúng lịch sử đã lọc theo mốc nhận ban đầu.
                 class FrozenProvider:
                     def load_behavior_features(self, _):
                         return history
@@ -108,7 +115,7 @@ class EventTimeFeatureMixin:
                     values (%s, %s, %s, %s, %s, %s)""",
                     (event_id, SEMANTICS_VERSION, request.occurred_at, observed_before, payload,
                      hashlib.sha256(payload.encode()).hexdigest()))
-        # The transaction is committed before a value can enter Redis.
+        # Chỉ ghi giá trị vào Redis sau khi giao dịch đã commit.
         if cache:
             try:
                 cache.put(event_id, enriched)
@@ -123,8 +130,8 @@ class EventTimeFeatureMixin:
             row = cursor.fetchone()
             if row and row[0] is not None:
                 return row[0]
-            # Upgrade compatibility: old completed evaluations predate frozen inputs.
-            # Preserve their recorded decision instead of rescoring on newer history.
+            # Tương thích khi nâng cấp từ phiên bản mà các kết quả đã hoàn tất chưa có đầu vào cố định.
+            # Giữ quyết định đã ghi thay vì chấm điểm lại trên dữ liệu lịch sử mới hơn.
             cursor.execute("""select object_type, object_id, decision, risk_score, matched_rules_json,
                 reason_codes_json, rule_score, model_score, rule_version, model_version,
                 feature_schema_version, evaluated_at, correlation_id, decision_action,

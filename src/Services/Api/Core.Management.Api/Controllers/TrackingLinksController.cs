@@ -18,6 +18,7 @@ public sealed class TrackingLinksController
 {
     private readonly ITrackingBusiness _trackingBusiness;
 
+    // Xóa mềm liên kết tiếp thị theo phiên bản được gửi.
     [HttpDelete("{id}")]
     [AuthorizePermission(Permissions.TrackingLinks.Delete)]
     public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken) =>
@@ -29,6 +30,7 @@ public sealed class TrackingLinksController
         _trackingBusiness = trackingBusiness;
     }
 
+    // Tạo liên kết tiếp thị cho chiến dịch.
     [HttpPost]
     [AuthorizePermission(Permissions.TrackingLinks.Create)]
     public override Task<ActionResult<ApiResponse<IdResponse<Guid>>>> CreateAsync(
@@ -38,6 +40,7 @@ public sealed class TrackingLinksController
         return base.CreateAsync(dto, cancellationToken);
     }
 
+    // Cập nhật nguồn, mã phụ hoặc trạng thái liên kết.
     [HttpPut("{id}")]
     [AuthorizePermission(Permissions.TrackingLinks.Update)]
     public override Task<ActionResult<ApiResponse<object?>>> UpdateAsync(
@@ -48,9 +51,9 @@ public sealed class TrackingLinksController
         return base.UpdateAsync(id, dto, cancellationToken);
     }
 
+    // Tắt link kèm phiên bản để thao tác từ danh sách cũ không ghi đè trạng thái vừa sửa.
     [HttpPost("{id}/disable")]
     [AuthorizePermission(Permissions.TrackingLinks.Disable)]
-    // Tắt link kèm phiên bản để thao tác từ danh sách cũ không ghi đè trạng thái vừa sửa.
     public async Task<ActionResult<ApiResponse<object?>>> DisableAsync(
         [FromRoute] Guid id,
         [FromBody] VersionedRequest request,

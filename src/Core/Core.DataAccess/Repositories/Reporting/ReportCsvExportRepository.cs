@@ -34,26 +34,28 @@ public sealed class ReportExportJob
     public DateTime? ExpiresAt { get; set; }
 }
 
-// A future RetryAt keeps the Kafka record uncommitted and its partition paused.
+// Nếu RetryAt còn ở tương lai, giữ bản ghi Kafka chưa xác nhận offset và tạm dừng phân vùng.
 public sealed record ReportExportClaim(ReportExportJob? Job = null, DateTime? RetryAt = null);
 
 public sealed class ReportCsvExportRepository(IDbExecutor db, IUnitOfWorkFactory transactions, IOutboxMessageRepository outbox)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const string Select = "select t.*,e.owner_role,e.as_of,e.run_id,e.delivery_sequence,e.lease_token,e.lease_until,e.next_attempt_at,e.object_key,e.content_type,e.size_bytes,e.expires_at,now() as db_now from async_tasks t join report_exports e on e.task_id=t.id";
+    // Đọc tác vụ xuất báo cáo cùng tiến độ và metadata tệp.
     public Task<ReportExportJob?> GetAsync(Guid id, CancellationToken ct = default) => db.QuerySingleAsync<ReportExportJob>(Select.Replace("join report_exports", "left join report_exports") + " where t.id=@id and not t.is_deleted", new { id }, cancellationToken: ct);
 
+    // Lưu vai trò chủ sở hữu và mốc thời gian của tác vụ xuất.
     public Task AddMetadataAsync(Guid id, string role, DateTime asOf, IDbTransaction tx, CancellationToken ct) =>
         db.ExecuteCommandAsync("insert into report_exports(task_id,owner_role,as_of,run_id) values(@id,@role,@asOf,@id)", new { id, role, asOf }, tx, ct);
 
-    // Direct processing helper. Kafka must use the identity from its actual record.
+    // Hàm hỗ trợ xử lý trực tiếp. Khi chạy qua Kafka, lấy định danh từ bản ghi Kafka thực tế.
     public async Task<ReportExportJob?> ClaimAsync(Guid id, CancellationToken ct = default)
     {
         var current = await GetAsync(id, ct);
         return current is null ? null : (await ClaimDeliveryAsync(new(id, current.RunId, current.DeliverySequence), ct)).Job;
     }
 
-    // Kiểm run, sequence và lease theo giờ DB để message cũ không nhận tác vụ mới.
+    // Kiểm tra mã lượt chạy, số thứ tự giao nhận và hạn xử lý theo giờ cơ sở dữ liệu.
     public async Task<ReportExportClaim> ClaimDeliveryAsync(ReportExportDeliveryEvent delivery, CancellationToken ct = default)
     {
         await using var tx = await transactions.BeginAsync(cancellationToken: ct);

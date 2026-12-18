@@ -1,4 +1,4 @@
-# Apply only after certificate/s2s-ip-production is Ready.
+# Chỉ áp dụng sau khi certificate/s2s-ip-production ở trạng thái Ready.
 apiVersion: traefik.io/v1alpha1
 kind: TLSStore
 metadata:
@@ -44,7 +44,7 @@ spec:
   routes:
     - match: Host(`103.77.208.178`)
       kind: Rule
-      # Let cert-manager's more specific ACME challenge Ingress win.
+      # Ưu tiên Ingress xử lý thử thách ACME có quy tắc cụ thể hơn do cert-manager tạo.
       priority: 1
       middlewares:
         - name: s2s-https-redirect

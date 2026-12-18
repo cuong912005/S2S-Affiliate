@@ -119,6 +119,7 @@ def train(config_path: Path) -> Path:
         raise ValueError("Training config has an incompatible feature schema")
     manifest = validate_training_snapshot(dataset_path)
     samples = load_snapshot(dataset_path)
+    # Chia theo thời gian và dành tập riêng cho chọn cấu hình, hiệu chỉnh, chọn ngưỡng và kiểm thử.
     splits = temporal_split(samples)
     x_train, y_train = _xy(splits.train)
     x_validation, y_validation = _xy(splits.validation)
@@ -130,6 +131,7 @@ def train(config_path: Path) -> Path:
     dummy = _pipeline(DummyClassifier(strategy="prior", random_state=seed)).fit(x_train, y_train)
     logistic = _pipeline(LogisticRegression(max_iter=500, class_weight="balanced", random_state=seed)).fit(x_train, y_train)
     validation_reports: list[tuple[float, dict[str, Any], Pipeline]] = []
+    # Chọn tham số HistGradientBoosting bằng Average Precision trên tập validation.
     for candidate in config["hgb_candidates"]:
         estimator = _pipeline(HistGradientBoostingClassifier(**candidate, class_weight="balanced", early_stopping=False, random_state=seed))
         estimator.fit(x_train, y_train)
@@ -142,6 +144,7 @@ def train(config_path: Path) -> Path:
     y_refit = np.concatenate([y_train, y_validation])
     best = _pipeline(HistGradientBoostingClassifier(**best_parameters, class_weight="balanced", early_stopping=False, random_state=seed))
     best.fit(x_refit, y_refit)
+    # Sau khi fit lại, dùng tập calibration cho xác suất và tập threshold để chọn ngưỡng.
     calibrated = _calibrate_prefit(best, x_calibration, y_calibration)
     threshold_probability = calibrated.predict_proba(x_threshold)[:, 1]
     review_threshold = _select_threshold(y_threshold, threshold_probability, float(config["review_recall_target"]))

@@ -49,7 +49,7 @@ def main():
                 raise RuntimeError("Cannot load login CAPTCHA")
             return json.loads(body)["data"]
         captcha = captcha_fields(fetch_captcha)
-        # This account belongs to the explicit local demo seed, never production.
+        # Tài khoản này chỉ thuộc bộ dữ liệu mẫu dùng cục bộ.
         status, login = http("http://127.0.0.1:18000/management/api/v1/auth/login", {
             "email": os.getenv("STAGING_SMOKE_EMAIL", "admin@example.com"),
             "password": os.getenv("STAGING_SMOKE_PASSWORD", "123456"),

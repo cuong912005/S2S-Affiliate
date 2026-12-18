@@ -27,7 +27,7 @@ const errorLabels: Record<string, string> = {
 // Ưu tiên mã lỗi ổn định để thông báo vẫn nhất quán khi nội dung lỗi server thay đổi.
 export function localizedApiMessage(code: string | null | undefined, message: string | null | undefined, fallback: string) {
   if (code && errorLabels[code]) return errorLabels[code]
-  // Preserve Vietnamese business messages; use the contextual message for untranslated server errors.
+  // Giữ thông báo nghiệp vụ tiếng Việt. Dùng thông báo theo ngữ cảnh nếu lỗi từ máy chủ chưa được dịch.
   if (message && /[À-ỹĐđ]/.test(message)) return message
   return fallback
 }

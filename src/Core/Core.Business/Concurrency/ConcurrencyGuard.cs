@@ -5,8 +5,8 @@ namespace S2S.Core.Business.Concurrency;
 
 public static class ConcurrencyGuard
 {
-    // Older seeded rows may have no database version. Their first edit still
-    // needs an explicit token and receives a real version from the repository.
+    // Các bản ghi mẫu cũ có thể chưa có phiên bản trong cơ sở dữ liệu. Lần sửa đầu tiên vẫn
+    // cần chỉ rõ token phiên bản và sẽ nhận giá trị phiên bản hợp lệ từ repository.
     public static string Encode(byte[]? rowVersion) =>
         rowVersion is null ? "unversioned" : Convert.ToBase64String(rowVersion);
 

@@ -57,7 +57,7 @@ $forwardArgs = @("--kubeconfig", $Kubeconfig, "-n", "s2s-staging", "port-forward
 if ($Background) {
   $logDirectory = Join-Path $repoRoot "artifacts/staging"
   New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
-  # Start-Process joins arguments into a command line; quote the kubeconfig path.
+  # Start-Process ghép các đối số thành một dòng lệnh. Đặt đường dẫn kubeconfig trong dấu ngoặc kép.
   $forwardArgs[1] = '"' + $Kubeconfig + '"'
   $forward = Start-Process -FilePath (Get-Command kubectl).Source -ArgumentList $forwardArgs -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $logDirectory "pgadmin-port-forward.log") `

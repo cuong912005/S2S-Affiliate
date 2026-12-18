@@ -67,7 +67,7 @@ export function LoginPage() {
       navigate(redirectTo, { replace: true })
     } catch (error) {
       message.error(errorMessage(error, 'Đăng nhập thất bại.'))
-      // The server consumes a CAPTCHA on every attempt, including a wrong password.
+      // Máy chủ vô hiệu hóa CAPTCHA sau mỗi lần thử, kể cả khi mật khẩu sai.
       refreshCaptcha()
     } finally {
       setIsSubmitting(false)

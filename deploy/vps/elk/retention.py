@@ -15,7 +15,7 @@ def select_deletions(indices, now_ms):
     total = sum(int(row.get("pri.store.size") or 0) for row in ordered)
     selected = []
     for row in ordered:
-        # Always preserve today's write index, even when it alone exceeds budget.
+        # Luôn giữ chỉ mục đang ghi của ngày hiện tại, kể cả khi riêng nó đã vượt giới hạn dung lượng.
         if row["index"] == "s2s-logs-" + time.strftime("%Y.%m.%d", time.gmtime(now_ms / 1000)):
             continue
         size = int(row.get("pri.store.size") or 0)

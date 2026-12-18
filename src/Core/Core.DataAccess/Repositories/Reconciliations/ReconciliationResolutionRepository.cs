@@ -36,6 +36,7 @@ public sealed class ReconciliationResolutionRepository(IDbExecutor db)
     public Task<ReconciliationResolutionRecord?> AppliedAsync(Guid itemId, IDbTransaction transaction, CancellationToken ct) =>
         db.QuerySingleAsync<ReconciliationResolutionRecord>("select * from reconciliation_resolutions where item_id=@itemId and status='Applied'", new { itemId }, transaction, ct);
 
+    // Lưu quyết định và kết quả xử lý của một dòng đối soát.
     public Task InsertAsync(Guid id, Guid sessionId, Guid itemId, Guid? conversionId, string action, string? expectedVersion,
         string key, string hash, string status, string? errorCode, string resultJson, Guid actorId, DateTime createdAt, IDbTransaction transaction, CancellationToken ct) =>
         db.ExecuteCommandAsync("""
@@ -44,6 +45,7 @@ public sealed class ReconciliationResolutionRepository(IDbExecutor db)
             values(@id,@sessionId,@itemId,@conversionId,@action,@expectedVersion,@key,@hash,@status,@errorCode,@resultJson,@actorId,@createdAt)
             """, new { id, sessionId, itemId, conversionId, action, expectedVersion, key, hash, status, errorCode, resultJson, actorId, createdAt }, transaction, ct);
 
+    // Lấy dữ liệu phân trang các quyết định đã ghi của phiên.
     public async Task<PagedResult<ReconciliationResolutionRecord>> SearchAsync(Guid sessionId, int page, int size, Guid? itemId, string? status, CancellationToken ct)
     {
         const string where = "reconciliation_id=@sessionId and (@itemId is null or item_id=@itemId) and (@status is null or status=@status)";

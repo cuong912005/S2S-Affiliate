@@ -61,8 +61,8 @@ describe('saving an old campaign form', () => {
     const name = within(dialog).getByLabelText('Tên chiến dịch') as HTMLInputElement
     fireEvent.change(name, { target: { value: 'My unsaved changes' } })
 
-    // Another user saves while this form remains open; refreshing the list must
-    // never upgrade the old form's version independently of its contents.
+    // Người khác lưu thay đổi khi biểu mẫu này vẫn đang mở. Việc tải lại danh sách
+    // phải giữ phiên bản cũ đi cùng nội dung hiện có của biểu mẫu.
     await act(async () => {
       client.setQueriesData({ queryKey: ['campaigns'] }, { items: [{ ...campaign, name: 'Saved by another user', rowVersion: 'snapshot-v2' }], pageIndex: 1, pageSize: 10, totalItems: 1, totalPages: 1 })
     })

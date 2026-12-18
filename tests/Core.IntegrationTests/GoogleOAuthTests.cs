@@ -47,8 +47,8 @@ public sealed class GoogleOAuthTests : PartnerApiFixture
                 TokenEndpoint = "https://google-fixture.invalid/token"
             };
             options.Configuration.SigningKeys.Add(_google.Key);
-            // ASP.NET has already initialized the default manager before this
-            // test PostConfigure callback. Replace it as well as Configuration.
+            // ASP.NET đã khởi tạo trình quản lý mặc định trước khi gọi
+            // PostConfigure của kiểm thử này. Hãy thay cả trình quản lý và Configuration.
             options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(options.Configuration);
             options.Backchannel = new HttpClient(_google);
         });
@@ -155,7 +155,7 @@ public sealed class GoogleOAuthTests : PartnerApiFixture
         var revoked = await FlowAsync(Publisher);
         await new UserRepository(Db).RevokeTokensAsync(Publisher);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ExchangeAsync(revoked, Publisher)).StatusCode);
-        // A fresh token with the incremented version is needed to finish a new link.
+        // Phải dùng token mới mang phiên bản đã tăng để hoàn tất liên kết mới.
         using var scope = Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<OAuthRepository>().LinkAsync(Publisher, "google-subject-1", "fixture@example.invalid", default);
         await Db.ExecuteCommandAsync("update users set status = 2 where id = @id", new { id = Publisher });

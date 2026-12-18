@@ -17,10 +17,12 @@ public sealed class NotificationRulesController(
     NotificationRepository repository,
     NotificationRuleCatalog catalog) : ControllerBase
 {
+    // Trả danh mục quy tắc nhận thông báo được hỗ trợ.
     [HttpGet("catalog")]
     public ActionResult<ApiResponse<IReadOnlyList<NotificationRuleCatalogItem>>> GetCatalog() =>
         Ok(ApiResponse<IReadOnlyList<NotificationRuleCatalogItem>>.Ok(catalog.GetAll()));
 
+    // Liệt kê quy tắc nhận thông báo của người dùng.
     [HttpGet]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<NotificationRuleView>>>> GetRulesAsync(CancellationToken cancellationToken)
     {
@@ -43,8 +45,8 @@ public sealed class NotificationRulesController(
         return Ok(ApiResponse<IReadOnlyList<NotificationRuleView>>.Ok(views));
     }
 
+    // Kiểm tra quy tắc nhận thông báo trước khi lưu.
     [HttpPut("{scopeType}/{scopeKey}")]
-    // Kiểm rule theo catalog để người dùng không tắt thông báo bắt buộc hoặc dùng điều kiện không hỗ trợ.
     public async Task<ActionResult<ApiResponse<object?>>> UpsertAsync(
         string scopeType,
         string scopeKey,
@@ -82,6 +84,7 @@ public sealed class NotificationRulesController(
         return Ok(ApiResponse<object?>.Ok(null, "Đã lưu quy tắc thông báo."));
     }
 
+    // Xóa tùy chọn riêng để áp dụng quy tắc còn hiệu lực.
     [HttpDelete("{scopeType}/{scopeKey}")]
     public async Task<ActionResult<ApiResponse<object?>>> DeleteAsync(
         string scopeType,

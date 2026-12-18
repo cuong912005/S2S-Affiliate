@@ -16,6 +16,7 @@ namespace S2S.Core.Management.Api.Controllers;
 [AuthorizePermission(Permissions.Invoices.Read)]
 public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : ControllerBase
 {
+    // Đọc chi tiết hóa đơn được phép xem.
     [HttpGet("{id}")]
     public async Task<ActionResult<ApiResponse<InvoiceView>>> GetByIdAsync(
         [FromRoute] Guid id,
@@ -31,6 +32,7 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
         return Ok(ApiResponse<InvoiceView>.Ok(result));
     }
 
+    // Tìm kiếm và phân trang hóa đơn.
     [HttpPost("search")]
     public async Task<ActionResult<ApiResponse<PagedResult<InvoiceView>>>> SearchAsync(
         [FromBody] QueryFilter filter,
@@ -40,6 +42,7 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
         return Ok(ApiResponse<PagedResult<InvoiceView>>.Ok(result));
     }
 
+    // Đọc các dòng hoa hồng của hóa đơn.
     [HttpGet("{id}/lines")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<InvoiceLineView>>>> GetLinesAsync(
         [FromRoute] Guid id,
@@ -49,6 +52,7 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
         return Ok(ApiResponse<IReadOnlyList<InvoiceLineView>>.Ok(result));
     }
 
+    // Lập hóa đơn cho nhà xuất bản theo kỳ và tiền tệ.
     [HttpPost("generate")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Invoices.Generate)]
@@ -60,6 +64,7 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
         return Ok(ApiResponse<IdResponse<Guid>>.Ok(new IdResponse<Guid>(id), "Tao hoa don thanh cong."));
     }
 
+    // Phát hành hóa đơn nháp đủ điều kiện.
     [HttpPost("{id}/issue")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Invoices.Issue)]
@@ -71,10 +76,10 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
         return Ok(ApiResponse<object?>.Ok(null, "Phat hanh hoa don thanh cong."));
     }
 
+    // Yêu cầu riêng quyền trả tiền vì thao tác này chốt công nợ của các đơn trong hóa đơn.
     [HttpPost("{id}/mark-paid")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Invoices.MarkPaid)]
-    // Yêu cầu riêng quyền trả tiền vì thao tác này chốt công nợ của các đơn trong hóa đơn.
     public async Task<ActionResult<ApiResponse<object?>>> MarkPaidAsync(
         [FromRoute] Guid id,
         [FromBody] MarkInvoicePaidRequest request,
@@ -84,6 +89,7 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
         return Ok(ApiResponse<object?>.Ok(null, "Ghi nhan thanh toan thanh cong."));
     }
 
+    // Hủy hóa đơn và giải phóng các đơn đã giữ chỗ.
     [HttpPost("{id}/cancel")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Invoices.Cancel)]
@@ -95,6 +101,7 @@ public sealed class InvoicesController(IInvoiceBusiness invoiceBusiness) : Contr
         return Ok(ApiResponse<object?>.Ok(null, "Huy hoa don thanh cong."));
     }
 
+    // Trả hóa đơn và các dòng chi tiết dưới dạng JSON.
     [HttpGet("{id}/download")]
     public async Task<ActionResult<ApiResponse<object>>> DownloadAsync(
         [FromRoute] Guid id,

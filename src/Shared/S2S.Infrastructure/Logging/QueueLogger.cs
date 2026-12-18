@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace S2S.Infrastructure.Logging;
 
-/// <summary>Dedicated logger for queue processing telemetry sent to the internal ELK monitor.</summary>
+/// <summary>Logger riêng gửi dữ liệu giám sát xử lý hàng đợi tới ELK nội bộ.</summary>
 public sealed class QueueLogger(ILogService logService) : IQueueLogger
 {
     private const string LoggerName = "internalMonitor";

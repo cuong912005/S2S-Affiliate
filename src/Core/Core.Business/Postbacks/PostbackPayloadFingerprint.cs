@@ -41,8 +41,8 @@ internal static class PostbackPayloadFingerprint
                 currency = Clean(item.Currency)?.ToUpperInvariant() ?? currency
             }).ToArray()
         };
-        // Transport timestamps/signatures/correlation and arbitrary metadata are
-        // excluded: refreshing a signature must not change an order's identity.
+        // Bỏ qua dấu thời gian truyền tải, chữ ký, mã tương quan và siêu dữ liệu tùy ý
+        // để việc tạo lại chữ ký không thay đổi định danh của đơn hàng.
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(canonical)))).ToLowerInvariant();
     }
 

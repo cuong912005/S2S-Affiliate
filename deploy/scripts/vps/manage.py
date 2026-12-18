@@ -104,7 +104,7 @@ def root_password(kind="root"):
     path = PRIVATE / (kind + "-credential.xml")
     if not path.exists():
         raise RuntimeError("Encrypted credential has not been entered")
-    # Decode DPAPI directly, avoiding any console/codepage conversion of passwords.
+    # Giải mã DPAPI trực tiếp để mật khẩu không bị chuyển đổi qua bảng mã của thiết bị đầu cuối.
     document = ET.parse(path)
     field = document.find(".//{http://schemas.microsoft.com/powershell/2004/04}SS[@N='Password']")
     if field is None or not field.text:
@@ -140,7 +140,7 @@ def connect(port=22, *, interactive=False, force_key=False):
 
     class PinFirstHostKey(paramiko.MissingHostKeyPolicy):
         def missing_host_key(self, ssh, hostname, key):
-            # TOFU for this user-specified IP only. Subsequent changes are refused.
+            # Chỉ tin cậy ở lần kết nối đầu tiên (TOFU) với địa chỉ IP do người dùng chỉ định. Từ chối các thay đổi về sau.
             if hostname not in {HOST, f"[{HOST}]:{port}"}:
                 raise RuntimeError("Unexpected SSH host")
             ssh.get_host_keys().add(hostname, key.get_name(), key)
@@ -275,7 +275,7 @@ def inspect_ci_log(run_id):
                             allow_redirects=False, timeout=45)
     if response.status_code != 302:
         raise RuntimeError(f"GitHub log download HTTP {response.status_code}")
-    # Do not forward GitHub Authorization to the signed external download URL.
+    # Bỏ tiêu đề Authorization của GitHub khi gọi URL tải xuống có chữ ký trên máy chủ bên ngoài.
     response = requests.get(response.headers["Location"], timeout=90)
     response.raise_for_status()
     archive = zipfile.ZipFile(io.BytesIO(response.content))
@@ -507,7 +507,7 @@ def bootstrap_verifier(client):
     status, _, _ = remote(client, "visudo -cf /etc/sudoers.d/s2s-verify >/dev/null && touch /opt/s2s/bootstrap/verifier-managed")
     if status:
         raise RuntimeError("Restricted CI command validation failed")
-    # Verify forced-command authentication before publishing the private key to Actions.
+    # Xác minh cơ chế xác thực bằng lệnh SSH bắt buộc trước khi đưa khóa riêng lên GitHub Actions.
     import paramiko
     verifier = paramiko.SSHClient()
     verifier.load_host_keys(str(PRIVATE / "known_hosts"))
@@ -858,7 +858,7 @@ def main():
             command = args.command or "bash -se"
             data = args.file.read_bytes() if args.file else None
             status, out, err = remote(client, command, data=data, timeout=args.timeout)
-            # Suppress all output by default; even errors may contain secrets.
+            # Mặc định tắt toàn bộ đầu ra vì cả thông báo lỗi cũng có thể chứa thông tin bí mật.
             if args.public_output:
                 print(out, end="")
                 if err:
@@ -874,6 +874,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        # Exception messages from libraries are not safe to print with credentials.
+        # Thông báo ngoại lệ của thư viện có thể làm lộ thông tin xác thực khi được in ra.
         print(json.dumps({"error_type": type(error).__name__, "detail": "Operation failed; secret-bearing output suppressed"}))
         raise SystemExit(1) from None

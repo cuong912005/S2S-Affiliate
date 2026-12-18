@@ -27,7 +27,7 @@ def domain_adapt(policy, rows, seed, steps=16):
     trace = []
     for step in range(steps):
         row = rows[int(rng.integers(len(rows)))]
-        # No target label or other partition enters unsupervised domain text.
+        # Văn bản miền dùng trong học không giám sát không chứa nhãn đích hay dữ liệu từ tập khác.
         text = serialize_row(row).split('\nLabel:')[0]
         tokens = policy.tokenizer(text, return_tensors='pt').to(policy.device)
         loss = policy.model(**tokens, labels=tokens['input_ids'], use_cache=False).loss

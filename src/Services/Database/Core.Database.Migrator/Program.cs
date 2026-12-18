@@ -42,7 +42,7 @@ if (files.Length == 0)
 }
 
 Console.WriteLine($"Found {files.Length} migration(s) in {migrationsPath}.");
-// Mỗi migration được kiểm checksum và ghi lịch sử để không chạy lại phiên bản đã áp dụng.
+// Kiểm tra checksum và ghi lịch sử để tránh chạy lại migration đã áp dụng.
 foreach (var file in files)
 {
     var version = Path.GetFileNameWithoutExtension(file);

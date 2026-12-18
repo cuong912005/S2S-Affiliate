@@ -16,6 +16,7 @@ public sealed class IntegrationSandboxRepository(IDbExecutor db) : IIntegrationS
         db.QuerySingleAsync<IntegrationSessionEntity>("select * from integration_test_sessions where campaign_id=@campaignId and created_by=@actorId and idempotency_key=@key",
             new { campaignId, actorId, key }, transaction, ct);
 
+    // Chèn phiên sandbox và cấu hình thời hạn của phiên.
     public async Task InsertSessionAsync(IntegrationSessionEntity session, IDbTransaction transaction, CancellationToken ct) =>
         await db.ExecuteCommandAsync("""
             insert into integration_test_sessions(id,campaign_id,idempotency_key,api_key_hash,secret,expires_at,revoked,
@@ -26,6 +27,7 @@ public sealed class IntegrationSandboxRepository(IDbExecutor db) : IIntegrationS
     public Task<IntegrationSessionEntity?> GetSessionAsync(Guid id, IDbTransaction? transaction, CancellationToken ct) =>
         db.QuerySingleAsync<IntegrationSessionEntity>("select * from integration_test_sessions where id=@id" + (transaction is null ? "" : " for update"), new { id }, transaction, ct);
 
+    // Đọc các phiên sandbox theo chiến dịch.
     public Task<IReadOnlyList<IntegrationSessionEntity>> ListSessionsAsync(Guid campaignId, CancellationToken ct) =>
         db.QueryAsync<IntegrationSessionEntity>("select * from integration_test_sessions where campaign_id=@campaignId order by created_at desc limit 100", new { campaignId }, cancellationToken: ct);
 
@@ -33,6 +35,7 @@ public sealed class IntegrationSandboxRepository(IDbExecutor db) : IIntegrationS
     public async Task RevokeAsync(Guid id, IDbTransaction transaction, CancellationToken ct) =>
         await db.ExecuteCommandAsync("update integration_test_sessions set revoked=true,secret='' where id=@id", new { id }, transaction, ct);
 
+    // Chèn lượt nhấp vào dữ liệu riêng của phiên sandbox.
     public Task<SandboxClickView> CreateClickAsync(Guid sessionId, string key, IDbTransaction transaction, CancellationToken ct) =>
         db.QuerySingleAsync<SandboxClickView>("""
             insert into sandbox_clicks(id,session_id,click_code,idempotency_key,clicked_at)
@@ -47,6 +50,7 @@ public sealed class IntegrationSandboxRepository(IDbExecutor db) : IIntegrationS
     public Task<SandboxOrderRow?> FindOrderAsync(Guid sessionId, string orderId, IDbTransaction transaction, CancellationToken ct) =>
         db.QuerySingleAsync<SandboxOrderRow>("select id,payload_hash,commission_amount,currency from sandbox_orders where session_id=@sessionId and order_id=@orderId", new { sessionId, orderId }, transaction, ct);
 
+    // Chèn đơn thử và fingerprint vào bảng đơn sandbox.
     public async Task InsertOrderAsync(Guid id, Guid sessionId, Guid clickId, string orderId, string payloadHash, decimal amount, decimal commission,
         string currency, IDbTransaction transaction, CancellationToken ct) =>
         await db.ExecuteCommandAsync("""
@@ -54,12 +58,14 @@ public sealed class IntegrationSandboxRepository(IDbExecutor db) : IIntegrationS
             values(@id,@sessionId,@clickId,@orderId,@payloadHash,@amount,@commission,@currency,@now)
             """, new { id, sessionId, clickId, orderId, payloadHash, amount, commission, currency, now = DateTime.UtcNow }, transaction, ct);
 
+    // Ghi kết quả tiếp nhận postback vào bảng nhật ký tích hợp.
     public async Task AddAttemptAsync(PostbackAttemptView attempt, IDbTransaction? transaction, CancellationToken ct) =>
         await db.ExecuteCommandAsync("""
             insert into postback_attempts(id,campaign_id,session_id,environment,code,accepted,correlation_id,order_reference,duration_ms,occurred_at)
             values(@Id,@CampaignId,@SessionId,@Environment,@Code,@Accepted,@CorrelationId,@OrderReference,@DurationMs,@OccurredAt)
             """, attempt, transaction, ct);
 
+    // Tra nhật ký postback theo chiến dịch, thời gian và bộ lọc.
     public async Task<IntegrationPage<PostbackAttemptView>> SearchAttemptsAsync(Guid campaignId, PostbackAttemptSearch search, CancellationToken ct)
     {
         const string where = """

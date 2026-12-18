@@ -17,12 +17,13 @@ namespace S2S.Core.Management.Api.Controllers;
 [AuthorizePermission(Permissions.AuditLogs.Read)]
 public sealed class AuditLogsController(IAuditSearchBusiness business) : ControllerBase
 {
+    // Tìm kiếm và phân trang nhật ký kiểm toán.
     [HttpPost("search")]
     public async Task<ActionResult<ApiResponse<PagedResult<AuditLogView>>>> SearchAsync([FromBody] QueryFilter filter, CancellationToken cancellationToken) =>
         Ok(ApiResponse<PagedResult<AuditLogView>>.Ok(await business.SearchAsync(filter, cancellationToken)));
 
-    [HttpGet("{id:guid}")]
     // Chi tiết audit đi qua lớp lọc payload để dữ liệu nội bộ không được công khai nguyên dạng.
+    [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<AuditLogDetailView>>> GetAsync(Guid id, CancellationToken cancellationToken) =>
         Ok(ApiResponse<AuditLogDetailView>.Ok(await business.GetAsync(id, cancellationToken)));
 }

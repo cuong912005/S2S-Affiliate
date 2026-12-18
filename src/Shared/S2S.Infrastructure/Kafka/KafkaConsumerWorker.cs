@@ -62,8 +62,8 @@ public abstract class KafkaConsumerWorker<TEvent>(
                 logger.LogError(ex, "Cannot process Kafka topics {Topics}.", string.Join(",", Topics));
                 if (ReplayFailedRecords && result is not null)
                 {
-                    // An infrastructure failure must not be skipped by a later
-                    // successful record committing a higher partition offset.
+                    // Khi hạ tầng gặp lỗi, giữ lại bản ghi bị lỗi để bản ghi thành công về sau
+                    // không thể bỏ qua nó bằng cách commit offset cao hơn trong cùng phân vùng.
                     consumer.Seek(result.TopicPartitionOffset);
                     try { await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken); }
                     catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

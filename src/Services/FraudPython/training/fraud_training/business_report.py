@@ -1,4 +1,4 @@
-"""Offline review-budget and probability-quality reports; no review service calls."""
+"""Tính chỉ số xếp hạng theo số hồ sơ được xem và đo chất lượng xác suất."""
 
 import csv
 import json
@@ -27,11 +27,12 @@ def _inputs(samples: Sequence[TrainingSample], probability: Sequence[float]) -> 
 
 
 def _ranking(samples: Sequence[TrainingSample], probability: np.ndarray) -> list[int]:
-    # Never inspect labels to break ties, including at the review-budget boundary.
+    # Xếp điểm giảm dần. Nếu bằng điểm, xếp theo mã mẫu tăng dần.
     return sorted(range(len(samples)), key=lambda index: (-probability[index], samples[index].sample_id))
 
 
 def _decision_metrics(labels: np.ndarray, selected: np.ndarray) -> dict[str, Any]:
+    # TP là mẫu gian lận được chọn xem, FN là mẫu gian lận ngoài danh sách.
     tp = int(((labels == 1) & selected).sum())
     fp = int(((labels == 0) & selected).sum())
     fn = int(((labels == 1) & ~selected).sum())
@@ -56,6 +57,7 @@ def review_budget_metrics(
     for budget in budgets:
         if not math.isfinite(budget) or not 0 < budget <= 1:
             raise ValueError("Review budgets must be within (0, 1]")
+        # Làm tròn số hồ sơ cần xem lên. Ví dụ 10% của 191 mẫu thành 20.
         k = math.ceil(budget * len(samples))
         selected = np.zeros(len(samples), dtype=bool)
         selected[ordered[:k]] = True
@@ -219,7 +221,7 @@ def _plot_reliability(output: Path, report: dict[str, Any]) -> list[Path]:
         (0.04, "afterCalibration", "After sigmoid calibration", "#2563eb"),
     ):
         bins = report[name]["probabilityQuality"]["bins"]
-        # NaN preserves gaps for empty bins instead of inventing observations.
+        # Dùng NaN để biểu thị khoảng trống ở các nhóm rỗng, tránh tạo dữ liệu quan sát giả.
         curve.plot([row["meanProbability"] if row["sampleCount"] else np.nan for row in bins],
                    [row["observedFraudRate"] if row["sampleCount"] else np.nan for row in bins],
                    "o-", color=color, label=label)

@@ -22,6 +22,7 @@ public sealed class ReportCsvExportBusiness(ReportCsvExportRepository exports, I
     IOutboxMessageRepository outbox, IUnitOfWorkFactory transactions, IUserContext actor, IObjectStorage storage)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    // Kiểm tra bộ lọc và quyền xuất rồi tạo tác vụ cùng sự kiện.
     public async Task<ExportTaskView> CreateAsync(ExportReportRequest request, CancellationToken ct)
     {
         var scoped = ReportExportPolicy.ValidateAndScope(request, actor);
@@ -53,6 +54,7 @@ public sealed class ReportCsvExportBusiness(ReportCsvExportRepository exports, I
         return job;
     }
 
+    // Lấy trạng thái tác vụ và thông tin tải tệp còn hiệu lực.
     public async Task<ExportTaskView?> GetAsync(Guid id, CancellationToken ct)
     {
         var job = await GetOwnedAsync(id, ct);
@@ -63,7 +65,7 @@ public sealed class ReportCsvExportBusiness(ReportCsvExportRepository exports, I
             job.ProgressPercent, job.Attempt, job.AsOf, job.ExpiresAt, job.SizeBytes, canDownload, JobFormat(job));
     }
 
-    // Kiểm lại chủ sở hữu, trạng thái và hạn tệp tại thời điểm tải vì quyền truy cập có thể đã đổi.
+    // Kiểm tra lại chủ sở hữu, trạng thái và hạn tệp tại thời điểm tải vì quyền truy cập có thể đã đổi.
     public async Task<ReportExportDownload> DownloadAsync(Guid id, CancellationToken ct)
     {
         var job = await GetOwnedAsync(id, ct) ?? throw DomainException.NotFound("export_task_not_found", "Khong tim thay tac vu.");
@@ -79,13 +81,13 @@ public sealed class ReportCsvExportBusiness(ReportCsvExportRepository exports, I
     private static string JobFormat(ReportExportJob job) =>
         TabularExport.NormalizeFormat(JsonSerializer.Deserialize<ExportReportRequest>(job.PayloadJson ?? "{}", Json)?.Format ?? "csv");
 
-    // Chỉ khởi động lại lượt thất bại sau khi kiểm quyền của người sở hữu tác vụ.
+    // Chạy lại tác vụ xuất bị lỗi sau khi kiểm tra quyền của người yêu cầu.
     public async Task<ExportTaskView> RetryAsync(Guid id, CancellationToken ct)
     {
         await GetOwnedAsync(id, ct);
         if (await exports.RetryAsync(id, actor.UserId!.Value, ct) == 0)
             throw DomainException.Conflict("export_retry_unavailable", "Chi thu lai tac vu that bai.");
-        // Reset and its new-run Kafka delivery are persisted atomically in RetryAsync.
+        // RetryAsync lưu thao tác đặt lại và yêu cầu Kafka cho lần chạy mới trong cùng một giao dịch.
         return (await GetAsync(id, ct))!;
     }
 }

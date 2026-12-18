@@ -24,6 +24,7 @@ public sealed class GoogleOAuthFlow(IDataProtectionProvider protection, IOptions
         return QueryHelpers.AddQueryString(Options.PublicBaseUrl.TrimEnd('/') + "/api/v1/auth/oauth/google/start", "request", request);
     }
 
+    // Đọc và kiểm tra yêu cầu OAuth đã được bảo vệ.
     public GoogleOAuthState Read(string request)
     {
         if (string.IsNullOrEmpty(request) || request.Length > 8192) throw new FormatException("Invalid OAuth request.");

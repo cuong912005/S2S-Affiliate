@@ -42,7 +42,7 @@ def test_ties_use_id_not_label_or_input_order() -> None:
     reversed_result = review_budget_metrics(list(reversed(samples)), [0.5] * 3, [1 / 3])[0]
 
     assert first == reversed_result
-    assert first["precision"] == 0  # "a" is selected even though it is normal.
+    assert first["precision"] == 0  # Chọn "a" dù giá trị này nằm trong nhóm bình thường.
     assert first["tieCountAtCutoff"] == 3
     assert first["tieCrossesBoundary"] is True
 

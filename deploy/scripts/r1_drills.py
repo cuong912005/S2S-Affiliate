@@ -13,7 +13,7 @@ def cdc(method, action):
     return kube('-n',NS,'exec','-i','deployment/fraud-worker','--','python','-',data=code).stdout.strip()
 
 def drills(test):
-    # Freeze the broker process without deleting its ephemeral local data.
+    # Tạm dừng tiến trình broker và giữ dữ liệu cục bộ tạm thời của nó.
     try:
         kube('-n',NS,'exec','deployment/kafka','--','sh','-c','kill -STOP 1')
         broker_conversion=test.postback('broker-outage')
@@ -50,7 +50,7 @@ def drills(test):
     assert test.download(test.csv_task)==test.csv_bytes
     assert sql('s2s_core',f"select count(*) from outbox_messages where topic='conversion.paid' and message_key='{test.paid_conversion}';")=='1'
     test.checks['workerRestartKeepsOutputAndSinglePaymentEvent']=True
-    # Read the same private object through two distinct API Pods.
+    # Đọc cùng một đối tượng riêng tư qua hai Pod API khác nhau.
     pods=json.loads(kube('-n',NS,'get','pods','-l','app=core-dashboard-api','-o','json').stdout)['items']
     ready=[p['metadata']['name'] for p in pods if p['status'].get('phase')=='Running' and all(c.get('ready') for c in p['status'].get('containerStatuses',[]))]
     assert len(ready)>=2
@@ -65,14 +65,14 @@ def drills(test):
         assert response.content==test.csv_bytes
         process.terminate()
     test.checks['twoReplicasServeSamePrivateWorkerObject']=True
-    # Revoke a disposable actor's token via the real Admin API.
+    # Thu hồi token của tài khoản thử nghiệm dùng một lần qua API Admin thực tế.
     revoked=test.user('revoked',3)
     actor=test.call('GET',f'/management/api/v1/users/{revoked}')
     test.call('POST',f'/management/api/v1/users/{revoked}/lock',{'rowVersion':actor['rowVersion']})
     test.call('GET','/management/api/v1/profile',actor='revoked',expected=(401,))
     test.checks['revokedTokenRejectedAfterAdminLock']=True
-    # Inject an unavailable frontend image; Argo must restore its pinned desired
-    # image while the prior Ready Pod continues to serve the application.
+    # Cố ý dùng một ảnh frontend không khả dụng. Argo phải khôi phục ảnh đã ghim
+    # trong khi Pod cũ ở trạng thái Ready vẫn phục vụ ứng dụng.
     deployment=json.loads(kube('-n',NS,'get','deployment','frontend','-o','json').stdout)
     image=deployment['spec']['template']['spec']['containers'][0]['image']
     name=deployment['spec']['template']['spec']['containers'][0]['name']
@@ -81,7 +81,7 @@ def drills(test):
         test.wait(lambda:json.loads(kube('-n',NS,'get','deployment','frontend','-o','json').stdout),lambda d:d['spec']['template']['spec']['containers'][0]['image']==image,'Argo desired image self-heal',seconds=150)
         kube('-n',NS,'rollout','status','deployment/frontend','--timeout=120s',timeout=140)
     finally:
-        # Preserve the exact known-good image even if GitOps is unreachable.
+        # Giữ đúng ảnh từng chạy tốt, kể cả khi không truy cập được GitOps.
         current=json.loads(kube('-n',NS,'get','deployment','frontend','-o','json').stdout)
         if current['spec']['template']['spec']['containers'][0]['image']!=image:
             kube('-n',NS,'set','image','deployment/frontend',name+'='+image)

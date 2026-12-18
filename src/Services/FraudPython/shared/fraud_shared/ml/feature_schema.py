@@ -47,9 +47,11 @@ def build_model_features(request: FraudEvaluationRequest) -> dict[str, float | s
         raise ValueError("The conversion model cannot score click events")
     metadata = request.metadata or {}
     online = request.features
+    # Biểu diễn giờ bằng hai tọa độ trên vòng tròn 24 giờ để hai mốc sát nửa đêm nằm gần nhau.
     hour = request.occurred_at.hour + request.occurred_at.minute / 60
     result: dict[str, float | str] = {
         "order_amount_log": log1p(max(0.0, request.order_amount or 0.0)),
+        # Giá trị -1 đại diện cho thời điểm thiếu hoặc sai thứ tự. 0 là khoảng cách hợp lệ.
         "click_to_conversion_seconds": _number(online.get("click_to_conversion_seconds"), -1),
         "has_attributed_click": float(_number(online.get("click_to_conversion_seconds"), -1) >= 0),
         "duplicate_order_count_30d": _number(online.get("duplicate_order_count_30d"), 0),

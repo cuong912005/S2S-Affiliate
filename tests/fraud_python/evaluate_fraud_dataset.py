@@ -15,8 +15,8 @@ from uuid import NAMESPACE_URL, uuid5
 import httpx
 
 
-# This benchmark is the deterministic rule-only baseline, independent of the
-# caller's shell environment. A separate labelled run is required for an LLM.
+# Phép đo chuẩn này là đường cơ sở xác định chỉ dùng quy tắc, độc lập với
+# môi trường shell của bên gọi. LLM cần một lần chạy có nhãn riêng.
 os.environ.setdefault("LLM_ENABLED", "false")
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]

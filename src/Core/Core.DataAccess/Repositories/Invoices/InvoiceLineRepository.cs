@@ -28,6 +28,7 @@ public sealed class InvoiceLineRepository : BaseRepository<InvoiceLineEntity, Gu
         return _dbExecutor.QueryAsync<InvoiceLineEntity>(sql, new { invoiceId }, cancellationToken: cancellationToken);
     }
 
+    // Chèn các dòng giữ chỗ cho các đơn trong hóa đơn.
     public async Task InsertManyAsync(IReadOnlyList<InvoiceLineEntity> lines, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         foreach (var line in lines)

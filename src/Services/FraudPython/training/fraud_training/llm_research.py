@@ -26,13 +26,13 @@ def f1_threshold(labels, scores):
     labels, scores = np.asarray(labels), np.asarray(scores, dtype=float)
     if len(labels) != len(scores) or len(set(labels)) != 2 or not np.isfinite(scores).all():
         raise ValueError('F1 selection needs finite scores and both classes')
-    # Sorting once avoids quadratic scanning of large temporal validation sets.
+    # Sắp xếp một lần để tránh quét với độ phức tạp bậc hai trên các tập xác thực theo thời gian lớn.
     order = np.argsort(-scores, kind='stable')
     ordered = scores[order]
     ends = np.r_[np.flatnonzero(ordered[:-1] != ordered[1:]), len(order)-1]
     tp = np.cumsum(labels[order])[ends]
     f1 = 2*tp/(ends+1+labels.sum())
-    best = int(np.argmax(f1))  # ties prefer higher threshold / fewer reviews
+    best = int(np.argmax(f1))  # Khi bằng điểm, ưu tiên ngưỡng cao hơn để giảm số lượt rà soát
     return float(ordered[ends[best]])
 
 
@@ -140,7 +140,7 @@ def search_agent(train, labels, development, development_labels, config, seed, c
                             'telemetry': telemetry})
         except ValueError:
             history.append({'round': iteration, 'status': 'invalid_plan', 'telemetry': telemetry})
-    # Equal number of candidate evaluations; same starting baseline and validation access.
+    # Dùng cùng số lượt đánh giá ứng viên, cùng đường cơ sở ban đầu và cùng quyền truy cập tập xác thực.
     rng = np.random.default_rng(seed)
     control, control_f1, control_history = base, feedback(development, development_labels, baseline_scores)['f1'], []
     for iteration in range(config['agent_rounds']):
@@ -230,7 +230,7 @@ def reflection_search(train, labels, scores, verification, verification_labels, 
 
 
 def rule_control(train, labels, scores, verification, verification_labels, verification_scores, rounds=3):
-    # A non-LLM control gets the same proposal count, using training precision/support only.
+    # Phương án đối chứng không dùng LLM nhận cùng số đề xuất và chỉ dùng độ chuẩn xác (precision) cùng số mẫu hỗ trợ trên tập huấn luyện.
     proposals = []
     for key, value in train[0].items():
         if isinstance(value, (float, int)):
@@ -345,7 +345,7 @@ def run_agents(config, client):
                 baseline_query = predict(train, y, query, config, seed)[0]
                 agent, control, history = search_agent(train, y, development, dy, config, seed, client,
                                                        f'{protocol}/{fold.number}')
-                # Reflection proposals use fitting OOF errors, not in-sample training errors.
+                # Đề xuất sau khi rà soát lỗi dựa trên lỗi ngoài phần chia (OOF) của tập huấn luyện, tách khỏi lỗi trên mẫu đã dùng để khớp mô hình.
                 oof = np.full(len(train), np.nan)
                 for inner, (left, right) in enumerate(fold.inner):
                     oof[right] = predict([train[i] for i in left], y[left], [train[i] for i in right], config, seed+inner)[0]

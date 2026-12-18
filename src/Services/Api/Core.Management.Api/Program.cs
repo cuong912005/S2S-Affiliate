@@ -60,11 +60,12 @@ if (app.Environment.IsDevelopment())
 
 app.UseS2SInfrastructure();
 app.UseCors();
-// Danh tính phải được kiểm trước policy quyền và các giới hạn theo người dùng.
+// Xác thực danh tính trước khi kiểm tra quyền và áp dụng giới hạn theo người dùng.
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+// Trả trạng thái hoạt động của Management API.
 app.MapHealthChecks("/api/v1/system/health");
 
 app.Run();

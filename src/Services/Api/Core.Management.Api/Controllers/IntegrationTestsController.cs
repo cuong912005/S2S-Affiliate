@@ -15,6 +15,7 @@ namespace S2S.Core.Management.Api.Controllers;
 [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
 public sealed class IntegrationTestsController(IIntegrationSandboxBusiness business) : ControllerBase
 {
+    // Tạo phiên sandbox tích hợp cho chiến dịch.
     [HttpPost("campaigns/{campaignId:guid}/integration-tests")]
     [AuthorizePermission(Permissions.Integrations.Run)]
     public async Task<ActionResult<ApiResponse<IntegrationSessionCreated>>> CreateSession(Guid campaignId, CreateIntegrationSessionRequest request, CancellationToken ct)
@@ -23,6 +24,7 @@ public sealed class IntegrationTestsController(IIntegrationSandboxBusiness busin
         return Ok(ApiResponse<IntegrationSessionCreated>.Ok(await business.CreateSessionAsync(campaignId, request, ct)));
     }
 
+    // Liệt kê các phiên sandbox của chiến dịch.
     [HttpGet("campaigns/{campaignId:guid}/integration-tests")]
     [AuthorizePermission(Permissions.Integrations.Run)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<IntegrationSessionView>>>> Sessions(Guid campaignId, CancellationToken ct)
@@ -31,6 +33,7 @@ public sealed class IntegrationTestsController(IIntegrationSandboxBusiness busin
         return Ok(ApiResponse<IReadOnlyList<IntegrationSessionView>>.Ok(await business.ListSessionsAsync(campaignId, ct)));
     }
 
+    // Thu hồi phiên sandbox đang được dùng.
     [HttpPost("integration-tests/{id:guid}/revoke")]
     [AuthorizePermission(Permissions.Integrations.Run)]
     public async Task<ActionResult<ApiResponse<object?>>> Revoke(Guid id, CancellationToken ct)
@@ -39,6 +42,7 @@ public sealed class IntegrationTestsController(IIntegrationSandboxBusiness busin
         return Ok(ApiResponse<object?>.Ok(null));
     }
 
+    // Tạo lượt nhấp trong phiên sandbox.
     [HttpPost("integration-tests/{id:guid}/clicks")]
     [AuthorizePermission(Permissions.Integrations.Run)]
     public async Task<ActionResult<ApiResponse<SandboxClickView>>> Click(Guid id, CreateSandboxClickRequest request, CancellationToken ct)
@@ -47,6 +51,7 @@ public sealed class IntegrationTestsController(IIntegrationSandboxBusiness busin
         return Ok(ApiResponse<SandboxClickView>.Ok(await business.CreateClickAsync(id, request, ct)));
     }
 
+    // Nhận và kiểm tra postback trong sandbox.
     [HttpPost("integration-tests/{id:guid}/postbacks")]
     [AuthorizePermission(Permissions.Integrations.Run)]
     public async Task<ActionResult<ApiResponse<SandboxPostbackResult>>> Postback(Guid id, PostbackConversionRequest request,
@@ -57,6 +62,7 @@ public sealed class IntegrationTestsController(IIntegrationSandboxBusiness busin
         return Ok(ApiResponse<SandboxPostbackResult>.Ok(await business.PostbackAsync(id, apiKey ?? "", request, correlation, ct)));
     }
 
+    // Tìm lịch sử kiểm tra postback của chiến dịch.
     [HttpPost("campaigns/{campaignId:guid}/postback-attempts/search")]
     [AuthorizePermission(Permissions.Integrations.ReadLogs)]
     public async Task<ActionResult<ApiResponse<IntegrationPage<PostbackAttemptView>>>> Attempts(Guid campaignId, PostbackAttemptSearch request, CancellationToken ct)

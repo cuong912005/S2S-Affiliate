@@ -117,7 +117,7 @@ public abstract class PartnerApiFixture : IAsyncLifetime
             try { await next(); }
             catch (Exception error)
             {
-                // Test diagnostics only; the production middleware still hides internals.
+                // Chỉ dùng cho chẩn đoán khi kiểm thử. Middleware production vẫn ẩn chi tiết nội bộ.
                 context.Response.Headers["X-Test-Exception"] = error.GetType().Name;
                 Console.WriteLine(error);
                 throw;
@@ -211,8 +211,8 @@ public abstract class PartnerApiFixture : IAsyncLifetime
         Client?.Dispose();
         if (_app is not null) await _app.DisposeAsync();
         if (Directory.Exists(_testStorageRoot)) Directory.Delete(_testStorageRoot, recursive: true);
-        // Every fixture has its own search-path pool. Release it when the schema
-        // is discarded so a growing suite cannot exhaust PostgreSQL connections.
+        // Mỗi bộ thiết lập kiểm thử có một pool kết nối riêng theo search_path. Giải phóng pool khi xóa
+        // lược đồ để số lượng kiểm thử tăng lên không làm cạn kết nối PostgreSQL.
         if (_fixtureConnectionString is not null)
         {
             await using var scopedConnection = new NpgsqlConnection(_fixtureConnectionString);

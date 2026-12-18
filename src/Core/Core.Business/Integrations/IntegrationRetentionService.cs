@@ -10,7 +10,7 @@ public sealed class IntegrationRetentionService(IServiceScopeFactory scopes, ILo
     // Mỗi đợt dọn tạo scope mới để không giữ repository suốt vòng đời dịch vụ nền.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Initial delay lets deployments finish expand migrations before maintenance starts.
+        // Khoảng chờ ban đầu giúp quá trình triển khai hoàn tất migration mở rộng lược đồ trước khi bắt đầu bảo trì.
         using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {

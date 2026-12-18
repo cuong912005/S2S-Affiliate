@@ -20,8 +20,8 @@ if not re.fullmatch(r"[a-f0-9]{40}", requested):
     print(json.dumps({"ready": False, "error": "invalid release SHA"}))
     sys.exit(2)
 if backup:
-    # This is the only permitted mutation: a fixed encrypted backup before a
-    # release. No client-controlled path, shell command or arguments are used.
+    # Thao tác duy nhất được phép là tạo bản sao lưu mã hóa đã định sẵn trước mỗi lần phát hành,
+    # với đường dẫn, lệnh shell và đối số cố định, độc lập với dữ liệu máy khách gửi.
     signal.alarm(360)
     result = subprocess.run(["/usr/bin/timeout", "330", "/opt/s2s/bootstrap/backup.sh"],
                             capture_output=True, text=True, timeout=340)
@@ -48,7 +48,7 @@ operation = application.get("operationState", {})
 revision_matches = (not expected_revision or
                     application.get("sync", {}).get("revision") == expected_revision
                     and operation.get("syncResult", {}).get("revision") == expected_revision)
-# Argo reports the merged imageTag parameter through the release annotation.
+# Argo báo giá trị imageTag sau khi hợp nhất qua chú thích bản phát hành.
 matching = all(item["metadata"].get("annotations", {}).get("s2s.application-sha") == requested for item in selected)
 ready = (len(selected) == len(names) and not not_ready and matching and revision_matches
          and application.get("sync", {}).get("status") == "Synced"

@@ -62,13 +62,15 @@ app.Use(async (context, next) =>
     context.RequestServices.GetRequiredService<GatewayMetrics>().RecordRequest(context.Response.StatusCode, duration);
 });
 
+// Xuất số liệu giám sát của gateway theo định dạng Prometheus.
 app.MapGet("/metrics", (GatewayMetrics metrics) => Results.Text(metrics.ToPrometheus(), "text/plain; version=0.0.4"));
+// Trả trạng thái hoạt động của gateway.
 app.MapHealthChecks("/health");
 
 MapProxy(app, "/api/v1/auth/login", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/login", "login", false);
 MapProxy(app, "/api/v1/auth/captcha", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/captcha", "gateway", false);
 MapProxy(app, "/api/v1/auth/refresh", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/refresh", "login", false);
-// OAuth endpoints enforce authorization in Management; start/callback/exchange must be reachable before login.
+// Management phân quyền các endpoint OAuth. Các endpoint start, callback và exchange phải truy cập được trước khi đăng nhập.
 MapProxy(app, "/api/v1/auth/oauth", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth/oauth", "login", false);
 MapProxy(app, "/api/v1/auth", $"{gatewayOptions.ManagementUrl.TrimEnd('/')}/api/v1/auth", "gateway", true);
 MapProxy(app, "/management", gatewayOptions.ManagementUrl, "gateway", true);

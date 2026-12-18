@@ -42,7 +42,7 @@ async function exchangeCallback(): Promise<OAuthResult> {
   sessionStorage.removeItem(storageKey)
   if (params.has('error')) throw new Error(oauthErrors[params.get('error') ?? ''] ?? oauthErrors.oauth_failed)
   let pending: PendingFlow | null = null
-  try { pending = stored ? JSON.parse(stored) as PendingFlow : null } catch { /* invalid or missing flow */ }
+  try { pending = stored ? JSON.parse(stored) as PendingFlow : null } catch { /* Thiếu luồng xác thực hoặc luồng không hợp lệ */ }
   const code = params.get('code')
   if (!pending || !code || params.get('state') !== pending.state || Date.now() - pending.createdAt > 10 * 60_000)
     throw new Error('Phiên OAuth không hợp lệ hoặc đã hết hạn. Vui lòng bắt đầu lại từ trang đăng nhập.')
@@ -52,7 +52,7 @@ async function exchangeCallback(): Promise<OAuthResult> {
   return { ...result, returnTo: safeReturnPath(pending.returnTo) }
 }
 
-// React StrictMode may mount the callback twice; redeem the one-use code only once.
+// React StrictMode có thể gắn component callback hai lần. Dùng chung kết quả để chỉ đổi mã một lần.
 export function completeGoogleOAuth() {
   completion ??= exchangeCallback()
   return completion

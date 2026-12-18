@@ -25,8 +25,8 @@ public sealed record ConversionCreatedEvent(
     decimal CommissionAmount,
     DateTime ConvertedAt) : IntegrationEvent
 {
-    // Immutable attribution context from the recorded click, never the current link.
-    // Nullable additions retain compatibility with historical v1 events.
+    // Ngữ cảnh ghi nhận chuyển đổi bất biến được lấy từ lượt nhấp đã lưu, độc lập với trạng thái hiện tại của liên kết.
+    // Các trường mới chấp nhận null để tương thích với sự kiện v1 cũ.
     public DateTime? ClickedAt { get; init; }
     public string? IpAddress { get; init; }
     public string? UserAgent { get; init; }

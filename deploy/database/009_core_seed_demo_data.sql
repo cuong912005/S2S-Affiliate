@@ -1,5 +1,5 @@
--- Demo seed data for S2S Affiliate Core database.
--- Default password for all seeded users: 123456
+-- Dữ liệu mẫu để khởi tạo cơ sở dữ liệu Core của S2S Affiliate.
+-- Tất cả tài khoản mẫu dùng mật khẩu mặc định 123456.
 
 insert into users
 (

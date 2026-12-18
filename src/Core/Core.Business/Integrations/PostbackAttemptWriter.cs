@@ -19,7 +19,7 @@ public sealed class PostbackAttemptWriter(IIntegrationSandboxRepository reposito
 
     public async Task WriteAsync(Guid campaignId, string code, bool accepted, string correlationId, string? orderId, long durationMs)
     {
-        // A separate connection/transaction is intentional: logs cannot roll back an accepted production postback.
+        // Kết nối và giao dịch riêng giúp lỗi ghi nhật ký không hoàn tác postback production đã được chấp nhận.
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));

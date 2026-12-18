@@ -38,8 +38,8 @@ def build_rows() -> list[dict[str, str | int | float]]:
                 }
             )
 
-    # Legitimate traffic: 45 clear negatives and 5 realistic edge cases that
-    # trigger the current rules (high-value orders or privacy-limited clicks).
+    # Lưu lượng hợp lệ gồm 45 trường hợp âm tính rõ ràng và 5 trường hợp biên thực tế
+    # kích hoạt quy tắc hiện tại, như đơn giá trị cao hoặc lượt nhấp bị giới hạn dữ liệu vì quyền riêng tư.
     add_group(20, "normal-click", "Click", 0, "normal_click")
     add_group(25, "normal-order", "Conversion", 0, "normal_order", amount_start=200_000)
     add_group(3, "normal-high-value", "Conversion", 0, "legitimate_high_value", amount_start=4_000_000)
@@ -54,8 +54,8 @@ def build_rows() -> list[dict[str, str | int | float]]:
         metadata={"consent": "denied"},
     )
 
-    # Fraud traffic: 35 cases covered by default rules and 15 deliberately
-    # outside them, exposing recall gaps instead of encoding labels into rules.
+    # Lưu lượng gian lận gồm 35 trường hợp mà quy tắc mặc định nhận diện được và 15 trường hợp cố ý nằm
+    # ngoài phạm vi để bộc lộ những ca bị bỏ lọt mà không mã hóa nhãn trực tiếp vào quy tắc.
     add_group(
         20,
         "fraud-high-value",

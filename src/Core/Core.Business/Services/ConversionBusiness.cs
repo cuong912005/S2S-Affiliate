@@ -22,6 +22,7 @@ public sealed class ConversionBusiness(
     IUserContext userContext,
     IConversionMutationExecutor mutationExecutor) : IConversionBusiness
 {
+    // Lấy chi tiết chuyển đổi và các dòng hàng liên quan.
     public async Task<ConversionView?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var conversion = await conversionRepository.GetByIdAsync(id, cancellationToken);
@@ -39,6 +40,7 @@ public sealed class ConversionBusiness(
         return ToView(conversion, items);
     }
 
+    // Lấy dữ liệu phân trang chuyển đổi.
     public async Task<PagedResult<ConversionView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var result = await conversionRepository.GetPagedAsync(await ScopeFilterAsync(filter, cancellationToken), cancellationToken);
@@ -51,28 +53,35 @@ public sealed class ConversionBusiness(
             result.TotalItems);
     }
 
+    // Tạo lệnh duyệt chuyển đổi với phiên bản đã đọc.
     public Task ApproveAsync(Guid id, ApproveConversionRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.Approve, request.RowVersion!, request.Note, null), cancellationToken);
 
+    // Tạo lệnh từ chối chuyển đổi kèm lý do.
     public Task RejectAsync(Guid id, RejectConversionRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.Reject, request.RowVersion!, request.Reason, null), cancellationToken);
 
+    // Tạo lệnh đánh dấu gian lận kèm lý do xử lý.
     public Task MarkFraudAsync(Guid id, MarkFraudConversionRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.MarkFraud, request.RowVersion!, request.Reason, null), cancellationToken);
 
+    // Tạo lệnh hủy chuyển đổi theo phiên bản được gửi.
     public Task CancelAsync(Guid id, CancelConversionRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.Cancel, request.RowVersion!, request.Reason, null), cancellationToken);
 
+    // Tạo lệnh hoàn số tiền đã yêu cầu cho chuyển đổi.
     public Task RefundAsync(Guid id, RefundConversionRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.Refund, request.RowVersion!, request.Reason, request.RefundAmount), cancellationToken);
 
+    // Tạo lệnh đặt lại số tiền hoa hồng của chuyển đổi.
     public Task AdjustRevenueAsync(Guid id, AdjustConversionAmountRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.AdjustRevenue, request.RowVersion!, request.Reason, request.Amount), cancellationToken);
 
+    // Tạo lệnh đặt lại giá trị đơn hàng của chuyển đổi.
     public Task AdjustSaleAmountAsync(Guid id, AdjustConversionAmountRequest request, CancellationToken cancellationToken = default) =>
         MutateAsync(new(id, ConversionMutationAction.AdjustSaleAmount, request.RowVersion!, request.Reason, request.Amount), cancellationToken);
 
-    // Các lệnh sửa đơn dùng chung executor để kiểm quyền, trạng thái và audit nhất quán.
+    // Dùng chung một bộ xử lý để kiểm tra quyền, trạng thái và ghi nhật ký khi sửa đơn.
     private async Task MutateAsync(ConversionMutationCommand command, CancellationToken cancellationToken)
     {
         await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
@@ -86,7 +95,7 @@ public sealed class ConversionBusiness(
         if (request.ConversionIds.Count == 0)
             throw new DomainException("conversion_ids_required", "Danh sach conversion khong duoc de trong.");
         await using var uow = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
-        // Lock all targets in stable order before applying; one failure rolls back the batch.
+        // Khóa mọi bản ghi đích theo thứ tự cố định trước khi xử lý. Một lỗi sẽ hoàn tác cả lô.
         var rows = await conversionRepository.GetForUpdateAsync(request.ConversionIds, uow.Transaction, cancellationToken);
         if (request.ConversionIds.Except(rows.Select(x => x.Id)).Any())
             throw DomainException.NotFound("conversion_not_found", "Co conversion khong ton tai.");

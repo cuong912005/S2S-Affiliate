@@ -1,4 +1,4 @@
--- Demo seed data for S2S Affiliate Fraud database.
+-- Dữ liệu mẫu để khởi tạo cơ sở dữ liệu Fraud của S2S Affiliate.
 
 insert into fraud_rules
 (

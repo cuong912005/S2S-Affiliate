@@ -37,6 +37,7 @@ public sealed class PostbackBusiness(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // Tìm chiến dịch, xử lý postback và ghi kết quả tiếp nhận.
     public async Task<PostbackConversionResponse> ReceiveConversionAsync(
         string campaignCode,
         string apiKey,
@@ -93,8 +94,8 @@ public sealed class PostbackBusiness(
                 campaign.Id, request.OrderId.Trim(), unitOfWork.Transaction, cancellationToken);
             if (existed is not null)
             {
-                // Legacy rows have no original-input hash. Preserve their old
-                // duplicate response rather than inventing an input snapshot.
+                // Các bản ghi cũ chưa có mã băm đầu vào ban đầu. Khi nhận yêu cầu trùng,
+                // trả lại phản hồi như trước và giữ nguyên dữ liệu lịch sử.
                 if (existed.PostbackPayloadHash is not null && existed.PostbackPayloadHash != payloadHash)
                     throw DomainException.Conflict("duplicate_order_payload_mismatch", "Order da ton tai voi du lieu postback khac.");
                 var existingItems = await conversionItemRepository.GetByConversionIdsAsync([existed.Id], cancellationToken);

@@ -21,7 +21,7 @@ docker-data/
 artifacts/
 tests/fraud_python/data/external/
 
-# Documentation files, including Codex-generated journals
+# Các tệp tài liệu, bao gồm nhật ký do Codex tạo
 docs/
 *.md
 *.mdx

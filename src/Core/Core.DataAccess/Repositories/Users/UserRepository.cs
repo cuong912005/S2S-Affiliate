@@ -15,6 +15,7 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
         _dbExecutor = dbExecutor;
     }
 
+    // Tìm tài khoản chưa xóa theo email đăng nhập.
     public Task<UserEntity?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -27,6 +28,7 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
         return _dbExecutor.QuerySingleAsync<UserEntity>(sql, new { email }, cancellationToken: cancellationToken);
     }
 
+    // Tra tài khoản theo hash refresh token còn hạn.
     public Task<UserEntity?> GetByRefreshTokenHashAsync(string refreshTokenHash, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -40,6 +42,7 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
         return _dbExecutor.QuerySingleAsync<UserEntity>(sql, new { refreshTokenHash, now = DateTime.UtcNow }, cancellationToken: cancellationToken);
     }
 
+    // Lưu hash của refresh token mới và đặt lại bộ đếm đăng nhập sai.
     public Task<int> RecordLoginSuccessAsync(
         Guid userId,
         string refreshTokenHash,
@@ -66,6 +69,7 @@ public sealed class UserRepository : BaseRepository<UserEntity, Guid>, IUserRepo
             cancellationToken);
     }
 
+    // Ghi số lần đăng nhập sai và thời hạn khóa nếu có.
     public Task<int> RecordLoginFailureAsync(
         Guid userId,
         int failedLoginCount,

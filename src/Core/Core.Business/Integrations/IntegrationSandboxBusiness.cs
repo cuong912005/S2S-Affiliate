@@ -49,12 +49,14 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
         return new(View(session, campaign.CampaignCode), apiKey, secret, false);
     }
 
+    // Lấy danh sách phiên sandbox của chiến dịch.
     public async Task<IReadOnlyList<IntegrationSessionView>> ListSessionsAsync(Guid campaignId, CancellationToken ct)
     {
         var campaign = await OwnCampaignAsync(campaignId, ct);
         return (await repository.ListSessionsAsync(campaignId, ct)).Select(s => View(s, campaign.CampaignCode)).ToArray();
     }
 
+    // Xác minh quyền rồi thu hồi phiên thử tích hợp.
     public async Task RevokeSessionAsync(Guid sessionId, CancellationToken ct)
     {
         await using var unit = await unitOfWorkFactory.BeginAsync(cancellationToken: ct);
@@ -64,6 +66,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
         await unit.CommitAsync(ct);
     }
 
+    // Kiểm tra hiệu lực của phiên trước khi tạo lượt nhấp thử.
     public async Task<SandboxClickView> CreateClickAsync(Guid sessionId, CreateSandboxClickRequest request, CancellationToken ct)
     {
         ValidateKey(request.IdempotencyKey);
@@ -81,7 +84,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
     {
         var timer = Stopwatch.StartNew();
         await using var unit = await unitOfWorkFactory.BeginAsync(cancellationToken: ct);
-        // The session row serializes duplicate postbacks, clicks and revocation without any production lock.
+        // Khóa dòng phiên tuần tự hóa postback trùng, lượt nhấp và thao tác thu hồi mà không dùng khóa dữ liệu production.
         var session = await repository.GetSessionAsync(sessionId, unit.Transaction, ct) ?? throw NotFound();
         var campaign = await OwnCampaignAsync(session.CampaignId, ct);
         EnsureActive(session);
@@ -113,7 +116,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
             else
             {
                 steps.Add(new(currentStep, true, "new_order")); currentStep = "payload_and_commission";
-                // Snapshot commission keeps retries stable when the real campaign is edited during a test.
+                // Dùng mức hoa hồng chụp tại thời điểm tạo phiên để lần thử lại ổn định khi chiến dịch thật thay đổi giữa chừng.
                 var snapshot = new CampaignEntity { CommissionType = session.CommissionType, CommissionValue = session.CommissionValue };
                 commission = LegacyPostbackProtocol.ValidateAndCalculate(snapshot, request);
                 await ValidateCatalogAsync(campaign, request, ct);
@@ -135,6 +138,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
         return new(accepted, orderId, code, commission, currency, steps, attempt.Id);
     }
 
+    // Tìm nhật ký nhận postback của chiến dịch theo bộ lọc.
     public async Task<IntegrationPage<PostbackAttemptView>> SearchAttemptsAsync(Guid campaignId, PostbackAttemptSearch request, CancellationToken ct)
     {
         await OwnCampaignAsync(campaignId, ct);
@@ -167,7 +171,7 @@ public sealed class IntegrationSandboxBusiness(IIntegrationSandboxRepository rep
                 throw new DomainException("product_not_available", "San pham khong kha dung.");
             LegacyPostbackProtocol.ValidateItem(item, product?.Sku ?? item.Sku?.Trim(), product?.Name ?? item.Name?.Trim(), item.Currency?.Trim() ?? request.Currency.Trim());
         }
-        // Production resolves the top-level ProductId even when item lines were supplied.
+        // Hệ thống production vẫn tra cứu ProductId cấp đơn kể cả khi đã có các dòng sản phẩm.
         if (request.ProductId is { } productId)
         {
             var product = await products.GetByIdAsync(productId, ct);

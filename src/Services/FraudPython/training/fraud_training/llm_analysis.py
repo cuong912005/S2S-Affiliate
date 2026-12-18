@@ -41,7 +41,7 @@ def analyze(run, output):
     manifest = json.loads((run / "dataset_manifest.json").read_text())
     rows = json.loads((run / "metrics.json").read_text())
     output.mkdir(parents=True, exist_ok=True)
-    # Derive site components from frozen partition membership, which is site/impression-disjoint.
+    # Xác định các nhóm trang web từ cách phân tập đã cố định, trong đó mỗi trang web và lượt hiển thị chỉ thuộc một tập.
     from .experiment_data import evaluation_groups, audited_samples
     samples, _ = audited_samples(Path(protocol["config"]["source_path"]), Path(protocol["config"]["snapshot_path"]))
     result = []

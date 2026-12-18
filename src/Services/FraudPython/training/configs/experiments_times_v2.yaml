@@ -19,7 +19,7 @@ bootstrap_repeats: 1000
 permutation_repeats: 10
 latency_samples: 10
 protocols: [record, unseen_site]
-# All grids, feature sets and selection criteria are frozen before evaluation.
+# Cố định mọi lưới tham số, tập đặc trưng và tiêu chí lựa chọn trước khi đánh giá.
 feature_sets: [duration, duration_browser, duration_site, full, engineered]
 models: [dummy, duration_rule, logistic, hgb, catboost, tabpfn]
 ablation_models: [hgb, catboost]

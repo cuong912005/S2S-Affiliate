@@ -25,6 +25,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    // Lấy chi tiết bản ghi theo mã định danh.
     public virtual async Task<TViewDto?> GetAsync(TKey id, CancellationToken cancellationToken = default)
     {
         await AuthorizeReadAsync(id, cancellationToken);
@@ -32,6 +33,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         return entity is null ? default : ToViewDto(entity);
     }
 
+    // Lấy dữ liệu phân trang theo bộ lọc.
     public virtual async Task<PagedResult<TViewDto>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
         await AuthorizeReadListAsync(filter, cancellationToken);
@@ -73,7 +75,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         }
     }
 
-    // Kiểm quyền và phiên bản trước khi sửa để ngăn truy cập chéo và ghi đè dữ liệu mới.
+    // Kiểm tra quyền và phiên bản trước khi sửa để ngăn truy cập chéo và ghi đè dữ liệu mới.
     public virtual async Task UpdateAsync(TKey id, TUpdateDto dto, CancellationToken cancellationToken = default)
     {
         await BeforeUpdateAsync(id, dto, cancellationToken);
@@ -109,7 +111,7 @@ public abstract class BaseBusiness<TEntity, TKey, TCreateDto, TUpdateDto, TViewD
         }
     }
 
-    // Xóa mềm vẫn cần kiểm phiên bản và audit vì dữ liệu còn phục vụ truy vết.
+    // Xóa mềm vẫn cần kiểm tra phiên bản và audit vì dữ liệu còn phục vụ truy vết.
     public virtual async Task DeleteAsync(TKey id, string? rowVersion, CancellationToken cancellationToken = default)
     {
         await AuthorizeDeleteAsync(id, cancellationToken);

@@ -1,4 +1,8 @@
-"""Core event adapters. V2 conversions carry their click context across partitions."""
+"""Đổi sự kiện từ Core thành yêu cầu đánh giá.
+
+Bản tin chuyển đổi v2 mang sẵn thông tin lượt nhấp, kể cả khi hai bản tin
+nằm ở các phân vùng Kafka khác nhau.
+"""
 from typing import Any
 
 from .models import ClickReceivedEvent, ConversionCreatedEvent, FraudEvaluationRequest
@@ -8,6 +12,7 @@ from .models import ClickReceivedEvent, ConversionCreatedEvent, FraudEvaluationR
 def evaluation_request(topic: str, payload: dict[str, Any]) -> FraudEvaluationRequest:
     raw_metadata = payload.get("metadata")
     metadata = {str(k): str(v) for k, v in raw_metadata.items() if v is not None} if isinstance(raw_metadata, dict) else {}
+    # Kiểm tra payload theo hợp đồng của topic. Click lấy thời điểm từ clicked_at.
     if topic == "click.received":
         event = ClickReceivedEvent.model_validate(payload)
         for key, value in (("source", event.source), ("subId", event.sub_id)):
@@ -27,6 +32,7 @@ def evaluation_request(topic: str, payload: dict[str, Any]) -> FraudEvaluationRe
                        ("signatureValid", str(event.signature_valid).lower() if event.signature_valid is not None else None)):
         if value is not None:
             metadata[key] = str(value)
+    # Conversion lấy thời điểm từ converted_at. Phiên bản ngữ cảnh cho biết có thể tra click cũ hay không.
     metadata["contextVersion"] = "2" if event.schema_version >= 2 else "1"
     return FraudEvaluationRequest(objectType="Conversion", objectId=event.conversion_id,
         campaignId=event.campaign_id, publisherId=event.publisher_id,

@@ -20,7 +20,7 @@ from .llm_research import freeze_protocol, save_fold, summarize
 
 
 def serialize_row(row):
-    # No event ID, label, time, source path or scenario enters the prompt.
+    # Lời nhắc không chứa ID sự kiện, nhãn, thời gian, đường dẫn nguồn hay kịch bản.
     fields = ', '.join(f'{key}={value:.5g}' if isinstance(value, (float, int)) else f'{key}={value}'
                        for key, value in sorted(row.items()))
     return 'Classify advertising conversion fraud. 0=legitimate, 1=fraud. '+fields+'\nLabel:'
@@ -38,7 +38,7 @@ def clipped_policy_loss(log_probs, old_log_probs, actions, advantages, reference
     old = old_log_probs.gather(1, actions)
     ratio = (current-old).exp()
     policy = -torch.minimum(ratio*advantages, ratio.clamp(1-clip, 1+clip)*advantages).mean()
-    # Exact KL for the complete constrained two-action distribution.
+    # Tính độ phân kỳ KL chính xác cho toàn bộ phân phối có ràng buộc của hai hành động.
     kl = (log_probs.exp()*(log_probs-reference)).sum(dim=-1).mean()
     return policy+beta*kl, kl
 
@@ -73,7 +73,7 @@ class LocalPolicy:
                                 return_tensors='pt').to(self.device)
         if tokens['input_ids'].shape[1] > 192:
             raise ValueError('Prompt exceeds declared context budget')
-        # Avoid a batch*sequence*150k vocabulary projection and its memory cost.
+        # Tránh chiếu tổ hợp lô và chuỗi lên toàn bộ bộ từ vựng 150.000 mục để giảm bộ nhớ.
         hidden = self.model.base_model.model.model(**tokens, use_cache=False).last_hidden_state[:, -1, :]
         weights = self.model.get_output_embeddings().weight[self.action_ids]
         logits = hidden @ weights.T
@@ -90,7 +90,7 @@ class LocalPolicy:
     def train(self, rows, labels, config, seed, output):
         torch = self.torch
         rng = np.random.default_rng(seed)
-        # Cap is deterministic and independent of calibration/threshold/test labels.
+        # Giới hạn có tính xác định và độc lập với nhãn của các tập hiệu chỉnh, chọn ngưỡng và kiểm thử.
         cap = min(config['local_train_cap'], len(rows))
         positive, negative = np.flatnonzero(labels == 1), np.flatnonzero(labels == 0)
         n_pos = min(len(positive), max(1, cap//2))
@@ -125,8 +125,8 @@ class LocalPolicy:
             batch = [train_rows[i] for i in indices]
             self.model.eval()
             with torch.no_grad():
-                # A small uniform component and temperature keep exploration alive
-                # after SFT. The same behavior policy is used in the loss ratio.
+                # Thêm một thành phần phân phối đều nhỏ và dùng tham số nhiệt độ để duy trì khám phá
+                # sau SFT. Tỷ số trong hàm mất mát dùng cùng chính sách hành vi.
                 raw_old = self.log_probs(batch).detach()
                 old = ((1-config['rl_exploration'])*torch.softmax(raw_old/config['rl_temperature'], dim=-1)
                        + config['rl_exploration']/2).log()
@@ -185,7 +185,7 @@ def run(config):
                 checkpoint.mkdir(exist_ok=True)
                 indices = np.r_[fold.threshold, fold.test]
                 query = [values[i] for i in indices]
-                # All three variants use the exact same model revision, prompts, and test samples.
+                # Cả ba biến thể dùng đúng cùng phiên bản mô hình, lời nhắc và mẫu kiểm thử.
                 base = policy.scores(query)
                 history, sft_state, telemetry = policy.train([values[i] for i in fold.fitting],
                     labels[fold.fitting], config, seed, checkpoint)

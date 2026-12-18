@@ -10,8 +10,8 @@ namespace S2S.Core.Postback.Api.Controllers;
 [Route("api/v1/postbacks")]
 public sealed class PostbacksController(IPostbackBusiness postbackBusiness) : ControllerBase
 {
-    [HttpPost("{campaignCode}")]
     // Dùng khóa và chữ ký chiến dịch cho giao tiếp đối tác thay vì phụ thuộc phiên trình duyệt.
+    [HttpPost("{campaignCode}")]
     public async Task<ActionResult<ApiResponse<PostbackConversionResponse>>> ReceiveConversionAsync(
         [FromRoute] string campaignCode,
         [FromHeader(Name = "X-Api-Key")] string? apiKey,

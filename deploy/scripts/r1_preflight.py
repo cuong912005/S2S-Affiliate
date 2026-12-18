@@ -42,7 +42,7 @@ def main():
     evidence["checks"]["backupsRestoredIntoSeparateDatabases"] = True
     evidence["checks"]["coreMoneyAndInvoiceSnapshotRestored"] = json.loads(sql(evidence['core']['clone'], SNAPSHOT)) == evidence["beforeCore"]
     save("preflight.json", evidence)
-    # Credentials travel only in memory and Kubernetes Secret stdin.
+    # Thông tin xác thực chỉ đi qua bộ nhớ và luồng nhập chuẩn khi tạo Kubernetes Secret.
     secret = {"apiVersion":"v1","kind":"Secret","metadata":{"name":"r1-rehearsal","namespace":NS},"stringData":{}}
     for kind in ("core", "fraud"):
         current = json.loads(kube("-n", NS, "get", "secret", f"s2s-{kind}-migration", "-o", "json").stdout)

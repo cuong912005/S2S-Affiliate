@@ -39,6 +39,7 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
             cancellationToken);
     }
 
+    // Chuyển pha đối soát nếu phiên vẫn ở pha được yêu cầu.
     public Task<int> ChangeStageAsync(Guid reconciliationId, ReconciliationStage expected, ReconciliationStage next, AsyncTaskStatus status, Guid taskId, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -146,6 +147,7 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
         }, transaction, cancellationToken);
     }
 
+    // Thay mã tác vụ và xếp lại pha lỗi của phiên đối soát.
     public Task<int> QueueRetryAsync(Guid reconciliationId, ReconciliationStage expectedStage, ReconciliationStage queuedStage, Guid taskId, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -156,6 +158,7 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
         return _dbExecutor.ExecuteCommandAsync(sql, new { reconciliationId, expectedStage, queuedStage, taskId, status = AsyncTaskStatus.Pending, updatedAt = DateTime.UtcNow }, transaction, cancellationToken);
     }
 
+    // Đánh dấu hủy khi phiên đang ở pha cho phép.
     public Task<int> CancelAsync(Guid reconciliationId, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -215,6 +218,7 @@ public sealed class ReconciliationRepository : BaseRepository<ReconciliationEnti
         }, cancellationToken: cancellationToken);
     }
 
+    // Lấy dữ liệu phân trang phiên đối soát của nhà quảng cáo.
     public async Task<PagedResult<ReconciliationEntity>> GetPagedForAdvertiserAsync(Guid advertiserId, QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var pageSize = Math.Clamp(filter.PageSize, 1, 200); var pageIndex = Math.Max(1, filter.PageIndex); var offset = (pageIndex - 1) * pageSize;

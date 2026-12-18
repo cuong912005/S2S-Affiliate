@@ -31,6 +31,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly string _correlationId = user.CorrelationId;
 
+    // Lấy nội dung điều khoản theo chiến dịch và phiên bản.
     public async Task<CampaignTermsView> GetTermsAsync(Guid id, int version, CancellationToken ct)
     {
         await GetAsync(id, ct);
@@ -38,6 +39,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         return new(id, version, content);
     }
 
+    // Tổng hợp chế độ, điều khoản và tình trạng tham gia của chiến dịch.
     public async Task<CampaignParticipationView> GetAsync(Guid id, CancellationToken ct)
     {
         var campaign = await repo.CampaignAsync(id, null, false, ct) ?? throw Missing();
@@ -53,6 +55,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         return await ViewAsync(campaign, pid, null, ct);
     }
 
+    // Lấy danh sách đơn tham gia theo bộ lọc và vai trò.
     public async Task<PagedResult<CampaignApplicationView>> SearchApplicationsAsync(ParticipationSearchRequest request, CancellationToken ct)
     {
         Require(access.Role == SystemRole.Publisher ? Permissions.CampaignParticipation.ReadOwn : Permissions.CampaignParticipation.Review);
@@ -63,6 +66,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         return new(result.Items.Select(ApplicationView).ToArray(), result.PageIndex, result.PageSize, result.TotalItems);
     }
 
+    // Lấy danh sách đối tác chiến dịch theo bộ lọc và vai trò.
     public async Task<PagedResult<CampaignMembershipView>> SearchMembershipsAsync(ParticipationSearchRequest request, CancellationToken ct)
     {
         Require(Permissions.CampaignParticipation.ReadMemberships);
@@ -95,6 +99,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         }, ct);
     }
 
+    // Kiểm tra điều khoản và tư cách trước khi cho tham gia chiến dịch mở.
     public Task<CampaignParticipationView> JoinAsync(Guid id, JoinCampaignRequest request, CancellationToken ct)
     {
         access.RequireRole(SystemRole.Publisher); Require(Permissions.CampaignParticipation.ManageOwn);
@@ -121,6 +126,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         }, ct);
     }
 
+    // Áp dụng duyệt, từ chối hoặc rút khi đơn còn chờ xử lý.
     public async Task<CampaignParticipationView> ApplicationActionAsync(Guid id, string action, ParticipationCommandRequest request, CancellationToken ct)
     {
         var original = await repo.ApplicationAsync(id, null, ct) ?? throw Missing();
@@ -148,6 +154,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         }, ct);
     }
 
+    // Kiểm tra quyền và trạng thái trước khi đình chỉ, khôi phục hoặc rời chiến dịch.
     public async Task<CampaignParticipationView> MembershipActionAsync(Guid id, string action, ParticipationCommandRequest request, CancellationToken ct)
     {
         var original = await repo.MembershipByIdAsync(id, ct) ?? throw Missing();
@@ -169,6 +176,7 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         }, ct);
     }
 
+    // Đổi chế độ tham gia và tạo phiên bản mới khi nội dung điều khoản thay đổi.
     public Task<CampaignParticipationView> ConfigureAsync(Guid id, ConfigureParticipationRequest request, CancellationToken ct)
     {
         Require(Permissions.CampaignParticipation.Configure);
@@ -190,8 +198,8 @@ public sealed class CampaignParticipationBusiness(CampaignParticipationRepositor
         }, ct, exclusive: true);
     }
 
-    // Called inside the tracking transaction. The same aggregate lock is held by
-    // suspension until commit, so no click can observe an earlier Active state.
+    // Thao tác này chạy trong giao dịch ghi nhận lượt nhấp. Thao tác tạm ngưng giữ cùng khóa của thực thể
+    // cho đến khi commit, nên lượt nhấp không thể đọc trạng thái Active cũ.
     // Kiểm tra quyền tham gia trong giao dịch ghi click hoặc link để không bỏ qua lệnh đình chỉ.
     public async Task EnsureTrackingAllowedAsync(Guid campaignId, Guid publisherId, IDbTransaction tx, CancellationToken ct)
     {

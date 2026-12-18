@@ -22,7 +22,7 @@ public sealed class FraudReviewCommandHandler(IDbExecutor db,IUnitOfWorkFactory 
     {
         await ApplyAsync(message,ct);
     }
-    // Kiểm lại quyền hiện tại và chống lặp trước khi áp quyết định từ dịch vụ Fraud sang Core.
+    // Kiểm tra lại quyền và chống lặp trước khi áp dụng quyết định Fraud vào Core.
     public async Task<string> ApplyAsync(FraudReviewResolvedV1 message,CancellationToken ct)
     {
         var hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message,Json))));
@@ -37,8 +37,8 @@ public sealed class FraudReviewCommandHandler(IDbExecutor db,IUnitOfWorkFactory 
         var status="Rejected"; var code="invalid_command";
         if(message.SchemaVersion==1 && message.CommandId!=Guid.Empty && message.EventId==message.CommandId && message.ReviewId!=Guid.Empty && message.ObjectId!=Guid.Empty)
         {
-            // Resolve the actor again against Core, rather than accepting roles or
-            // permission arrays from a Kafka body. Broker ACLs restrict producers.
+            // Tra cứu lại quyền của tác nhân từ Core. Nội dung Kafka không phải nguồn tin cậy
+            // cho danh sách vai trò hoặc quyền. ACL của broker giới hạn bên được phép gửi tin.
             var admin=await db.QuerySingleAsync<bool>("select exists(select 1 from users where id=@id and role=1 and status=1 and not is_deleted)",new { id=message.ActorId },tx,ct);
             if(!admin) code="actor_no_longer_authorized";
             else if(message.ObjectType!="Conversion" || message.Action=="RecordOnly") { status="ManualAction";code="manual_action_required"; }
@@ -66,6 +66,7 @@ public sealed class FraudReviewCommandHandler(IDbExecutor db,IUnitOfWorkFactory 
             }
         }
         await db.ExecuteCommandAsync("insert into fraud_review_command_inbox(command_id,review_id,request_hash,application_status,result_code) values(@commandId,@reviewId,@hash,@status,@code)",new { message.CommandId,message.ReviewId,hash,status,code },tx,ct);
+        // Lưu phản hồi cho Fraud cùng giao dịch với kết quả xử lý lệnh trong Core.
         var now=DateTime.UtcNow; var ack=new FraudReviewAppliedV1(Guid.NewGuid(),message.CommandId,message.ReviewId,message.ObjectId,status,code,now,message.CorrelationId);
         await outbox.AddAsync(new OutboxMessageEntity { Id=ack.EventId,Topic="fraud.review.applied.v1",MessageKey=message.CommandId.ToString(),PayloadJson=JsonSerializer.Serialize(ack,Json),OccurredAt=now,CreatedAt=now,CreatedBy=message.ActorId },tx,ct);
         await u.CommitAsync(ct);return status;

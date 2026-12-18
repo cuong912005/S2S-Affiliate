@@ -10,11 +10,12 @@ public interface ILoginCaptchaStore
     Task<LoginCaptchaChallenge?> TakeAsync(string id, CancellationToken cancellationToken);
 }
 
-// GETDEL consumes even an incorrect attempt atomically across all API replicas.
+// GETDEL lấy và xóa thử thách nguyên tử giữa mọi bản sao API, kể cả khi đáp án sai.
 public sealed class RedisLoginCaptchaStore(IConnectionMultiplexer redis) : ILoginCaptchaStore
 {
     private const string Prefix = "auth:login-captcha:";
 
+    // Lưu thử thách CAPTCHA có hạn dùng trong Redis.
     public async Task SaveAsync(string id, LoginCaptchaChallenge challenge, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -22,6 +23,7 @@ public sealed class RedisLoginCaptchaStore(IConnectionMultiplexer redis) : ILogi
             System.Text.Json.JsonSerializer.Serialize(challenge), LoginCaptchaService.Lifetime);
     }
 
+    // Đọc và xóa thử thách CAPTCHA trong một thao tác Redis.
     public async Task<LoginCaptchaChallenge?> TakeAsync(string id, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -30,13 +32,14 @@ public sealed class RedisLoginCaptchaStore(IConnectionMultiplexer redis) : ILogi
     }
 }
 
-// Bounded single-process storage for local runs without Redis. Never used as an outage fallback.
+// Bộ nhớ một tiến trình có giới hạn chỉ dùng cho lần chạy cục bộ không có Redis. Sự cố Redis không kích hoạt cơ chế này.
 public sealed class MemoryLoginCaptchaStore(TimeProvider clock) : ILoginCaptchaStore
 {
     private const int Capacity = 10_000;
     private readonly Dictionary<string, LoginCaptchaChallenge> _challenges = new();
     private readonly object _gate = new();
 
+    // Lưu thử thách CAPTCHA vào bộ nhớ của tiến trình.
     public Task SaveAsync(string id, LoginCaptchaChallenge challenge, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -55,6 +58,7 @@ public sealed class MemoryLoginCaptchaStore(TimeProvider clock) : ILoginCaptchaS
         return Task.CompletedTask;
     }
 
+    // Lấy thử thách CAPTCHA khỏi bộ nhớ để dùng một lần.
     public Task<LoginCaptchaChallenge?> TakeAsync(string id, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

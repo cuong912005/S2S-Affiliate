@@ -70,7 +70,7 @@ public sealed class ConversionEntity : BaseEntity<Guid>
 
     public string? MetadataJson { get; set; }
 
-    // Immutable fingerprint of the accepted input, independent of later review/refund changes.
+    // Dấu vân tay bất biến của dữ liệu đầu vào đã chấp nhận, độc lập với các lần duyệt hoặc hoàn tiền sau đó.
     [MaxLengthField(64)]
     public string? PostbackPayloadHash { get; set; }
 

@@ -56,7 +56,7 @@ def build_samples(source: Path) -> tuple[list[TrainingSample], dict[str, Any]]:
             metadata = {str(key): str(value) for key, value in metadata.items() if value is not None}
             metadata.setdefault("source", row.get("scenario") or "Unknown")
             metadata.setdefault("currency", "Unknown")
-            # External ecommerce POC only; explicit click timestamps always win.
+            # Chỉ áp dụng cho thử nghiệm thương mại điện tử từ nguồn bên ngoài. Luôn ưu tiên dấu thời gian nhấp được cung cấp rõ ràng.
             if "clickTimestamp" not in metadata and "signupToPurchaseSeconds" in metadata:
                 duration = float(metadata["signupToPurchaseSeconds"])
                 if not math.isfinite(duration) or duration < 0:
@@ -71,8 +71,8 @@ def build_samples(source: Path) -> tuple[list[TrainingSample], dict[str, Any]]:
             parsed.append((received_time, event_time, sample_id, label, request))
         except (KeyError, TypeError, ValueError, OverflowError, json.JSONDecodeError):
             dropped += 1
-    # Availability order reproduces delayed arrival; event-time filtering still
-    # excludes future and same-timestamp observations from every feature window.
+    # Đọc theo thứ tự dữ liệu có sẵn để mô phỏng sự kiện đến trễ. Bộ lọc theo thời gian sự kiện vẫn
+    # loại mọi quan sát đến từ tương lai hoặc có cùng dấu thời gian khỏi các cửa sổ đặc trưng.
     for _, event_time, sample_id, label, request in sorted(parsed, key=lambda item: item[:3]):
         enriched = extractor.enrich(request)
         if request.object_type == "Conversion":

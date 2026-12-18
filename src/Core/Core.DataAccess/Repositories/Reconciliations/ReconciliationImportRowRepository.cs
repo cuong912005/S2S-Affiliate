@@ -42,6 +42,7 @@ public sealed class ReconciliationImportRowRepository(IDbExecutor db) : BaseRepo
         }, transaction, cancellationToken);
     }
 
+    // Lấy dữ liệu phân trang các dòng đã đọc từ tệp đối soát.
     public async Task<PagedResult<ReconciliationImportRowEntity>> GetPagedAsync(Guid reconciliationId, QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var pageSize = Math.Clamp(filter.PageSize, 1, 200);

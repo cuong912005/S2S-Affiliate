@@ -5,8 +5,8 @@ using System.Text;
 
 namespace S2S.Infrastructure.Authentication;
 
-// Raster-only output: no answer in HTML, SVG text, image metadata or client-side state.
-// A small embedded font avoids native graphics libraries and host font dependencies in Linux containers.
+// Đầu ra chỉ là ảnh raster. Đáp án không xuất hiện trong HTML, văn bản SVG, siêu dữ liệu ảnh hay trạng thái phía máy khách.
+// Phông chữ nhúng nhỏ giúp container Linux không phụ thuộc vào thư viện đồ họa gốc hay phông chữ của máy chủ.
 internal static class LoginCaptchaImage
 {
     private const int Width = 224, Height = 72;
@@ -85,14 +85,14 @@ internal static class LoginCaptchaImage
         var header = new byte[13];
         BinaryPrimitives.WriteInt32BigEndian(header, Width);
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), Height);
-        header[8] = 8; header[9] = 2; // 8-bit RGB, non-interlaced.
+        header[8] = 8; header[9] = 2; // RGB 8 bit, không xen kẽ.
         WriteChunk(png, "IHDR", header);
         using var compressed = new MemoryStream();
         using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
         {
             for (var row = 0; row < Height; row++)
             {
-                zlib.WriteByte(0); // PNG scanline: no filter.
+                zlib.WriteByte(0); // Dòng quét PNG không dùng bộ lọc.
                 zlib.Write(pixels.AsSpan(row * Width * 3, Width * 3));
             }
         }

@@ -17,6 +17,7 @@ public sealed class ReportBusiness(
 {
     private readonly IRedisCacheService? _redisCacheService = redisCacheServices.FirstOrDefault();
 
+    // Lấy số liệu tổng hợp theo kỳ báo cáo.
     public async Task<ReportMetricView> GetMetricAsync(string reportScope, ReportRangeRequest request, CancellationToken cancellationToken = default)
     {
         ValidateRange(request);
@@ -43,6 +44,7 @@ public sealed class ReportBusiness(
         return metric;
     }
 
+    // Lấy số liệu hiệu suất theo chiến dịch.
     public Task<IReadOnlyList<ReportBreakdownView>> GetCampaignBreakdownAsync(ReportRangeRequest request, CancellationToken cancellationToken = default)
     {
         ValidateRange(request);
@@ -55,12 +57,14 @@ public sealed class ReportBusiness(
         return reportRepository.GetPublisherBreakdownAsync(ApplyRoleScope(request), cancellationToken);
     }
 
+    // Lấy số liệu hiệu suất theo sản phẩm.
     public Task<IReadOnlyList<ProductPerformanceView>> GetProductPerformanceAsync(ReportRangeRequest request, CancellationToken cancellationToken = default)
     {
         ValidateRange(request);
         return reportRepository.GetProductPerformanceAsync(ApplyRoleScope(request), cancellationToken);
     }
 
+    // Lấy số liệu hiệu suất theo nhóm sản phẩm.
     public Task<IReadOnlyList<ProductCategoryPerformanceView>> GetProductCategoryPerformanceAsync(ReportRangeRequest request, CancellationToken cancellationToken = default)
     {
         ValidateRange(request);

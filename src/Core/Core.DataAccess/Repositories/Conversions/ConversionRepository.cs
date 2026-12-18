@@ -40,11 +40,12 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
         return _dbExecutor.QueryAsync<ConversionEntity>(sql, new { ids = ids.ToArray() }, cancellationToken: cancellationToken);
     }
 
+    // Khóa theo chiến dịch và mã đơn trước khi kiểm tra trùng lặp.
     public async Task<ConversionEntity?> GetByCampaignAndOrderForUpdateAsync(
         Guid campaignId, string orderId, IDbTransaction transaction, CancellationToken cancellationToken = default)
     {
-        // Lock the business key even before the first row exists. A second postback
-        // waits for the first commit, then reads its result under ReadCommitted.
+        // Lấy khóa theo khóa nghiệp vụ ngay cả khi bản ghi đầu tiên chưa tồn tại. Postback thứ hai
+        // chờ giao dịch đầu commit rồi đọc kết quả ở mức ReadCommitted.
         await _dbExecutor.ExecuteCommandAsync(
             "select pg_advisory_xact_lock(hashtextextended(@lockKey, 0))",
             new { lockKey = $"postback:{campaignId:D}:{orderId}" }, transaction, cancellationToken);
@@ -96,6 +97,7 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
     public Task<IReadOnlyList<ConversionEntity>> GetForUpdateAsync(IReadOnlyList<Guid> ids, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
         _dbExecutor.QueryAsync<ConversionEntity>("select * from conversions where id = any(@ids) and not is_deleted order by id for update", new { ids = ids.ToArray() }, transaction, cancellationToken);
 
+    // Kiểm tra xem chuyển đổi có thuộc hóa đơn còn hiệu lực hay không.
     public async Task<bool> IsInvoicedAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
         await _dbExecutor.QuerySingleAsync<bool>("""
             select exists(select 1 from invoice_lines il join invoices i on i.id = il.invoice_id
@@ -139,6 +141,7 @@ public sealed class ConversionRepository : BaseRepository<ConversionEntity, Guid
             cancellationToken);
     }
 
+    // Chuyển các đơn đủ trạng thái sang đã thanh toán.
     public Task<int> MarkPaidAsync(IReadOnlyList<Guid> conversionIds, Guid? updatedBy, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         const string sql = """

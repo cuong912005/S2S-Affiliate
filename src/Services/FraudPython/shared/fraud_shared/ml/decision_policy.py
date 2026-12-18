@@ -32,6 +32,7 @@ class DecisionPolicyEngine:
         except Exception:
             logger.exception("Could not load fraud policy; using safe review-only defaults")
             policy = default_policy()
+        # Luật đã yêu cầu kiểm duyệt thì giữ Review dù model dự đoán xác suất thấp.
         if rule_suspicious:
             return PolicyDecision(FraudDecisionAction.review, policy.version, False, "policy:hard-rule-review")
         if model is None or model.mode == "Shadow":
@@ -40,6 +41,7 @@ class DecisionPolicyEngine:
             return PolicyDecision(FraudDecisionAction.allow, policy.version, False, "policy:outside-canary")
         if model.probability < policy.review_threshold:
             return PolicyDecision(FraudDecisionAction.allow, policy.version, True, "policy:model-allow")
+        # Vượt ngưỡng chặn vẫn cần cờ cho phép đề xuất. Mặc định nhánh này trả Review.
         if model.probability >= policy.block_threshold:
             if policy.kill_switch_enabled or not policy.auto_action_enabled or policy.max_auto_actions_per_hour <= 0:
                 return PolicyDecision(FraudDecisionAction.review, policy.version, True, "policy:block-suppressed")

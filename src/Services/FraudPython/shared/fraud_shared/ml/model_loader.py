@@ -66,6 +66,7 @@ class ModelScorer:
             return None
         features = build_model_features(request)
         started = perf_counter()
+        # Một dòng đặc trưng cho một Conversion. Cột 1 là xác suất lớp gian lận.
         probability = float(loaded.estimator.predict_proba([features])[0][1])
         elapsed_ms = (perf_counter() - started) * 1000
         if not 0 <= probability <= 1:
@@ -111,6 +112,7 @@ class ModelScorer:
         canary = by_mode.get("Canary")
         if canary and _canary_selected(self._registry, request):
             return canary
+        # Ngoài nhóm chạy thử, dùng Active nếu có. Shadow chỉ dùng khi không có Canary.
         return by_mode.get("Active") or (None if canary else by_mode.get("Shadow"))
 
 
@@ -125,7 +127,7 @@ def _canary_selected(registry: ModelRegistryProvider, request: FraudEvaluationRe
     return bucket < int(percentage * 100)
 
 
-# Kiểm schema, checksum và kiểu tin cậy trước khi nạp để artifact sai không được dùng chấm đơn.
+# Kiểm tra lược đồ, checksum và định dạng được phép trước khi nạp model.
 def _load_estimator(metadata: FraudModelVersion) -> Any:
     if metadata.feature_schema_version != FEATURE_SCHEMA_VERSION:
         raise ValueError(f"Unsupported feature schema {metadata.feature_schema_version}")
@@ -140,6 +142,7 @@ def _load_estimator(metadata: FraudModelVersion) -> Any:
         if any(not item.startswith(allowed_prefixes) for item in unknown):
             raise ValueError(f"Model artifact contains untrusted type(s): {unknown}")
         estimator = sio.load(path, trusted=unknown)
+        # Chạy thử dự đoán bằng một mẫu cố định để phát hiện model không nhận schema hiện tại.
         estimator.predict_proba([build_model_features(_golden_request())])
         return estimator
     finally:

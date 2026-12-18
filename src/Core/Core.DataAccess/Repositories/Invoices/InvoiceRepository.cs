@@ -17,11 +17,12 @@ public sealed class InvoiceRepository : BaseRepository<InvoiceEntity, Guid>, IIn
 
     public async Task LockPublisherAsync(Guid publisherId, IDbTransaction transaction, CancellationToken cancellationToken = default)
     {
-        // Invoice generators still serialize with each other, while foreign-key
-        // references from a dispute can take KEY SHARE without a lock inversion.
+        // Các luồng tạo hóa đơn vẫn chạy tuần tự với nhau, còn tham chiếu khóa ngoại
+        // từ khiếu nại có thể lấy khóa KEY SHARE mà không đảo thứ tự lấy khóa.
         await _dbExecutor.QuerySingleAsync<Guid>("select id from users where id = @publisherId for no key update", new { publisherId }, transaction, cancellationToken);
     }
 
+    // Khóa dòng hóa đơn trước khi kiểm tra hoặc cập nhật trạng thái.
     public Task<InvoiceEntity?> GetForUpdateAsync(Guid id, IDbTransaction transaction, CancellationToken cancellationToken = default) =>
         _dbExecutor.QuerySingleAsync<InvoiceEntity>("select * from invoices where id = @id and not is_deleted for update", new { id }, transaction, cancellationToken);
 
@@ -42,6 +43,7 @@ public sealed class InvoiceRepository : BaseRepository<InvoiceEntity, Guid>, IIn
         return _dbExecutor.QuerySingleAsync<InvoiceEntity>(sql, new { publisherId, periodFrom, periodTo, currency }, transaction, cancellationToken);
     }
 
+    // Ghi trạng thái, mốc thời gian và thông tin thanh toán của hóa đơn.
     public Task<int> ChangeStatusAsync(
         Guid invoiceId,
         InvoiceStatus status,

@@ -1,4 +1,4 @@
-"""Source identity audit and frozen, leakage-aware partitions for the Times PoC."""
+"""Đối chiếu dữ liệu Times, loại bản ghi trùng và chia mẫu theo nhóm sự kiện."""
 
 import csv
 import hashlib
@@ -45,7 +45,9 @@ def audited_samples(source: Path, snapshot: Path) -> tuple[list[TrainingSample],
             sample = valid.get(row_id)
             if sample is None:
                 continue
+            # Các biến thể chung lượt hiển thị và thời điểm sẽ ở cùng một tập.
             event_key = impression + "|" + _timestamp(row["conversiontime_cr"]).isoformat()
+            # So dữ liệu nguồn để loại dòng trùng. Nhãn được kiểm tra riêng.
             identity = {key: str(value).strip() for key, value in row.items() if key != "conversion_fraud"}
             identity["conversiontime_cr"] = sample.event_time.isoformat()
             fingerprint = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
@@ -55,7 +57,7 @@ def audited_samples(source: Path, snapshot: Path) -> tuple[list[TrainingSample],
                     raise ValueError("Conflicting labels/features for one identical source record")
                 duplicates += 1
                 continue
-            # Stable pseudonymous event identity, independent of source row order.
+            # Mã định danh thay thế của sự kiện ổn định và độc lập với thứ tự dòng nguồn.
             stable_id = "times-event-" + fingerprint[:24]
             retained[fingerprint] = TrainingSample(stable_id, sample.event_time, sample.label, sample.features)
             source_groups[stable_id] = hashlib.sha256(event_key.encode()).hexdigest()[:24]
@@ -105,7 +107,7 @@ def _partitions(labels: np.ndarray, groups: np.ndarray, training: np.ndarray, se
             stratify=labels[reserved], random_state=seed + 1,
         )
         return tuple(np.sort(part) for part in (fitting, calibration, threshold))
-    # Frozen feasibility fallback: 5 -> 4 -> 3 group folds. Actual fractions are recorded.
+    # Cố định phương án dự phòng theo tính khả thi với 5, 4 rồi 3 phần chia theo nhóm. Ghi lại các tỷ lệ thực tế.
     for count in (5, 4, 3):
         if len(set(groups[training])) < count:
             continue
@@ -118,6 +120,7 @@ def _partitions(labels: np.ndarray, groups: np.ndarray, training: np.ndarray, se
                 pairs.sort(key=lambda pair: abs(len(parts[pair[0]]) / len(training) - calibration_fraction)
                            + abs(len(parts[pair[1]]) / len(training) - threshold_fraction))
             for left, right in pairs:
+                # Giữ hai nhóm cho hiệu chỉnh và chọn ngưỡng, ghép phần còn lại để huấn luyện.
                 calibration, threshold = parts[left], parts[right]
                 fitting = np.concatenate([part for index, part in enumerate(parts) if index not in (left, right)])
                 if all(int(labels[part].sum()) >= minimum_positives
@@ -154,7 +157,7 @@ def evaluation_groups(samples: list[TrainingSample], source_groups: dict[str, st
     event_groups = np.array([(source_groups or {}).get(sample.sample_id, sample.sample_id) for sample in samples])
     sites = np.array([str(sample.features["channel"]) for sample in samples])
     if protocol == "unseen_site":
-        # Union sites sharing a source impression, so neither site nor event identity crosses folds.
+        # Gộp các trang web cùng dùng một lượt hiển thị nguồn để mỗi trang web và mỗi sự kiện chỉ thuộc một phần chia.
         parent = {site: site for site in sites}
         def root(site):
             while parent[site] != site:
@@ -187,7 +190,7 @@ def make_folds(samples: list[TrainingSample], config: dict[str, Any], protocol: 
         try:
             if grouped and len(set(groups)) < count:
                 raise ValueError("Too few sites")
-            # Unshuffled greedy grouping balances large site groups substantially better on sklearn 1.6.
+            # Phân nhóm tham lam không xáo trộn giúp cân bằng các nhóm trang web lớn hơn rõ rệt trên sklearn 1.6.
             splitter = StratifiedGroupKFold(count, shuffle=not grouped,
                                            random_state=config["seed"] if not grouped else None)
             folds = []
@@ -198,10 +201,12 @@ def make_folds(samples: list[TrainingSample], config: dict[str, Any], protocol: 
                 if (len(test) < int(config.get("minimum_test_samples", 1))
                         or int(labels[test].sum()) < minimum or int((labels[test] == 0).sum()) < negatives):
                     raise ValueError("Outer test partition does not meet minimum sample/class support")
+                # Chia phần huấn luyện của lượt này thành ba tập. Tập test đã được giữ riêng.
                 fitting, calibration, threshold = _partitions(
                     labels, groups, training, seed, True, *fractions,
                     shuffle_groups=not grouped, minimum_positives=minimum, minimum_negatives=negatives,
                 )
+                # Chia nhỏ tập fitting để chọn tham số mà vẫn giữ các nhóm sự kiện nguyên vẹn.
                 inner = _inner(labels, groups, fitting, config["inner_folds"], seed + 2, True, not grouped)
                 fold = Fold(number, fitting, calibration, threshold, np.sort(test), inner)
                 validate_fold(fold, labels, groups, True)

@@ -18,7 +18,7 @@ public static class ReportCsv
         var text = value switch { null => "", DateTime d => d.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
             DateOnly d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             IFormattable f => f.ToString(null, CultureInfo.InvariantCulture) ?? "", _ => value.ToString() ?? "" };
-        // A quoted CSV cell is still interpreted as a formula by spreadsheets.
+        // Phần mềm bảng tính vẫn có thể hiểu nội dung ô CSV là công thức dù đã đặt trong dấu ngoặc kép.
         if (value is string && text.TrimStart(' ', '\t', '\r', '\n').FirstOrDefault() is '=' or '+' or '-' or '@') text = "'" + text;
         return "\"" + text.Replace("\"", "\"\"") + "\"";
     }
@@ -56,7 +56,7 @@ public sealed class ReportCsvExportProcessor(ReportCsvExportRepository exports, 
                 || job.OwnerRole is not ("Admin" or "Advertiser" or "Publisher") || job.AsOf is null)
                 throw new InvalidDataException("export_payload_invalid");
             key = $"reports/{taskId:N}/{token:N}.{request.Format}";
-            // Ownership comes exclusively from the persisted task, never from the Kafka envelope.
+            // Chỉ xác định chủ sở hữu từ tác vụ đã lưu, bỏ qua thông tin này trong thông điệp Kafka.
             request = request with { Range = job.OwnerRole switch {
                 "Publisher" => request.Range with { PublisherId = job.CreatedBy, AdvertiserId = null },
                 "Advertiser" => request.Range with { AdvertiserId = job.CreatedBy }, _ => request.Range } };

@@ -38,6 +38,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+// Trả trạng thái hoạt động của Dashboard API.
 app.MapHealthChecks("/api/v1/system/health");
 
 app.Run();

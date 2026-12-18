@@ -6,7 +6,7 @@ curl --fail --silent --show-error --location \
   'https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.2/manifests/install.yaml' \
   --output /opt/s2s/bootstrap/argocd-v3.6.2.yaml
 k3s kubectl apply --server-side --force-conflicts -n argocd -f /opt/s2s/bootstrap/argocd-v3.6.2.yaml
-# One application on one VPS needs neither an ApplicationSet controller nor SSO.
+# Một ứng dụng trên một VPS có thể chạy mà không cần bộ điều khiển ApplicationSet hay SSO.
 k3s kubectl -n argocd scale deployment argocd-applicationset-controller argocd-dex-server argocd-notifications-controller --replicas=0
 k3s kubectl -n argocd set resources statefulset/argocd-application-controller \
   --requests=cpu=100m,memory=128Mi --limits=cpu=1,memory=512Mi

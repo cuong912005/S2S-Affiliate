@@ -41,7 +41,7 @@ def commerce_events(path, delay_days):
         history = histories[event['entity']]
         while history and history[0] < event['time']-timedelta(hours=24):
             history.popleft()
-        # Strict inequality avoids treating simultaneous transactions as known history.
+        # Dùng bất đẳng thức nghiêm ngặt để các giao dịch đồng thời không bị tính vào lịch sử đã biết.
         earlier = [time for time in history if time < event['time']]
         event['features'].update(events24h=len(earlier), events1h=sum(
             time >= event['time']-timedelta(hours=1) for time in earlier))
@@ -94,7 +94,7 @@ def run(config, client):
               'llm_reflection': static[n:].copy(), 'non_llm_rules': static[n:].copy()}
     test_positions = {index: pos for pos, index in enumerate(test)}
     rules, control_rules, updates = [], [], []
-    # Baseline predictions for dev are fixed before any reflection and exposed only as matured history.
+    # Cố định dự đoán đường cơ sở cho tập phát triển trước mọi lần rà soát lỗi và chỉ cung cấp khi dữ liệu đã đủ hạn quan sát.
     dev_scores = predict([rows[i] for i in train], labels[train], [rows[i] for i in development], config, seed)[0]
     known_scores = {i: float(score) for i, score in zip(development, dev_scores, strict=True)}
     known_scores.update({i: float(score) for i, score in zip(test, static[n:], strict=True)})
@@ -112,7 +112,7 @@ def run(config, client):
                     scores[method][positions] = values
                 updates.append(saved['update'])
                 continue
-            # Only past, matured labels. Proposal and verification devices are disjoint.
+            # Chỉ dùng nhãn quá khứ đã đủ hạn quan sát. Tập thiết bị dùng để đề xuất và kiểm chứng không trùng nhau.
             eligible = [i for i in development+test if i in known_scores
                         and events[i]['time'] < cutoff and events[i]['labelKnownAt'] <= cutoff]
             proposal = [i for i in eligible if int(events[i]['entity'], 16) % 2 == 0]
@@ -120,7 +120,7 @@ def run(config, client):
             assert not ({events[i]['entity'] for i in proposal} & {events[i]['entity'] for i in verify})
             assert all(events[i]['labelKnownAt'] <= cutoff for i in proposal+verify)
             if min(len(proposal), len(verify)) > 20 and len(set(labels[proposal])) == 2 and len(set(labels[verify])) == 2:
-                # Restrict reflection to recent 60-day history; sample deterministically without label selection.
+                # Chỉ rà soát 60 ngày gần nhất và lấy mẫu theo cách xác định, độc lập với nhãn.
                 proposal = [i for i in proposal if events[i]['time'] >= cutoff-timedelta(days=60)]
                 verify = [i for i in verify if events[i]['time'] >= cutoff-timedelta(days=60)]
                 new_rules, trace = reflection_search([rows[i] for i in proposal], labels[proposal],
@@ -133,7 +133,7 @@ def run(config, client):
             else:
                 trace, control_trace = [], []
             query = [rows[i] for i in current]
-            # Keep threshold locked at May's F1 optimum for all temporal policies.
+            # Giữ ngưỡng đạt F1 tốt nhất của tháng 5 cho mọi chính sách theo thời gian.
             scores['llm_reflection'][positions] = escalated(static[n:][positions], query, rules)
             scores['non_llm_rules'][positions] = escalated(static[n:][positions], query, control_rules)
             matured_train = [i for i, event in enumerate(events) if event['time'] < cutoff and event['labelKnownAt'] <= cutoff]

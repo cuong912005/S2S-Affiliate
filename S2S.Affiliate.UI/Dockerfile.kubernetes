@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Empty base URLs make all API calls use the same origin as the web UI.
+# Khi base URL để trống, mọi lệnh gọi API dùng chung origin với giao diện web.
 ENV VITE_MANAGEMENT_API_URL="/management" VITE_DASHBOARD_API_URL="/dashboard" VITE_TRACKING_API_URL="/tracking" VITE_POSTBACK_API_URL="/postback" VITE_FRAUD_API_URL="/fraud" VITE_NOTIFICATION_API_URL="/notifications"
 RUN npm run build
 

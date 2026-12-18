@@ -53,6 +53,7 @@ class LlmFraudAnalyzer:
             tool_calls = message.get("tool_calls") or []
 
             if tool_calls:
+                # Công cụ chỉ đọc thông tin từ request và kết quả đã chấm để LLM giải thích.
                 registry = FraudToolRegistry(request, rule_result)
                 messages = [*payload["messages"], message]
 

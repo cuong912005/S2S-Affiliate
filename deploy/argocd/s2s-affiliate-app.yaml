@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    # CI promotes explicit SHA tags to this repository. No image updater writer.
+    # CI cập nhật repo này bằng các image chỉ rõ mã SHA. cập nhật image không ghi vào repo.
     repoURL: REPLACE_WITH_GITOPS_REPO_URL
     targetRevision: main
     path: deploy/helm/s2s-affiliate

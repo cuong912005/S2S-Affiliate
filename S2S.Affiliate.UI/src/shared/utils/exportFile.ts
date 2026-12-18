@@ -24,7 +24,7 @@ export function downloadExportBlob(blob: Blob, name: string, fallbackFormat: Exp
     link.click()
   } finally {
     link.remove()
-    // Allow the browser to start reading the file before releasing its object URL.
+    // Cho trình duyệt bắt đầu đọc tệp trước khi thu hồi URL của đối tượng.
     setTimeout(() => URL.revokeObjectURL(url), 1_000)
   }
 }

@@ -4,7 +4,7 @@ namespace S2S.Infrastructure.Logging;
 
 public sealed class LogService : ILogService
 {
-    /// <summary>Shared NLog factory, available to legacy callers that need a named logger.</summary>
+    /// <summary>Đối tượng tạo logger NLog dùng chung cho mã cũ cần logger có tên.</summary>
     public static LogFactory CurrentLogger => LogManager.LogFactory;
 
     public void Debug(string loggerName, string message, IReadOnlyDictionary<string, object?>? properties = null) =>

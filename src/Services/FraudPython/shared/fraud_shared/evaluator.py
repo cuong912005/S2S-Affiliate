@@ -37,14 +37,17 @@ class FraudEvaluator:
             model_result = self._model_scorer.score(request) if self._model_scorer else None
         except Exception:
             logger.exception("Fraud model inference failed; falling back to rules")
+        # Chính sách dựa vào kết quả luật và dự đoán để chọn hành động.
         policy = self._policy_engine.decide(
             request,
             rule_result.decision == FraudDecision.suspicious,
             model_result,
         )
         risk_score = rule_result.risk_score
+        # Điểm tổng hợp dùng điểm lớn hơn khi policy cho phép model tác động.
         if model_result and policy.model_applied:
             risk_score = max(risk_score, model_result.score)
+        # Review và BlockRecommended đều được lưu dưới kết quả Suspicious.
         decision = FraudDecision.suspicious if policy.action.value != "Allow" else FraudDecision.valid
         reason_codes = [*rule_result.reason_codes, policy.reason_code]
         if model_result:
@@ -66,6 +69,7 @@ class FraudEvaluator:
             inferenceMs=model_result.inference_ms if model_result else None,
             model_features=model_result.features if model_result else None,
         )
+        # Đưa kết quả đã chấm vào LLM để bổ sung diễn giải và các nhãn chú thích.
         llm_result = self._llm_analyzer.analyze(request, combined)
 
         if llm_result is None:
@@ -90,6 +94,8 @@ class FraudEvaluator:
 
 
 def _merge_results(rule_result: FraudEvaluationResponse, llm_result: FraudEvaluationResponse) -> FraudEvaluationResponse:
+    # Tham số rule_result tại đây là kết quả đã qua cả luật, model và chính sách.
+    # Giữ điểm, quyết định và hành động đó khi hợp nhất phần giải thích.
     risk_score = rule_result.risk_score
     decision = rule_result.decision
     matched_rules = [*rule_result.matched_rules]

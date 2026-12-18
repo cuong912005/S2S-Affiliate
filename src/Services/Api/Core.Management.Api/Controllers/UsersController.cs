@@ -18,6 +18,7 @@ public sealed class UsersController
 {
     private readonly IUserBusiness _userBusiness;
 
+    // Xóa mềm tài khoản theo phiên bản được gửi.
     [HttpDelete("{id}")]
     [AuthorizePermission(Permissions.Users.Delete)]
     public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken) =>
@@ -29,6 +30,7 @@ public sealed class UsersController
         _userBusiness = userBusiness;
     }
 
+    // Tạo tài khoản người dùng mới.
     [HttpPost]
     [AuthorizePermission(Permissions.Users.Create)]
     public override Task<ActionResult<ApiResponse<IdResponse<Guid>>>> CreateAsync(
@@ -38,6 +40,7 @@ public sealed class UsersController
         return base.CreateAsync(dto, cancellationToken);
     }
 
+    // Cập nhật thông tin tài khoản.
     [HttpPut("{id}")]
     [AuthorizePermission(Permissions.Users.Update)]
     public override Task<ActionResult<ApiResponse<object?>>> UpdateAsync(
@@ -48,9 +51,9 @@ public sealed class UsersController
         return base.UpdateAsync(id, dto, cancellationToken);
     }
 
+    // Đổi vai trò qua lệnh riêng để đồng thời cập nhật quyền và thu hồi phiên cũ.
     [HttpPost("{id}/change-role")]
     [AuthorizePermission(Permissions.Users.ChangeRole)]
-    // Đổi vai trò qua lệnh riêng để đồng thời cập nhật quyền và thu hồi phiên cũ.
     public async Task<ActionResult<ApiResponse<object?>>> ChangeRoleAsync(
         [FromRoute] Guid id,
         [FromBody] UpdateUserRolesRequest request,
@@ -60,6 +63,7 @@ public sealed class UsersController
         return Ok(ApiResponse<object?>.Ok(null, "Cap nhat vai tro thanh cong."));
     }
 
+    // Khóa tài khoản tạm thời.
     [HttpPost("{id}/lock")]
     [AuthorizePermission(Permissions.Users.Lock)]
     public async Task<ActionResult<ApiResponse<object?>>> LockAsync(
@@ -71,6 +75,7 @@ public sealed class UsersController
         return Ok(ApiResponse<object?>.Ok(null, "Khoa tai khoan thanh cong."));
     }
 
+    // Mở khóa tài khoản người dùng.
     [HttpPost("{id}/unlock")]
     [AuthorizePermission(Permissions.Users.Lock)]
     public async Task<ActionResult<ApiResponse<object?>>> UnlockAsync(

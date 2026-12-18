@@ -30,7 +30,7 @@ public static class GoogleOAuthExtensions
         }
 
         if (!settings.Enabled) return services;
-        // The handler's ticket event handles the response; no external cookie session is issued.
+        // Sự kiện ticket của trình xử lý gửi phản hồi mà không tạo phiên cookie bên ngoài.
         services.AddAuthentication().AddCookie("OAuthExternal", o => o.Cookie.Name = "s2s.oauth.external")
             .AddOpenIdConnect(GoogleOAuthOptions.Scheme, options =>
             {
@@ -38,6 +38,7 @@ public static class GoogleOAuthExtensions
                 options.Authority = "https://accounts.google.com";
                 options.ClientId = settings.ClientId;
                 options.ClientSecret = settings.ClientSecret;
+                // Khai báo endpoint nhận kết quả xác thực từ Google.
                 options.CallbackPath = GoogleOAuthOptions.CallbackPath;
                 options.ResponseType = OpenIdConnectResponseType.Code;
                 options.ResponseMode = OpenIdConnectResponseMode.Query;
@@ -49,7 +50,7 @@ public static class GoogleOAuthExtensions
                 options.Scope.Add("openid");
                 options.Scope.Add("email");
                 options.Scope.Add("profile");
-                // Lax cookies work on the top-level GET callback, including HTTP loopback development.
+                // Cookie SameSite=Lax hoạt động với yêu cầu GET callback cấp cao nhất, kể cả khi phát triển qua HTTP loopback.
                 options.CorrelationCookie.SameSite = SameSiteMode.Lax;
                 options.NonceCookie.SameSite = SameSiteMode.Lax;
                 var secure = new Uri(settings.PublicBaseUrl).Scheme == "https" ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
@@ -59,7 +60,7 @@ public static class GoogleOAuthExtensions
                 {
                     OnRedirectToIdentityProvider = context =>
                     {
-                        // Use a configured public origin, never a client-controlled Host/forwarded header.
+                        // Dùng origin công khai từ cấu hình và bỏ qua tiêu đề Host hoặc tiêu đề chuyển tiếp do máy khách kiểm soát.
                         context.ProtocolMessage.RedirectUri = settings.PublicBaseUrl.TrimEnd('/') + GoogleOAuthOptions.CallbackPath;
                         context.ProtocolMessage.Prompt = "select_account";
                         return Task.CompletedTask;

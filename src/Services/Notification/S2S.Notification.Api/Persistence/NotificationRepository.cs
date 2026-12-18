@@ -100,6 +100,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         return await connection.QuerySingleOrDefaultAsync<StoredNotification>(command);
     }
 
+    // Lấy dữ liệu phân trang thông báo theo người nhận.
     public async Task<NotificationPage> GetPageAsync(
         Guid userId,
         int limit,
@@ -141,6 +142,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         return new NotificationPage(rows.Select(ToView).ToArray(), nextCursor);
     }
 
+    // Đếm các thông báo của người nhận chưa có thời điểm đọc.
     public async Task<long> GetUnreadCountAsync(Guid userId, CancellationToken cancellationToken)
     {
         const string sql = "select count(*) from notifications where recipient_user_id = @userId and read_at is null";
@@ -148,6 +150,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         return await connection.ExecuteScalarAsync<long>(new CommandDefinition(sql, new { userId }, cancellationToken: cancellationToken));
     }
 
+    // Ghi thời điểm đọc của một thông báo thuộc người hiện tại.
     public async Task<bool> MarkReadAsync(Guid userId, Guid notificationId, CancellationToken cancellationToken)
     {
         const string sql = "update notifications set read_at = coalesce(read_at, @now) where id = @notificationId and recipient_user_id = @userId";
@@ -155,6 +158,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         return await connection.ExecuteAsync(new CommandDefinition(sql, new { userId, notificationId, now = DateTime.UtcNow }, cancellationToken: cancellationToken)) == 1;
     }
 
+    // Ghi thời điểm đọc cho mọi thông báo chưa đọc của người nhận.
     public async Task<int> MarkAllReadAsync(Guid userId, CancellationToken cancellationToken)
     {
         const string sql = "update notifications set read_at = @now where recipient_user_id = @userId and read_at is null";
@@ -162,6 +166,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         return await connection.ExecuteAsync(new CommandDefinition(sql, new { userId, now = DateTime.UtcNow }, cancellationToken: cancellationToken));
     }
 
+    // Đọc các quy tắc nhận thông báo riêng của người dùng.
     public async Task<IReadOnlyList<StoredNotificationRule>> GetRulesAsync(Guid userId, CancellationToken cancellationToken)
     {
         const string sql = """
@@ -173,6 +178,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         return (await connection.QueryAsync<StoredNotificationRule>(new CommandDefinition(sql, new { userId }, cancellationToken: cancellationToken))).ToArray();
     }
 
+    // Chèn hoặc cập nhật quy tắc theo người dùng và phạm vi.
     public async Task UpsertRuleAsync(
         Guid userId,
         string scopeType,
@@ -205,6 +211,7 @@ public sealed class NotificationRepository(NpgsqlDataSource dataSource)
         }, cancellationToken: cancellationToken));
     }
 
+    // Xóa quy tắc riêng của người dùng theo phạm vi được chọn.
     public async Task DeleteRuleAsync(Guid userId, string scopeType, string scopeKey, CancellationToken cancellationToken)
     {
         const string sql = "delete from notification_rules where user_id = @userId and scope_type = @scopeType and scope_key = @scopeKey";

@@ -10,8 +10,8 @@ using S2S.SharedKernel.Events;
 
 namespace Core.Export.Worker;
 
-// Owns its consumer. Only this loop touches Kafka; database/file work is async.
-// At most one unacknowledged record per partition, preventing offset skips.
+// Vòng lặp này sở hữu consumer và là nơi duy nhất truy cập Kafka. Thao tác cơ sở dữ liệu và tệp chạy bất đồng bộ.
+// Mỗi phân vùng chỉ có tối đa một bản ghi chưa xác nhận để tránh bỏ qua offset.
 public sealed class ReportExportWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<ReportExportWorker> logger) : BackgroundService
 {
     private readonly Dictionary<TopicPartition, PendingDelivery> _pending = [];
@@ -46,8 +46,8 @@ public sealed class ReportExportWorker(IServiceScopeFactory scopes, IConfigurati
                         var retryAt = await delivery.Work;
                         if (retryAt is not null)
                         {
-                            // A busy lease or backoff is not an acknowledgement.
-                            // Keep polling while this partition waits, then try this record again.
+                            // Lượt xử lý đang do tiến trình khác giữ hoặc đang chờ thử lại vẫn chưa được xác nhận.
+                            // Tiếp tục thăm dò Kafka trong khi phân vùng này chờ, rồi thử lại bản ghi hiện tại.
                             delivery.Work = null;
                             delivery.DueAt = retryAt.Value > DateTime.UtcNow ? retryAt.Value : DateTime.UtcNow.AddMilliseconds(100);
                             continue;
@@ -69,8 +69,8 @@ public sealed class ReportExportWorker(IServiceScopeFactory scopes, IConfigurati
                     catch (Exception error)
                     {
                         logger.LogWarning("Export delivery deferred ({ErrorType}).", error.GetType().Name);
-                        // If committing failed, retain the completed result and retry only the
-                        // commit. If processing failed, replay this same uncommitted record.
+                        // Nếu commit offset thất bại, giữ kết quả đã xử lý và chỉ thử lại thao tác
+                        // commit. Nếu xử lý thất bại, phát lại chính bản ghi chưa commit này.
                         if (delivery.Work.IsFaulted || delivery.Work.IsCanceled) delivery.Work = null;
                         delivery.DueAt = DateTime.UtcNow.AddSeconds(2);
                     }
@@ -84,13 +84,13 @@ public sealed class ReportExportWorker(IServiceScopeFactory scopes, IConfigurati
                 }
                 try
                 {
-                    // Poll even during file writes/backoff, avoiding max.poll.interval
-                    // rebalances and allowing unrelated partitions to make progress.
+                    // Tiếp tục thăm dò ngay cả khi đang ghi tệp hoặc chờ thử lại để tránh tái cân bằng do
+                    // vượt max.poll.interval và để các phân vùng khác vẫn xử lý được.
                     var record = consumer.Consume(TimeSpan.FromMilliseconds(100));
                     if (record is null) continue;
                     if (_pending.TryGetValue(record.TopicPartition, out var held))
                     {
-                        // Preserve any prefetched record from a paused partition.
+                        // Giữ mọi bản ghi đã đọc trước từ phân vùng đang tạm dừng.
                         held.BufferedOffset = Math.Min(held.BufferedOffset ?? record.Offset.Value, record.Offset.Value);
                         consumer.Seek(new TopicPartitionOffset(record.TopicPartition, new Offset(held.BufferedOffset.Value)));
                         consumer.Pause(new[] { record.TopicPartition });

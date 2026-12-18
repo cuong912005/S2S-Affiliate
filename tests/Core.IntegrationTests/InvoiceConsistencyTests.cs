@@ -42,7 +42,7 @@ public sealed class InvoiceConsistencyTests : PartnerApiFixture
     {
         var conversion = await SeedConversionAsync();
         var id = await GenerateAsync();
-        // Simulate inconsistent data from an older deployment, bypassing business guards.
+        // Bỏ qua kiểm tra nghiệp vụ để mô phỏng dữ liệu không nhất quán từ bản triển khai cũ.
         await Db.ExecuteCommandAsync($"update conversions set {mutation} where id = @id", new { conversion.Id });
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, $"/api/v1/invoices/{id}/issue")).StatusCode);
         await Db.ExecuteCommandAsync("update invoices set status = 2 where id = @id", new { id });

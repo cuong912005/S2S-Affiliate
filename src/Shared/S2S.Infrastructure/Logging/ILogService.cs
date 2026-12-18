@@ -1,6 +1,6 @@
 namespace S2S.Infrastructure.Logging;
 
-/// <summary>Writes structured application logs through the configured NLog pipeline.</summary>
+/// <summary>Ghi nhật ký ứng dụng có cấu trúc qua luồng xử lý NLog đã cấu hình.</summary>
 // Thuộc tính log giữ dạng cấu trúc để truy vấn theo đối tượng và correlation trong hệ giám sát.
 public interface ILogService
 {

@@ -18,6 +18,7 @@ public interface IPublisherConversionRepository
 
 public sealed class PublisherConversionRepository(IDbExecutor db) : IPublisherConversionRepository
 {
+    // Lấy dữ liệu phân trang chuyển đổi của nhà xuất bản.
     public async Task<PagedResult<PublisherConversionReadEntity>> SearchAsync(QueryFilter scopedFilter, CancellationToken cancellationToken)
     {
         var builder = new SqlQueryBuilder(EntityMap.Create<PublisherConversionReadEntity>());
@@ -28,6 +29,7 @@ public sealed class PublisherConversionRepository(IDbExecutor db) : IPublisherCo
         return new(items, scopedFilter.PageIndex, scopedFilter.PageSize, total);
     }
 
+    // Đọc đơn từ view và ràng buộc theo mã nhà xuất bản.
     public Task<PublisherConversionReadEntity?> GetAsync(Guid id, Guid publisherId, CancellationToken cancellationToken) =>
         db.QuerySingleAsync<PublisherConversionReadEntity>("select * from vw_publisher_conversions where id = @id and publisher_id = @publisherId and not is_deleted",
             new { id, publisherId }, cancellationToken: cancellationToken);

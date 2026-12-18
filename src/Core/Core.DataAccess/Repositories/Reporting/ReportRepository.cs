@@ -6,6 +6,7 @@ namespace S2S.Core.DataAccess.Repositories.Reporting;
 
 public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
 {
+    // Tính các chỉ số trong kỳ từ các view báo cáo.
     public async Task<ReportMetricView> GetMetricAsync(ReportRangeRequest request, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -84,6 +85,7 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
             row.SuspiciousCount, row.UnitsSold, row.ProductRevenue, row.UniqueProducts);
     }
 
+    // Nhóm và tính số liệu theo chiến dịch.
     public Task<IReadOnlyList<ReportBreakdownView>> GetCampaignBreakdownAsync(ReportRangeRequest request, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -175,6 +177,7 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
         return dbExecutor.QueryAsync<ReportBreakdownView>(sql, BuildParameters(request), cancellationToken: cancellationToken);
     }
 
+    // Nhóm dòng chuyển đổi theo sản phẩm và tiền tệ.
     public Task<IReadOnlyList<ProductPerformanceView>> GetProductPerformanceAsync(
         ReportRangeRequest request,
         CancellationToken cancellationToken = default)
@@ -208,6 +211,7 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
         return dbExecutor.QueryAsync<ProductPerformanceView>(sql, BuildParameters(request), cancellationToken: cancellationToken);
     }
 
+    // Nhóm dòng chuyển đổi theo danh mục và tiền tệ.
     public Task<IReadOnlyList<ProductCategoryPerformanceView>> GetProductCategoryPerformanceAsync(
         ReportRangeRequest request,
         CancellationToken cancellationToken = default)

@@ -36,7 +36,7 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
     public async Task<S2S.SharedKernel.Results.PagedResult<CampaignEntity>> GetPublisherCatalogAsync(
         S2S.SharedKernel.Filtering.QueryFilter filter, CancellationToken cancellationToken = default)
     {
-        // A catalog has a fixed public scope; caller filters cannot broaden it.
+        // Danh mục có phạm vi công khai cố định. Bộ lọc của bên gọi chỉ có thể thu hẹp phạm vi đó.
         const string predicate = """
             from vw_core_campaigns
             where is_deleted = false and status = @status
@@ -52,6 +52,7 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
         return new(rows, page, size, total);
     }
 
+    // Tra các chiến dịch thuộc nhà quảng cáo được yêu cầu.
     public Task<IReadOnlyList<CampaignEntity>> GetByAdvertiserAsync(Guid advertiserId, CancellationToken cancellationToken = default)
     {
         const string sql = """
@@ -64,6 +65,7 @@ public sealed class CampaignRepository : BaseRepository<CampaignEntity, Guid>, I
         return _dbExecutor.QueryAsync<CampaignEntity>(sql, new { advertiserId }, cancellationToken: cancellationToken);
     }
 
+    // Tra chiến dịch theo mã gửi kèm postback.
     public Task<CampaignEntity?> GetByCampaignCodeAsync(string campaignCode, CancellationToken cancellationToken = default)
     {
         const string sql = """

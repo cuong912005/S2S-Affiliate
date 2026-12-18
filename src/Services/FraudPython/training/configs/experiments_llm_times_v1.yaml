@@ -17,11 +17,11 @@ review_budget: 0.1
 review_recall_target: 0.8
 threshold_policies: [recall_target, review_budget]
 feature_set_by_protocol: {record: engineered, unseen_site: duration_browser}
-# Fixed before scoring; these are controlled new baselines, not the historical tuned winner.
+# Cố định trước khi chấm điểm. Đây là các đường cơ sở mới có kiểm soát, độc lập với cấu hình tối ưu từ thử nghiệm cũ.
 catboost_parameters: {depth: 4, iterations: 200, learning_rate: 0.1, l2_leaf_reg: 10}
 neighbors: [4, 8, 16]
 fusion_weights: [0.0, 0.1, 0.25, 0.5, 0.75, 1.0]
 routing_rates: [0.1, 0.25, 0.5]
 offline_transforms: [duration_sqrt, duration_square_log, browser_duration, without_site]
-# Live runs stop as incomplete at either ceiling; increase only in a new config before scoring.
+# Lần chạy thực tế được đánh dấu chưa hoàn tất khi chạm một trong hai giới hạn. Chỉ nâng giới hạn bằng cấu hình mới trước khi chấm điểm.
 llm_budget: {max_calls: 200, max_tokens: 500000, timeout: 30}

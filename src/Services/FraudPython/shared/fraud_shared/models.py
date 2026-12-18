@@ -52,7 +52,7 @@ class FraudEvaluationRequest(BaseModel):
     @field_validator("occurred_at")
     @classmethod
     def normalize_event_time(cls, value: datetime) -> datetime:
-        # Historical clients sent naive UTC; retain that interpretation explicitly.
+        # Máy khách cũ gửi thời điểm UTC không kèm múi giờ. Tiếp tục diễn giải rõ ràng theo UTC.
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
     @field_validator("object_type")

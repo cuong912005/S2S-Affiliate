@@ -45,7 +45,7 @@ def rank_key(labels, scores, ids):
 
 
 def select_weight(labels, baseline, signal, ids, weights):
-    # Ties prefer less dependence on the experimental signal.
+    # Khi kết quả bằng nhau, ưu tiên phương án ít phụ thuộc hơn vào tín hiệu đang thử nghiệm.
     return max(weights, key=lambda weight: (*rank_key(labels, (1-weight)*baseline + weight*signal, ids), -weight))
 
 
@@ -58,7 +58,7 @@ def retrieval_scores(index, rows, ids, groups, k):
 
 def llm_scores(client, rows, ids, groups, baseline, index, k, namespace, retrieval):
     if not retrieval and client.shared_current_cache:
-        # This prompt contains no fitted model/retrieval state: exact identical events can be reused safely.
+        # Lời nhắc không chứa trạng thái của mô hình đã huấn luyện hay hệ truy xuất, nên có thể dùng lại kết quả cho sự kiện giống hệt nhau.
         namespace = "current-only/" + digest(sorted(rows[0]))
     def finish(item, signal):
         row, sample_id, group, fallback = item
@@ -143,7 +143,7 @@ def run_fold(samples, manifest, fold, protocol, config, client=None):
                 "innerRetrievalAP": {str(key): float(average_precision_score(y, score))
                                      for key, score in oof_neighbors.items()}}
 
-    # The offline control is a predeclared bounded search, never reported as LLM-generated.
+    # Phương án đối chứng ngoại tuyến dùng không gian tìm kiếm giới hạn đã khai báo trước và được báo cáo riêng với kết quả do LLM sinh.
     proposals = list(config["offline_transforms"])
     llm_proposals = []
     if client:
@@ -179,7 +179,7 @@ def run_fold(samples, manifest, fold, protocol, config, client=None):
     for method_name, candidates in (("offline_feature_search", proposals), ("llm_feature_search", llm_proposals)):
         if not candidates:
             continue
-        # Include the unmodified baseline; do not force adoption of a worse candidate.
+        # Đưa đường cơ sở nguyên gốc vào so sánh để có thể giữ lại khi ứng viên cho kết quả kém hơn.
         options = [None, *candidates]
         selected = max(options, key=lambda name: rank_key(y, oof_base, fitting_ids) if name is None
                        else candidate_results[name]["rankKey"])
@@ -200,7 +200,7 @@ def run_fold(samples, manifest, fold, protocol, config, client=None):
         full_llm = {}
         for mode in oof_llm:
             blocks, events = [], []
-            # Never batch calibration/threshold/test together: even query features stay partition-local.
+            # Tách riêng các lô hiệu chỉnh, chọn ngưỡng và kiểm thử. Ngay cả đặc trưng truy vấn cũng chỉ dùng dữ liệu cùng tập.
             for partition_name, part in zip(("calibration", "threshold", "test"), score_parts, strict=True):
                 block, block_events = llm_scores(client, queries[part], query_ids[part], query_groups[part], base[part], index, k,
                                                 f"{protocol}/{fold.number}/{partition_name}/{mode}", mode == "retrieved")
@@ -213,7 +213,7 @@ def run_fold(samples, manifest, fold, protocol, config, client=None):
             llm_weight = select_weight(y, oof_base, oof_llm[mode], fitting_ids, config["fusion_weights"])
             methods["catboost_llm_"+mode] = (1-llm_weight)*base + llm_weight*scores
             settings[mode+"LlmWeight"] = llm_weight
-        # Routing threshold and fusion are selected using fitting OOF only.
+        # Chỉ dùng dự đoán ngoài phần chia (OOF) của tập huấn luyện để chọn ngưỡng định tuyến và cách kết hợp điểm.
         routing_results = []
         for rate in config["routing_rates"]:
             boundary = float(np.quantile(abs(oof_base - 0.5), rate))
@@ -245,7 +245,7 @@ def run_fold(samples, manifest, fold, protocol, config, client=None):
                           for policy in config["threshold_policies"]}
             metrics = evaluate(test_samples, test_score, thresholds)
             if variant == "raw_rank":
-                # Ordinal/smoothed/blended scores have not been calibrated as probabilities.
+                # Điểm thứ bậc, điểm làm trơn và điểm kết hợp đều chưa được hiệu chỉnh thành xác suất.
                 metrics.pop("probabilityQuality")
             reports.append({"protocol": protocol, "fold": fold.number, "method": name, "variant": variant,
                             "metrics": metrics, "sigmoidSlope": float(calibrator.model.coef_[0, 0])})
@@ -356,7 +356,7 @@ def run(config_path, live=False, plan_only=False):
                 "sampleIds": [sample.sample_id for sample in samples],
                 "labels": {sample.sample_id: sample.label for sample in samples},
                 "splits": {name: fold_manifest(folds, samples) for name, folds in splits.items()}}
-    # Validate live credentials before creating a run; keys never enter protocol/artifacts.
+    # Xác thực thông tin truy cập dịch vụ trước khi tạo lần chạy. Khóa không xuất hiện trong giao thức hay tệp kết quả.
     client = EvidenceClient(Path(config["cache_root"]), **config["llm_budget"]) if live and not plan_only else None
     if client:
         protocol["llmModel"] = client.model

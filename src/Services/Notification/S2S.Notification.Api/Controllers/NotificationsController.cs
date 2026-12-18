@@ -17,6 +17,7 @@ public sealed class NotificationsController(
     NotificationRepository repository,
     IHubContext<NotificationHub> hubContext) : ControllerBase
 {
+    // Liệt kê thông báo của người dùng hiện tại.
     [HttpGet]
     public async Task<ActionResult<ApiResponse<NotificationPage>>> GetPageAsync(
         [FromQuery] string? cursor,
@@ -48,6 +49,7 @@ public sealed class NotificationsController(
         }
     }
 
+    // Đếm thông báo chưa đọc của người dùng hiện tại.
     [HttpGet("unread-count")]
     public async Task<ActionResult<ApiResponse<NotificationUnreadCountView>>> GetUnreadCountAsync(CancellationToken cancellationToken)
     {
@@ -55,8 +57,8 @@ public sealed class NotificationsController(
         return Ok(ApiResponse<NotificationUnreadCountView>.Ok(new NotificationUnreadCountView(count)));
     }
 
-    [HttpPatch("{id:guid}/read")]
     // Lệnh đọc gắn với user hiện tại rồi đồng bộ số chưa đọc cho các phiên realtime của cùng người.
+    [HttpPatch("{id:guid}/read")]
     public async Task<ActionResult<ApiResponse<object?>>> MarkReadAsync(Guid id, CancellationToken cancellationToken)
     {
         var userId = UserId();
@@ -69,6 +71,7 @@ public sealed class NotificationsController(
         return Ok(ApiResponse<object?>.Ok(null, "Đã đánh dấu thông báo là đã đọc."));
     }
 
+    // Đánh dấu tất cả thông báo của người dùng đã đọc.
     [HttpPost("read-all")]
     public async Task<ActionResult<ApiResponse<object?>>> MarkAllReadAsync(CancellationToken cancellationToken)
     {

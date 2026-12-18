@@ -18,6 +18,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
 
     protected EntityMap Map { get; } = EntityMap.Create<TEntity>();
 
+    // Đọc một bản ghi chưa xóa từ bảng hoặc view theo khóa chính.
     public Task<TEntity?> GetByIdAsync(TKey id, CancellationToken cancellationToken = default)
     {
         var sql = $"select * from {Map.ReadSourceName} where {Map.PrimaryKeyColumn} = @id and is_deleted = false";
@@ -30,6 +31,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
         return dbExecutor.QueryAsync<TEntity>(query.Sql, query.Parameters, cancellationToken: cancellationToken);
     }
 
+    // Lấy một trang dữ liệu và tổng số bản ghi khớp bộ lọc.
     public async Task<PagedResult<TEntity>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var builder = new SqlQueryBuilder(Map);
@@ -41,6 +43,7 @@ public abstract class BaseRepository<TEntity, TKey>(IDbExecutor dbExecutor) : IB
         return new PagedResult<TEntity>(items, filter.PageIndex, filter.PageSize, totalItems);
     }
 
+    // Chèn bản ghi bằng tham số SQL và trả về khóa chính.
     public async Task<TKey> InsertAsync(TEntity entity, IDbTransaction? transaction = null, CancellationToken cancellationToken = default)
     {
         if (EqualityComparer<TKey>.Default.Equals(entity.Id, default))

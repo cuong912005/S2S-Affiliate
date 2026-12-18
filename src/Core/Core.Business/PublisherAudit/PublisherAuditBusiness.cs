@@ -37,18 +37,20 @@ public sealed class PublisherConversionBusiness(IPublisherConversionRepository r
         return access.UserId;
     }
 
+    // Lấy danh sách chuyển đổi của nhà xuất bản đang đăng nhập.
     public async Task<PagedResult<PublisherConversionView>> SearchAsync(QueryFilter filter, CancellationToken cancellationToken)
     {
         var publisherId = RequirePublisher();
         filter = ReadQueryGuard.Validate(filter, Fields, "ConvertedAt");
         var conditions = filter.Conditions.ToList();
-        // The server condition is always ANDed with any client filter, never replaced by it.
+        // Điều kiện của máy chủ luôn được kết hợp bằng AND với mọi bộ lọc của máy khách.
         conditions.Add(new("PublisherId", FilterOperator.Equal, publisherId));
         if (!string.IsNullOrWhiteSpace(filter.Search)) conditions.Add(new("OrderId", FilterOperator.Contains, filter.Search.Trim()));
         var result = await repository.SearchAsync(filter with { Conditions = conditions }, cancellationToken);
         return new(result.Items.Select(ToView).ToArray(), result.PageIndex, result.PageSize, result.TotalItems);
     }
 
+    // Đọc chi tiết đơn thuộc nhà xuất bản hiện tại.
     public async Task<PublisherConversionView> GetAsync(Guid id, CancellationToken cancellationToken) =>
         ToView(await GetOwnedAsync(id, cancellationToken));
 
@@ -89,6 +91,7 @@ public sealed class AuditSearchBusiness(IAuditLogRepository repository, PartnerA
             throw new DomainException("forbidden", "Khong co quyen doc audit.", 403);
     }
 
+    // Lấy dữ liệu phân trang nhật ký kiểm toán theo bộ lọc được hỗ trợ.
     public async Task<PagedResult<AuditLogView>> SearchAsync(QueryFilter filter, CancellationToken cancellationToken)
     {
         RequireAdmin();
@@ -99,6 +102,7 @@ public sealed class AuditSearchBusiness(IAuditLogRepository repository, PartnerA
         return new(result.Items.Select(ToView).ToArray(), result.PageIndex, result.PageSize, result.TotalItems);
     }
 
+    // Lấy chi tiết nhật ký và lọc dữ liệu thay đổi trước khi trả về.
     public async Task<AuditLogDetailView> GetAsync(Guid id, CancellationToken cancellationToken)
     {
         RequireAdmin();
@@ -124,7 +128,7 @@ public static class ReadQueryGuard
         {
             if (condition is null || string.IsNullOrWhiteSpace(condition.Field) || !fields.Contains(condition.Field) || !Enum.IsDefined(condition.Operator))
                 throw new DomainException("invalid_filter_field", "Truong loc khong duoc ho tro.");
-            // String matching is only meaningful for the explicitly public text fields.
+            // Chỉ so khớp chuỗi trên các trường văn bản được công khai rõ ràng.
             if (condition.Operator == FilterOperator.Contains && condition.Field.ToLowerInvariant() is not
                 ("orderid" or "actorrole" or "action" or "objecttype" or "objectid" or "correlationid" or "currency" or "earningsstage"))
                 throw new DomainException("invalid_filter_operator", "Phep loc khong hop le.");

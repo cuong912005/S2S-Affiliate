@@ -29,7 +29,7 @@ class RedisFeatureSnapshotCache:
     def _key(self, event_id: UUID) -> str:
         return f"fraud:feature-input:{SEMANTICS_VERSION}:{event_id}"
 
-    # Kiểm checksum snapshot trước khi dùng cache để dữ liệu lỗi không thay thế đầu vào đã chốt trong DB.
+    # Kiểm tra checksum của dữ liệu đã chụp trước khi dùng bản trong cache.
     def get(self, event_id: UUID) -> FraudEvaluationRequest | None:
         raw = self._client.get(self._key(event_id))
         if raw is None:

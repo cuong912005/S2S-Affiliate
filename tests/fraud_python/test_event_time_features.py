@@ -64,7 +64,7 @@ def test_windows_exclude_current_future_and_same_time_and_include_lower_bound():
     assert values["ip_conversion_count_24h"] == 4
     assert values["publisher_click_count_1h"] == 1
     assert values["publisher_conversion_rate_1h"] == 3
-    # A prior delivery of the target business object is never its own history.
+    # Lần gửi trước của chính đối tượng nghiệp vụ đích không được tính vào lịch sử của đối tượng đó.
     earlier_target = target.model_copy(update={"occurred_at": NOW - timedelta(seconds=5)})
     history.record(earlier_target)
     assert history.load_behavior_features(target) == values
@@ -149,7 +149,7 @@ def event_database():
         with repository._connect() as connection:
             for script in ("008_fraud_detection.sql", "fraud/011_realtime_pipeline.sql", "fraud/012_ml_lifecycle.sql", "fraud/013_review_commands.sql", "fraud/014_event_time_features.sql"):
                 connection.execute((ROOT / "deploy/database" / script).read_text(encoding="utf-8"))
-            # Direct Compose initialization is safe to rerun, too.
+            # Có thể chạy lại an toàn bước khởi tạo trực tiếp bằng Docker Compose.
             connection.execute((ROOT / "deploy/database/fraud/014_event_time_features.sql").read_text(encoding="utf-8"))
         yield repository
     finally:
@@ -171,7 +171,7 @@ def test_postgres_and_training_history_are_identical(event_database):
     for item in events:
         persist(event_database, item)
         history.record(item)
-    # Different event ID for an identical business object must not inflate counts.
+    # Cùng một đối tượng nghiệp vụ nhưng khác ID sự kiện không được làm tăng số đếm.
     persist(event_database, events[1])
     assert event_database.load_behavior_features(request()) == history.load_behavior_features(request())
 
@@ -180,7 +180,7 @@ def test_snapshot_excludes_late_history_even_when_first_inference_is_delayed(eve
     persist(event_database, request(-1))
     target = request()
     event_id = persist(event_database, target)
-    persist(event_database, request(-2))  # arrived after target was received
+    persist(event_database, request(-2))  # Đến sau khi sự kiện đích đã được nhận
     frozen = event_database.freeze_event_request(event_id, target)
     assert frozen.features["ip_conversion_count_5m"] == 1
     assert event_database.load_behavior_features(target)["ip_conversion_count_5m"] == 2
@@ -190,7 +190,7 @@ def test_snapshot_excludes_late_history_even_when_first_inference_is_delayed(eve
     with event_database._connect() as connection:
         with pytest.raises(Exception, match="immutable"):
             connection.execute("update fraud_event_feature_inputs set request_json='{}' where event_id=%s", (event_id,))
-    # Purging raw payloads must not delete independently retained feature evidence.
+    # Xóa dữ liệu thô phải bảo toàn bằng chứng đặc trưng được lưu theo thời hạn riêng.
     with event_database._connect() as connection:
         connection.execute("delete from fraud_raw_events where event_id=%s", (event_id,))
     assert event_database.freeze_event_request(event_id, target) == frozen
@@ -219,7 +219,7 @@ def test_legacy_retry_position_does_not_collide_with_another_source_event(event_
     first, second = uuid4(), uuid4()
     event_database.begin_event(first, "conversion.created", 0, 1, left.model_dump_json(by_alias=True), left, 1)
     event_database.begin_event(second, "conversion.created", 0, 2, right.model_dump_json(by_alias=True), right, 1)
-    # An old retry envelope can have a retry-topic offset equal to another source offset.
+    # Thông điệp thử lại cũ có thể có offset ở topic thử lại trùng offset của một nguồn khác.
     event_database.begin_event(first, "conversion.created", 0, 2, left.model_dump_json(by_alias=True), left, 1)
     with event_database._connect() as connection:
         assert connection.execute("select count(*) from fraud_raw_events").fetchone()[0] == 2
@@ -360,7 +360,7 @@ def test_real_kafka_conversion_before_click_and_replay(event_database, monkeypat
     click = dict(common, eventId=str(uuid4()), clickId=click_id, trackingLinkId=str(uuid4()),
         clickedAt=conversion["clickedAt"])
     try:
-        # Deliberately deliver conversion before its attributed click on another topic.
+        # Cố ý gửi chuyển đổi trước lượt nhấp được ghi nhận cho nó trên một topic khác.
         for topic, payload, key in ((conversion_topic, conversion, conversion_id), (click_topic, click, click_id)):
             producer.produce(topic, key=key, value=json.dumps(payload))
             assert producer.flush(10) == 0
@@ -374,7 +374,7 @@ def test_real_kafka_conversion_before_click_and_replay(event_database, monkeypat
         first = consume(output_topic, conversion_id).value()
         event_database.prepare_replay(event_id)
         assert worker.process_message(conversion_topic, 0, 0, json.dumps(conversion), conversion, producer)
-        # Persisted output bytes, including evaluatedAt, survive a replay after history changes.
+        # Kết quả đã lưu, kể cả evaluatedAt, giữ nguyên từng byte khi phát lại sau khi dữ liệu lịch sử thay đổi.
         output = Consumer({"bootstrap.servers": bootstrap, "group.id": prefix + "verify", "auto.offset.reset": "earliest"})
         consumers.append(output)
         output.subscribe([output_topic])

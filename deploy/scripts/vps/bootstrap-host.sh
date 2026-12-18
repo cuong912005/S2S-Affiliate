@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 umask 077
 
-# Run only after preflight confirms this is the intended fresh VPS. No secrets
-# are command arguments, shell tracing is forbidden, and existing installs stay.
+# Chỉ chạy khi bước kiểm tra xác nhận đúng VPS mới cần cài đặt. Không truyền bí mật qua đối số,
+# không bật chế độ in vết lệnh shell và giữ nguyên các bản cài đặt hiện có.
 test "$(id -u)" = 0
 . /etc/os-release
 test "$ID" = ubuntu
@@ -54,8 +54,8 @@ kubelet-arg:
 EOF
 fi
 
-# Pin both installer source and the exact K3s release. Installer downloads and
-# verifies the release checksum before installing the binary.
+# Ghim cả nguồn bộ cài và đúng phiên bản K3s. Bộ cài tải tệp nhị phân
+# và kiểm tra checksum của bản phát hành trước khi cài.
 if ! systemctl is-active --quiet k3s; then
   curl --fail --silent --show-error --location \
     'https://raw.githubusercontent.com/k3s-io/k3s/v1.36.6+k3s1/install.sh' \
@@ -64,8 +64,8 @@ if ! systemctl is-active --quiet k3s; then
 fi
 timeout 180 bash -c 'until k3s kubectl get nodes --no-headers 2>/dev/null | grep -q " Ready "; do sleep 3; done'
 
-# Keep SSH available while applying firewall rules. Internal pod/service CIDRs
-# are allowed; data services must remain ClusterIP without hostPort/NodePort.
+# Duy trì truy cập SSH khi áp dụng quy tắc tường lửa. Cho phép các dải CIDR nội bộ của Pod và Service.
+# Các dịch vụ dữ liệu phải dùng ClusterIP và tránh mở hostPort hoặc NodePort.
 task_ssh_port="${SSH_CONNECTION##* }"
 if ! [[ "$task_ssh_port" =~ ^[0-9]+$ ]]; then task_ssh_port=22; fi
 ufw allow "$task_ssh_port/tcp" >/dev/null

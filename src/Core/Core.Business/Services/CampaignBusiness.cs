@@ -43,6 +43,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         _access = access;
     }
 
+    // Lấy danh sách chiến dịch theo vai trò và bộ lọc.
     public override async Task<PagedResult<CampaignView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
         if (_access.Role != SystemRole.Publisher)
@@ -118,6 +119,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
             entity.EndDate) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion), ParticipationMode = entity.ParticipationMode, TermsVersion = entity.TermsVersion };
     }
 
+    // Kiểm tra vai trò, URL đích và thời gian trước khi tạo chiến dịch.
     protected override Task ValidateCreateAsync(CreateCampaignRequest dto, CancellationToken cancellationToken)
     {
         _access.RequireRole(SystemRole.Advertiser);
@@ -125,6 +127,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         return Task.CompletedTask;
     }
 
+    // Kiểm tra thông tin chiến dịch trước khi cập nhật.
     protected override Task ValidateUpdateAsync(Guid id, UpdateCampaignRequest dto, CancellationToken cancellationToken)
     {
         ValidateCampaignInfo(dto.Name, dto.LandingUrl, dto.StartDate, dto.EndDate);
@@ -146,21 +149,25 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         await RemoveCampaignCacheAsync(entity.Id, cancellationToken);
     }
 
+    // Yêu cầu chuyển chiến dịch sang trạng thái hoạt động.
     public Task ActivateAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
         return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Active, AuditActions.Activate, rowVersion, cancellationToken);
     }
 
+    // Yêu cầu tạm dừng chiến dịch theo trạng thái hiện tại.
     public Task PauseAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
         return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Paused, AuditActions.Pause, rowVersion, cancellationToken);
     }
 
+    // Yêu cầu kết thúc chiến dịch theo quy tắc chuyển trạng thái.
     public Task EndAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
         return ChangeStatusWithAuditAsync(campaignId, CampaignStatus.Ended, AuditActions.End, rowVersion, cancellationToken);
     }
 
+    // Kiểm tra phiên bản và mức hoa hồng trước khi đổi cấu hình.
     public async Task<CommissionView> UpdateCommissionAsync(Guid campaignId, UpdateCommissionRequest request, CancellationToken cancellationToken = default)
     {
         await EnsureOwnerAsync(campaignId, cancellationToken);
@@ -195,6 +202,7 @@ public sealed class CampaignBusiness : BaseBusiness<CampaignEntity, Guid, Create
         }
     }
 
+    // Cấp thông tin xác thực postback mới và lưu thay đổi chiến dịch.
     public async Task<RotatePostbackCredentialResponse> RotatePostbackCredentialAsync(Guid campaignId, string? rowVersion, CancellationToken cancellationToken = default)
     {
         await EnsureOwnerAsync(campaignId, cancellationToken);

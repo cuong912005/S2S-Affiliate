@@ -6,7 +6,7 @@ using NLog.Targets;
 
 namespace S2S.Infrastructure.Logging;
 
-/// <summary>Asynchronously posts one structured NLog event to an ELK-compatible HTTP endpoint.</summary>
+/// <summary>Gửi bất đồng bộ một sự kiện NLog có cấu trúc tới endpoint HTTP tương thích ELK.</summary>
 [Target("ElkHttp")]
 public sealed class ElkHttpTarget : AsyncTaskTarget
 {

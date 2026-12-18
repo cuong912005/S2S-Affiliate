@@ -61,6 +61,7 @@ evaluator = FraudEvaluator(
 )
 
 
+# Trả trạng thái dịch vụ và thông tin model đang được nạp.
 @app.get("/health")
 def health() -> dict[str, object]:
     return {
@@ -70,11 +71,13 @@ def health() -> dict[str, object]:
     }
 
 
+# Xuất số liệu giám sát Fraud theo định dạng Prometheus.
 @app.get("/metrics", response_class=Response)
 def prometheus_metrics() -> Response:
     return Response(metrics.render(), media_type="text/plain; version=0.0.4")
 
 
+# Kiểm tra Fraud DB trước khi báo dịch vụ sẵn sàng.
 @app.get("/ready")
 def readiness() -> dict[str, str]:
     if repository is None:
@@ -86,14 +89,15 @@ def readiness() -> dict[str, str]:
     return {"status": "ready"}
 
 
-@app.post("/api/v1/fraud/evaluate", dependencies=[Depends(Permission("fraud-rules.test"))], response_model=FraudEvaluationResponse, response_model_by_alias=True)
 # Lỗi lấy lịch sử hoặc lưu kết quả phải trả lỗi để client không coi đánh giá thiếu bằng chứng là hợp lệ.
+@app.post("/api/v1/fraud/evaluate", dependencies=[Depends(Permission("fraud-rules.test"))], response_model=FraudEvaluationResponse, response_model_by_alias=True)
 def evaluate(
     request: FraudEvaluationRequest,
     x_correlation_id: str | None = Header(default=None),
 ) -> FraudEvaluationResponse:
     started = perf_counter()
     try:
+        # Tạo bản sao yêu cầu có thêm đặc trưng từ dữ liệu gửi lên và lịch sử.
         enriched_request = feature_extractor.enrich(request)
     except Exception as error:
         logger.exception("Could not load fraud feature history")
@@ -113,11 +117,13 @@ def evaluate(
     return result
 
 
+# Liệt kê các luật gian lận khả dụng cho đánh giá.
 @app.get("/api/v1/fraud/rules", dependencies=[Depends(Permission("fraud-rules.read"))], response_model=list[FraudRuleSnapshot], response_model_by_alias=True)
 def get_rules() -> list[FraudRuleSnapshot]:
     return rule_provider() if rule_provider else default_rules()
 
 
+# Tạo luật gian lận mới.
 @app.post("/api/v1/fraud/rules", dependencies=[Depends(Permission("fraud-rules.create"))], response_model=FraudRuleSnapshot, response_model_by_alias=True, status_code=201)
 def create_rule(request: FraudRuleWriteRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
@@ -129,6 +135,7 @@ def create_rule(request: FraudRuleWriteRequest) -> FraudRuleSnapshot:
         _raise_repository_error(error)
 
 
+# Cập nhật nội dung luật và lưu phiên bản mới.
 @app.put("/api/v1/fraud/rules/{rule_id}", dependencies=[Depends(Permission("fraud-rules.update"))], response_model=FraudRuleSnapshot, response_model_by_alias=True)
 def update_rule(rule_id: UUID, request: FraudRuleWriteRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
@@ -140,6 +147,7 @@ def update_rule(rule_id: UUID, request: FraudRuleWriteRequest) -> FraudRuleSnaps
         _raise_repository_error(error)
 
 
+# Công bố phiên bản luật để áp dụng khi đánh giá.
 @app.post("/api/v1/fraud/rules/{rule_id}/publish", dependencies=[Depends(Permission("fraud-rules.change-status"))], response_model=FraudRuleSnapshot, response_model_by_alias=True)
 def publish_rule(rule_id: UUID, request: FraudRulePublishRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
@@ -152,6 +160,7 @@ def publish_rule(rule_id: UUID, request: FraudRulePublishRequest) -> FraudRuleSn
         _raise_repository_error(error)
 
 
+# Khôi phục luật từ phiên bản đã lưu.
 @app.post("/api/v1/fraud/rules/{rule_id}/rollback", dependencies=[Depends(Permission("fraud-rules.change-status"))], response_model=FraudRuleSnapshot, response_model_by_alias=True)
 def rollback_rule(rule_id: UUID, request: FraudRuleRollbackRequest) -> FraudRuleSnapshot:
     repo = _require_repository()
@@ -164,6 +173,7 @@ def rollback_rule(rule_id: UUID, request: FraudRuleRollbackRequest) -> FraudRule
         _raise_repository_error(error)
 
 
+# Liệt kê hồ sơ kiểm duyệt theo trạng thái.
 @app.get("/api/v1/fraud/reviews", dependencies=[Depends(Permission("fraud-rules.read"))], response_model=list[FraudReviewCase], response_model_by_alias=True)
 def get_reviews(
     status: str | None = Query(default=None, pattern="^(Open|Assigned|Escalated|Resolved)$"),
@@ -175,6 +185,7 @@ def get_reviews(
         _raise_repository_error(error)
 
 
+# Cập nhật trạng thái hoặc thông tin xử lý hồ sơ kiểm duyệt.
 @app.patch("/api/v1/fraud/reviews/{review_id}", dependencies=[Depends(Permission("fraud-rules.change-status"))], response_model=FraudReviewCase, response_model_by_alias=True)
 def update_review(review_id: UUID, request: FraudReviewUpdateRequest, http_request: Request) -> FraudReviewCase:
     try:
@@ -188,8 +199,8 @@ def update_review(review_id: UUID, request: FraudReviewUpdateRequest, http_reque
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/reviews/{review_id}/resolve", dependencies=[Depends(Permission("fraud-reviews.resolve"))])
 # Lấy actor từ phiên đã xác thực vì body quyết định không phải nguồn danh tính đáng tin.
+@app.post("/api/v1/fraud/reviews/{review_id}/resolve", dependencies=[Depends(Permission("fraud-reviews.resolve"))])
 def resolve_review(review_id: UUID, request: FraudReviewResolveRequest, http_request: Request):
     actor=http_request.state.authenticated_user
     if actor.get("role") not in {"Admin", 1}:
@@ -200,6 +211,7 @@ def resolve_review(review_id: UUID, request: FraudReviewResolveRequest, http_req
         _raise_repository_error(error)
 
 
+# Đọc kết quả áp dụng quyết định kiểm duyệt tại Core.
 @app.get("/api/v1/fraud/reviews/{review_id}/application", dependencies=[Depends(Permission("fraud-rules.read"))])
 def review_application(review_id: UUID):
     try:
@@ -213,6 +225,7 @@ def review_application(review_id: UUID):
         _raise_repository_error(error)
 
 
+# Liệt kê cảnh báo rủi ro theo trạng thái.
 @app.get("/api/v1/fraud/alerts", dependencies=[Depends(Permission("fraud-rules.read"))], response_model=list[FraudAlert], response_model_by_alias=True)
 def get_alerts(
     status: str | None = Query(default="Pending", pattern="^(Pending|Delivered|Failed|Acknowledged)$"),
@@ -224,6 +237,7 @@ def get_alerts(
         _raise_repository_error(error)
 
 
+# Liệt kê các phiên bản model đã đăng ký.
 @app.get("/api/v1/fraud/models", dependencies=[Depends(Permission("fraud-models.read"))], response_model=list[FraudModelVersion], response_model_by_alias=True)
 def get_models() -> list[FraudModelVersion]:
     try:
@@ -232,6 +246,7 @@ def get_models() -> list[FraudModelVersion]:
         _raise_repository_error(error)
 
 
+# Đăng ký phiên bản model và thông tin tệp mô hình.
 @app.post("/api/v1/fraud/models", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True, status_code=201)
 def register_model(request: FraudModelRegisterRequest) -> FraudModelVersion:
     try:
@@ -240,8 +255,8 @@ def register_model(request: FraudModelRegisterRequest) -> FraudModelVersion:
         _raise_repository_error(error)
 
 
-@app.post("/api/v1/fraud/models/{model_id}/transition", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True)
 # Xóa cache sau chuyển trạng thái để lượt chấm tiếp theo dùng đúng model vừa được chọn.
+@app.post("/api/v1/fraud/models/{model_id}/transition", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True)
 def transition_model(model_id: UUID, request: FraudModelTransitionRequest) -> FraudModelVersion:
     try:
         result = _require_repository().transition_model(model_id, request.target_status)
@@ -253,6 +268,7 @@ def transition_model(model_id: UUID, request: FraudModelTransitionRequest) -> Fr
         _raise_repository_error(error)
 
 
+# Khôi phục model phục vụ cho loại đối tượng đã chọn.
 @app.post("/api/v1/fraud/models/rollback/{object_type}", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudModelVersion, response_model_by_alias=True)
 def rollback_model(object_type: str) -> FraudModelVersion:
     try:
@@ -265,6 +281,7 @@ def rollback_model(object_type: str) -> FraudModelVersion:
         _raise_repository_error(error)
 
 
+# Đọc chính sách quyết định rủi ro đang áp dụng.
 @app.get("/api/v1/fraud/policy", dependencies=[Depends(Permission("fraud-models.read"))], response_model=FraudDecisionPolicy, response_model_by_alias=True)
 def get_policy() -> FraudDecisionPolicy:
     try:
@@ -273,6 +290,7 @@ def get_policy() -> FraudDecisionPolicy:
         _raise_repository_error(error)
 
 
+# Lưu và kích hoạt phiên bản chính sách mới.
 @app.put("/api/v1/fraud/policy", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudDecisionPolicy, response_model_by_alias=True)
 def activate_policy(request: FraudDecisionPolicyWriteRequest) -> FraudDecisionPolicy:
     try:
@@ -283,6 +301,7 @@ def activate_policy(request: FraudDecisionPolicyWriteRequest) -> FraudDecisionPo
         _raise_repository_error(error)
 
 
+# Bật hoặc tắt cơ chế dừng hành động tự động.
 @app.post("/api/v1/fraud/policy/kill-switch", dependencies=[Depends(Permission("fraud-models.manage"))], response_model=FraudDecisionPolicy, response_model_by_alias=True)
 def set_kill_switch(request: FraudKillSwitchRequest) -> FraudDecisionPolicy:
     try:
@@ -293,6 +312,7 @@ def set_kill_switch(request: FraudKillSwitchRequest) -> FraudDecisionPolicy:
         _raise_repository_error(error)
 
 
+# Trả số liệu tổng hợp giám sát gian lận.
 @app.get("/api/v1/fraud/dashboard", dependencies=[Depends(Permission("fraud-rules.read"))])
 def get_dashboard() -> dict[str, object]:
     try:
@@ -301,6 +321,7 @@ def get_dashboard() -> dict[str, object]:
         _raise_repository_error(error)
 
 
+# Tính lại độ lệch phân bố dự đoán của model.
 @app.post("/api/v1/fraud/monitoring/drift/recalculate", dependencies=[Depends(Permission("fraud-models.manage"))])
 def recalculate_drift(
     object_type: str = Query(default="Conversion", pattern="^Conversion$"),
@@ -312,6 +333,7 @@ def recalculate_drift(
         _raise_repository_error(error)
 
 
+# Phát lại kết quả đánh giá đã lưu của sự kiện.
 @app.post("/api/v1/fraud/events/{event_id}/replay", dependencies=[Depends(Permission("fraud-rules.change-status"))], status_code=202)
 def replay_event(event_id: UUID) -> dict[str, str]:
     try:

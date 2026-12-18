@@ -34,6 +34,7 @@ public sealed class InvoiceBusiness(
     IUserContext userContext,
     PartnerAccess access) : IInvoiceBusiness
 {
+    // Lấy chi tiết hóa đơn.
     public async Task<InvoiceView?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var invoice = await invoiceRepository.GetByIdAsync(id, cancellationToken);
@@ -41,6 +42,7 @@ public sealed class InvoiceBusiness(
         return invoice is null ? null : ToView(invoice);
     }
 
+    // Lấy dữ liệu phân trang hóa đơn.
     public async Task<PagedResult<InvoiceView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var result = await invoiceRepository.GetPagedAsync(access.Scope(filter, nameof(InvoiceEntity.PublisherId), SystemRole.Publisher), cancellationToken);
@@ -65,7 +67,7 @@ public sealed class InvoiceBusiness(
         }
 
         await using var unitOfWork = await unitOfWorkFactory.BeginAsync(cancellationToken: cancellationToken);
-        // Serialize invoice generation for the same publisher.
+        // Tạo hóa đơn tuần tự cho cùng một Publisher.
         await invoiceRepository.LockPublisherAsync(request.PublisherId, unitOfWork.Transaction, cancellationToken);
         var existed = await invoiceRepository.GetByPublisherPeriodAsync(request.PublisherId, request.PeriodFrom, request.PeriodTo, currency, unitOfWork.Transaction, cancellationToken);
 
@@ -83,9 +85,9 @@ public sealed class InvoiceBusiness(
             unitOfWork.Transaction,
             cancellationToken);
 
-        // Recheck after conversion locks have been acquired. A dispute opener
-        // takes the same row locks before deciding whether to place a hold.
-        // A fresh READ COMMITTED statement sees the winner of that race.
+        // Kiểm tra lại sau khi đã khóa các đơn chuyển đổi. Luồng mở khiếu nại
+        // khóa các dòng đó trước khi quyết định có tạm giữ đơn hay không.
+        // Câu lệnh mới ở mức READ COMMITTED sẽ thấy kết quả của giao dịch hoàn thành trước.
         var heldIds = await unitOfWork.Transaction.Connection!.QueryDisputeHoldsAsync(
             conversions.Select(c => c.Id).ToArray(), unitOfWork.Transaction, cancellationToken);
         conversions = conversions.Where(c => !heldIds.Contains(c.Id)).ToArray();
@@ -142,6 +144,7 @@ public sealed class InvoiceBusiness(
         }
     }
 
+    // Phát hành hóa đơn nháp sau khi kiểm tra lại dữ liệu các đơn.
     public Task IssueAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return ChangeStatusAsync(id, InvoiceStatus.Issued, AuditActions.Activate, DateTime.UtcNow, null, null, cancellationToken);
@@ -191,11 +194,13 @@ public sealed class InvoiceBusiness(
         }
     }
 
+    // Hủy hóa đơn theo trạng thái và giải phóng các dòng giữ chỗ.
     public Task CancelAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return ChangeStatusAsync(id, InvoiceStatus.Cancelled, AuditActions.Cancel, null, null, null, cancellationToken);
     }
 
+    // Lấy các dòng hoa hồng của hóa đơn.
     public async Task<IReadOnlyList<InvoiceLineView>> GetLinesAsync(Guid id, CancellationToken cancellationToken = default)
     {
         _ = await GetAsync(id, cancellationToken) ?? throw DomainException.NotFound("invoice_not_found", "Khong tim thay hoa don.");
@@ -334,7 +339,7 @@ public sealed class InvoiceBusiness(
         }, transaction, cancellationToken);
     }
 
-    // Kiểm lại ảnh chốt vì đơn có thể đổi trạng thái hoặc số tiền sau lúc lập hóa đơn.
+    // Kiểm tra lại dữ liệu chốt vì trạng thái hoặc số tiền của đơn có thể đã thay đổi.
     private async Task<IReadOnlyList<ConversionEntity>> ValidateSnapshotAsync(
         InvoiceEntity invoice, System.Data.IDbTransaction transaction, CancellationToken cancellationToken)
     {

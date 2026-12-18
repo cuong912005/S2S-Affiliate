@@ -13,6 +13,7 @@ namespace S2S.Core.Dashboard.Api.Controllers;
 [Route("api/v1/reports")]
 public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvExportBusiness exports) : ControllerBase
 {
+    // Trả số liệu tổng quan dành cho quản trị viên.
     [HttpGet("admin/overview")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Reports.Admin)]
@@ -24,6 +25,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("admin:overview", new ReportRangeRequest(fromDate, toDate), cancellationToken);
     }
 
+    // Trả số liệu rủi ro dành cho quản trị viên.
     [HttpGet("admin/fraud")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Reports.Admin)]
@@ -35,6 +37,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("admin:fraud", new ReportRangeRequest(fromDate, toDate), cancellationToken);
     }
 
+    // Trả số liệu doanh thu dành cho quản trị viên.
     [HttpGet("admin/revenue")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Reports.Admin)]
@@ -46,6 +49,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("admin:revenue", new ReportRangeRequest(fromDate, toDate), cancellationToken);
     }
 
+    // Trả số liệu tổng hợp cho báo cáo kiểm toán.
     [HttpGet("admin/audit-summary")]
     [AuthorizeRole(nameof(SystemRole.Admin))]
     [AuthorizePermission(Permissions.Reports.Admin)]
@@ -57,6 +61,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("admin:audit-summary", new ReportRangeRequest(fromDate, toDate), cancellationToken);
     }
 
+    // Trả hiệu suất theo chiến dịch của nhà quảng cáo.
     [HttpGet("advertiser/campaign-performance")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
     [AuthorizePermission(Permissions.Reports.Advertiser)]
@@ -70,6 +75,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return Ok(ApiResponse<IReadOnlyList<ReportBreakdownView>>.Ok(result));
     }
 
+    // Trả số liệu chuyển đổi của nhà quảng cáo.
     [HttpGet("advertiser/conversions")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
     [AuthorizePermission(Permissions.Reports.Advertiser)]
@@ -82,6 +88,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("advertiser:conversions", new ReportRangeRequest(fromDate, toDate, campaignId), cancellationToken);
     }
 
+    // Trả hiệu suất theo sản phẩm của nhà quảng cáo.
     [HttpGet("advertiser/products")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
     [AuthorizePermission(Permissions.Reports.Advertiser)]
@@ -98,6 +105,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return Ok(ApiResponse<IReadOnlyList<ProductPerformanceView>>.Ok(result));
     }
 
+    // Trả hiệu suất theo nhóm sản phẩm của nhà quảng cáo.
     [HttpGet("advertiser/product-categories")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
     [AuthorizePermission(Permissions.Reports.Advertiser)]
@@ -112,6 +120,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return Ok(ApiResponse<IReadOnlyList<ProductCategoryPerformanceView>>.Ok(result));
     }
 
+    // Trả số liệu cho báo cáo đối soát của nhà quảng cáo.
     [HttpGet("advertiser/reconciliation")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser))]
     [AuthorizePermission(Permissions.Reports.Advertiser)]
@@ -124,6 +133,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("advertiser:reconciliation", new ReportRangeRequest(fromDate, toDate, campaignId), cancellationToken);
     }
 
+    // Trả số liệu hiệu suất của nhà xuất bản.
     [HttpGet("publisher/performance")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Publisher)]
@@ -136,6 +146,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("publisher:performance", new ReportRangeRequest(fromDate, toDate, campaignId), cancellationToken);
     }
 
+    // Trả số liệu thu nhập của nhà xuất bản.
     [HttpGet("publisher/earnings")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Publisher)]
@@ -147,10 +158,10 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return MetricAsync("publisher:earnings", new ReportRangeRequest(fromDate, toDate), cancellationToken);
     }
 
+    // Trả tác vụ để việc xuất nhiều dòng tiếp tục ở worker mà không giữ request HTTP.
     [HttpPost("export")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Export)]
-    // Trả tác vụ để việc xuất nhiều dòng tiếp tục ở worker mà không giữ request HTTP.
     public async Task<ActionResult<ApiResponse<ExportTaskView>>> ExportAsync(
         [FromBody] ExportReportRequest request,
         CancellationToken cancellationToken)
@@ -159,6 +170,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return Ok(ApiResponse<ExportTaskView>.Ok(result, "Tao task xuat bao cao thanh cong."));
     }
 
+    // Đọc tiến độ và kết quả của tác vụ xuất báo cáo.
     [HttpGet("export-tasks/{taskId}")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Export)]
@@ -176,10 +188,10 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return Ok(ApiResponse<ExportTaskView>.Ok(result));
     }
 
+    // Kiểm tra quyền và thời hạn trước khi tải tệp báo cáo.
     [HttpGet("export-tasks/{taskId:guid}/download")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Export)]
-    // Tải qua nghiệp vụ để kiểm lại quyền và hạn tệp thay vì trả URL kho lưu trữ trực tiếp.
     public async Task<IActionResult> DownloadAsync(Guid taskId, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
@@ -188,6 +200,7 @@ public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvE
         return File(file.Content, file.ContentType, file.FileName, enableRangeProcessing: false);
     }
 
+    // Chạy lại tác vụ xuất báo cáo đã thất bại.
     [HttpPost("export-tasks/{taskId:guid}/retry")]
     [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
     [AuthorizePermission(Permissions.Reports.Export)]

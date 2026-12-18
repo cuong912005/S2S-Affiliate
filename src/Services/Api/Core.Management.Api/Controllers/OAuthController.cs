@@ -17,22 +17,25 @@ namespace S2S.Core.Management.Api.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class OAuthController(GoogleOAuthFlow flow, OAuthBusiness business) : ControllerBase
 {
+    // Liệt kê nhà cung cấp đăng nhập bên ngoài được bật.
     [AllowAnonymous, HttpGet("providers")]
     public ActionResult<ApiResponse<OAuthProviderResponse[]>> Providers() =>
         Ok(ApiResponse<OAuthProviderResponse[]>.Ok([new("google", "Google", flow.Options.Enabled)]));
 
+    // Chuẩn bị yêu cầu đăng nhập qua Google.
     [AllowAnonymous, HttpPost("google/prepare")]
     public ActionResult<ApiResponse<OAuthPrepareResponse>> Prepare(OAuthPrepareRequest request) =>
         Ok(ApiResponse<OAuthPrepareResponse>.Ok(new(flow.Prepare(new(request.CodeChallenge, request.State, null)))));
 
-    [Authorize, HttpPost("google/link")]
     // Chuẩn bị liên kết dưới phiên đã đăng nhập để không gắn Google vào tài khoản do client tự chọn.
+    [Authorize, HttpPost("google/link")]
     public async Task<ActionResult<ApiResponse<OAuthPrepareResponse>>> Link(OAuthPrepareRequest request, CancellationToken ct)
     {
         var link = await business.PrepareLinkAsync(request.CurrentPassword, ct);
         return Ok(ApiResponse<OAuthPrepareResponse>.Ok(new(flow.Prepare(new(request.CodeChallenge, request.State, link)))));
     }
 
+    // Bắt đầu xác thực với Google.
     [AllowAnonymous, HttpGet("google/start")]
     public IActionResult Start([FromQuery] string request)
     {
@@ -48,15 +51,17 @@ public sealed class OAuthController(GoogleOAuthFlow flow, OAuthBusiness business
         }
     }
 
-    [AllowAnonymous, HttpPost("exchange")]
     // Mã callback phải đổi kèm PKCE verifier để bên giữ URL đơn thuần không tạo được phiên.
+    [AllowAnonymous, HttpPost("exchange")]
     public async Task<ActionResult<ApiResponse<OAuthExchangeResponse>>> Exchange(OAuthExchangeRequest request, CancellationToken ct) =>
         Ok(ApiResponse<OAuthExchangeResponse>.Ok(await business.ExchangeAsync(request, ct)));
 
+    // Liệt kê danh tính bên ngoài đã liên kết.
     [Authorize, HttpGet("identities")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ExternalIdentityResponse>>>> Identities(CancellationToken ct) =>
         Ok(ApiResponse<IReadOnlyList<ExternalIdentityResponse>>.Ok(await business.ListAsync(ct)));
 
+    // Gỡ liên kết Google và thu hồi phiên hiện tại.
     [Authorize, HttpDelete("google/link")]
     public async Task<ActionResult<ApiResponse<LogoutResponse>>> Unlink(OAuthUnlinkRequest request, CancellationToken ct)
     {

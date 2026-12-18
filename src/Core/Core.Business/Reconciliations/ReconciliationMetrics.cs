@@ -31,6 +31,7 @@ public sealed class ReconciliationMetrics
 public sealed class ReconciliationMetricsWorker(ReconciliationMetrics metrics, IConfiguration configuration, ILogger<ReconciliationMetricsWorker> logger) : BackgroundService
 {
     private readonly HttpListener _listener = new();
+    // Phục vụ số liệu giám sát đối soát tại /metrics.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var prefix = configuration["Metrics:Url"] ?? "http://+:9091/";

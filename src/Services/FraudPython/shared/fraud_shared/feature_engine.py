@@ -23,7 +23,7 @@ class CompositeFeatureProvider:
             except Exception:
                 logger.exception("Fraud feature provider failed; continuing with the remaining providers")
                 continue
-            # A rate and its counts must describe one coherent snapshot.
+            # Tỷ lệ và các số đếm tương ứng phải lấy từ cùng một ảnh chụp dữ liệu.
             return values
         return {}
 
@@ -34,6 +34,7 @@ class FeatureExtractor:
         self._strict = strict
 
     def enrich(self, request: FraudEvaluationRequest) -> FraudEvaluationRequest:
+        # Gắn bộ đặc trưng vào bản sao của yêu cầu gốc.
         return request.model_copy(update={"features": self.extract(request)})
 
     # Giữ ngữ cảnh request và lịch sử trong cùng lần trích xuất để các tỷ lệ không ghép từ snapshot lệch nhau.
@@ -60,6 +61,7 @@ class FeatureExtractor:
             try:
                 clicked_at = datetime.fromisoformat(click_timestamp.replace("Z", "+00:00"))
                 clicked_at = clicked_at.replace(tzinfo=timezone.utc) if clicked_at.tzinfo is None else clicked_at.astimezone(timezone.utc)
+                # Khoảng cách 0 giây có nghĩa hai mốc trùng nhau. Lượt nhấp ở tương lai được đánh dấu riêng.
                 duration = (request.occurred_at - clicked_at).total_seconds()
                 features["click_to_conversion_seconds"] = duration if duration >= 0 else None
                 features["invalid_click_time"] = duration < 0
@@ -68,6 +70,7 @@ class FeatureExtractor:
 
         if self._provider is not None:
             try:
+                # Dùng giá trị từ lịch sử đã tính nếu trùng tên với trường lấy từ metadata.
                 features.update(self._provider.load_behavior_features(request))
             except Exception:
                 if self._strict:

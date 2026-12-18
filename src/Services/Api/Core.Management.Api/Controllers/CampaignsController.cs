@@ -18,6 +18,7 @@ public sealed class CampaignsController
 {
     private readonly ICampaignBusiness _campaignBusiness;
 
+    // Xóa mềm chiến dịch theo phiên bản được gửi.
     [HttpDelete("{id}")]
     [AuthorizePermission(Permissions.Campaigns.Delete)]
     public Task<ActionResult<ApiResponse<object?>>> DeleteAsync(Guid id, [FromQuery] string? rowVersion, CancellationToken cancellationToken) =>
@@ -29,6 +30,7 @@ public sealed class CampaignsController
         _campaignBusiness = campaignBusiness;
     }
 
+    // Tạo chiến dịch cho nhà quảng cáo hiện tại.
     [HttpPost]
     [AuthorizePermission(Permissions.Campaigns.Create)]
     public override Task<ActionResult<ApiResponse<IdResponse<Guid>>>> CreateAsync(
@@ -38,6 +40,7 @@ public sealed class CampaignsController
         return base.CreateAsync(dto, cancellationToken);
     }
 
+    // Cập nhật thông tin chiến dịch.
     [HttpPut("{id}")]
     [AuthorizePermission(Permissions.Campaigns.Update)]
     public override Task<ActionResult<ApiResponse<object?>>> UpdateAsync(
@@ -48,6 +51,7 @@ public sealed class CampaignsController
         return base.UpdateAsync(id, dto, cancellationToken);
     }
 
+    // Kích hoạt chiến dịch đủ điều kiện.
     [HttpPost("{id}/activate")]
     [AuthorizePermission(Permissions.Campaigns.ChangeStatus)]
     public async Task<ActionResult<ApiResponse<object?>>> ActivateAsync(
@@ -59,6 +63,7 @@ public sealed class CampaignsController
         return Ok(ApiResponse<object?>.Ok(null, "Kich hoat chien dich thanh cong."));
     }
 
+    // Tạm dừng chiến dịch đang hoạt động.
     [HttpPost("{id}/pause")]
     [AuthorizePermission(Permissions.Campaigns.ChangeStatus)]
     public async Task<ActionResult<ApiResponse<object?>>> PauseAsync(
@@ -70,6 +75,7 @@ public sealed class CampaignsController
         return Ok(ApiResponse<object?>.Ok(null, "Tam dung chien dich thanh cong."));
     }
 
+    // Kết thúc chiến dịch.
     [HttpPost("{id}/end")]
     [AuthorizePermission(Permissions.Campaigns.ChangeStatus)]
     public async Task<ActionResult<ApiResponse<object?>>> EndAsync(
@@ -81,6 +87,7 @@ public sealed class CampaignsController
         return Ok(ApiResponse<object?>.Ok(null, "Ket thuc chien dich thanh cong."));
     }
 
+    // Cập nhật cách tính và mức hoa hồng của chiến dịch.
     [HttpPut("{id}/commission")]
     [AuthorizePermission(Permissions.Campaigns.ConfigureCommission)]
     public async Task<ActionResult<ApiResponse<CommissionView>>> UpdateCommissionAsync(
@@ -92,9 +99,9 @@ public sealed class CampaignsController
         return Ok(ApiResponse<CommissionView>.Ok(result, "Cap nhat hoa hong thanh cong."));
     }
 
+    // Đổi khóa tích hợp là thao tác riêng vì ảnh hưởng trực tiếp các postback từ đối tác.
     [HttpPost("{id}/postback-credential/rotate")]
     [AuthorizePermission(Permissions.Campaigns.Update)]
-    // Đổi khóa tích hợp là thao tác riêng vì ảnh hưởng trực tiếp các postback từ đối tác.
     public async Task<ActionResult<ApiResponse<RotatePostbackCredentialResponse>>> RotatePostbackCredentialAsync(
         [FromRoute] Guid id,
         [FromBody] VersionedRequest request,

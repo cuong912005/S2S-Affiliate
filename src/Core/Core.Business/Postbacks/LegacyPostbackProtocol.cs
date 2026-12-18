@@ -8,7 +8,7 @@ using S2S.SharedKernel.Exceptions;
 
 namespace S2S.Core.Business.Postbacks;
 
-/// <summary>The deployed legacy protocol. Shared by sandbox and production; no new attribution policy.</summary>
+/// <summary>Giao thức cũ đang triển khai, dùng chung cho sandbox và production, giữ nguyên chính sách ghi nhận chuyển đổi.</summary>
 public static class LegacyPostbackProtocol
 {
     public static string HashKey(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();

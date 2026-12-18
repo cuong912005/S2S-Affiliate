@@ -23,7 +23,7 @@ public static class ReportExportPolicy
 
     public static string Authorize(string reportType, IUserContext actor)
     {
-        // The old tasks used a hyphen before the report name. New tasks use the UI's colon.
+        // Tác vụ cũ dùng dấu gạch ngang trước tên báo cáo. Tác vụ mới dùng dấu hai chấm như trên giao diện.
         var canonical = reportType.StartsWith("publisher-", StringComparison.Ordinal)
             ? "publisher:" + reportType[10..] : reportType;
         if (!actor.UserId.HasValue || !Reports.TryGetValue(canonical, out var permission))

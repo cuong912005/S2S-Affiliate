@@ -1,4 +1,4 @@
-"""Reproducible offline model/feature/policy experiments, never model promotion."""
+"""Chạy thực nghiệm ngoại tuyến để so sánh mô hình, đặc trưng và ngưỡng cảnh báo."""
 
 import argparse
 import csv
@@ -44,7 +44,7 @@ def write_csv(path: Path, rows: list[dict], fields: list[str] | None = None) -> 
 def select_threshold(labels: np.ndarray, probability: np.ndarray, policy: str, config: dict) -> float:
     if len(np.unique(labels)) != 2 or not np.isfinite(probability).all():
         raise ValueError("Threshold partition needs valid probabilities and both classes")
-    # The finite sentinel above the maximum permits zero reviews when tied scores exceed the budget.
+    # Giá trị hữu hạn cao hơn điểm tối đa cho phép chọn 0 lượt rà soát khi các điểm bằng nhau làm vượt hạn mức.
     candidates = np.append(np.unique(probability), np.nextafter(float(max(probability)), math.inf))
     best = None
     for threshold in candidates:
@@ -85,6 +85,7 @@ def decision_metrics(labels: np.ndarray, predicted: np.ndarray) -> dict:
 def evaluate(samples: list[TrainingSample], probability: np.ndarray, thresholds: dict) -> dict:
     labels = np.array([sample.label for sample in samples])
     return {
+        # AP dùng toàn bộ thứ hạng. P và R theo nhóm đầu được tính trong reviewBudgets.
         "averagePrecision": float(average_precision_score(labels, probability)),
         "rocAuc": float(roc_auc_score(labels, probability)),
         "reviewBudgets": review_budget_metrics(samples, probability),
@@ -97,6 +98,7 @@ def evaluate(samples: list[TrainingSample], probability: np.ndarray, thresholds:
 def job_list(config: dict) -> list[tuple[str, str]]:
     jobs = []
     for name in config["models"]:
+        # HGB và CatBoost chạy thêm các bộ đặc trưng để đo tác động của từng cách biểu diễn.
         selected = config["feature_sets"] if name in config["ablation_models"] else ["full"]
         if name == "duration_rule":
             selected = ["duration"]
@@ -134,31 +136,36 @@ def run_job(samples: list[TrainingSample], fold, name: str, feature_set: str, co
     seed = config["seed"] + 100 * (fold.number + 1)
     values = features(samples, feature_set)
     y = np.array([sample.label for sample in samples])
+    # Mọi mô hình dùng cùng chỉ số mẫu trong fold để so sánh trên cùng hồ sơ.
     fitting = [values[index] for index in fold.fitting]
     calibration = [values[index] for index in fold.calibration]
     threshold_values = [values[index] for index in fold.threshold]
     test_values = [values[index] for index in fold.test]
     test_samples = [samples[index] for index in fold.test]
     started = perf_counter()
+    # Chọn lại tham số cho từng bộ đặc trưng trên các lượt chia nhỏ của fitting.
     parameters, search = tune(name, fitting, y[fold.fitting], fold.inner, config, seed, feature_set)
     tuning_seconds = perf_counter() - started
     started = perf_counter()
+    # Dùng tham số đã chọn để huấn luyện trên toàn bộ tập fitting.
     estimator = Estimator(name, parameters, seed, feature_set).fit(fitting, y[fold.fitting])
     fitting_seconds = perf_counter() - started
     threshold_probability = estimator.probability(threshold_values)
     started = perf_counter()
     test_probability = estimator.probability(test_values)
     batch_ms = (perf_counter() - started) * 1000
-    # Warmed, single-request latency, same deterministic test sample positions for every model.
+    # Đo độ trễ từng yêu cầu sau khi khởi động làm nóng, dùng cùng vị trí mẫu kiểm thử cố định cho mọi mô hình.
     estimator.probability(test_values[:1])
     latency = []
     for index in np.linspace(0, len(test_values) - 1, min(config["latency_samples"], len(test_values)), dtype=int):
         started = perf_counter()
         estimator.probability([test_values[index]])
         latency.append((perf_counter() - started) * 1000)
+    # Giữ điểm gốc để có thể đối chiếu với điểm đã hiệu chỉnh.
     variants = {"raw": (threshold_probability, test_probability)}
     calibrator = None
     if name in config["calibrated_models"]:
+        # Chỉ tập calibration được dùng để học hàm đổi điểm gốc sang xác suất hiệu chỉnh.
         calibrator = SigmoidCalibrator().fit(estimator.probability(calibration), y[fold.calibration])
         variants["sigmoid"] = (calibrator.probability(threshold_probability), calibrator.probability(test_probability))
     report = {
@@ -169,11 +176,12 @@ def run_job(samples: list[TrainingSample], fold, name: str, feature_set: str, co
         "variants": {}, "predictions": [], "importance": [],
     }
     for variant, (threshold_p, test_p) in variants.items():
+        # Chọn ngưỡng trên tập riêng. Top 10% ở test tính theo thứ hạng điểm.
         thresholds = {policy: select_threshold(y[fold.threshold], threshold_p, policy, config)
                       for policy in config["threshold_policies"]}
         metrics = evaluate(test_samples, test_p, thresholds)
         report["variants"][variant] = metrics
-        # Calibration is a cheap additional transform; latency measures the underlying predictor.
+        # Xếp hạng riêng trong lượt test để lưu vị trí và cờ thuộc 10% đầu cho mỗi mẫu.
         order = sorted(range(len(test_p)), key=lambda index: (-test_p[index], test_samples[index].sample_id))
         ranks = {index: rank for rank, index in enumerate(order, start=1)}
         for index, sample in enumerate(test_samples):
@@ -216,6 +224,7 @@ def summarize(protocol: str, reports: list[dict], samples: list[TrainingSample],
     groups: dict[tuple, list[tuple[dict, str]]] = {}
     for report in reports:
         for variant in report["variants"]:
+            # Gom các lượt theo đúng bộ ba mô hình, bộ đặc trưng và loại điểm.
             groups.setdefault((report["model"], report["featureSet"], variant), []).append((report, variant))
     y = np.array([sample.label for sample in samples])
     id_to_index = {sample.sample_id: index for index, sample in enumerate(samples)}
@@ -241,7 +250,7 @@ def summarize(protocol: str, reports: list[dict], samples: list[TrainingSample],
     for (name, feature_set, variant), items in groups.items():
         key = (name, feature_set, variant)
         if key not in vectors:
-            continue  # Incomplete method is recorded in failures, never compared as a complete result.
+            continue  # Ghi phương pháp chưa chạy xong vào danh sách lỗi và loại khỏi so sánh kết quả hoàn chỉnh.
         metrics = [report["variants"][variant] for report, _ in items]
         ap = [metric["averagePrecision"] for metric in metrics]
         budgets = [[next(row for row in metric["reviewBudgets"] if row["budgetFraction"] == fraction)
@@ -264,6 +273,7 @@ def summarize(protocol: str, reports: list[dict], samples: list[TrainingSample],
             "meanTuningSeconds": float(np.mean([report["tuningSeconds"] for report, _ in items])),
             "actualBootstrapDraws": len(draws),
         }
+        # Lấy trung bình tỷ lệ của từng lượt với trọng số bằng nhau, rồi cộng số ca tìm thấy.
         for percent, rows in zip((5, 10, 20), budgets, strict=True):
             summary[f"meanPrecisionAt{percent}"] = float(np.mean([row["precision"] for row in rows]))
             summary[f"meanRecallAt{percent}"] = float(np.mean([row["recall"] for row in rows]))
@@ -274,6 +284,7 @@ def summarize(protocol: str, reports: list[dict], samples: list[TrainingSample],
             for field in ("precision", "recall", "f1", "falsePositiveRate", "reviewRate"):
                 summary[f"{policy}_{field}"] = float(np.mean([row[field] for row in policy_metrics]))
         summaries.append(summary)
+    # Ưu tiên R@10% cao, tiếp đến AP cao và cuối cùng là sai số Brier thấp.
     return sorted(summaries, key=lambda row: (row["meanRecallAt10"], row["meanAP"], -row["meanBrier"]), reverse=True)
 
 
@@ -297,7 +308,7 @@ def plots(output: Path, summaries: list[dict]) -> None:
         for suffix in ("png", "svg"):
             figure.savefig(output / f"{protocol}_comparison.{suffix}", dpi=180)
         plt.close(figure)
-    # Feature ablation of both classifiers, before and after calibration.
+    # Thử loại bỏ đặc trưng trên cả hai bộ phân loại, trước và sau hiệu chỉnh.
     for protocol in sorted({row["protocol"] for row in summaries}):
         figure, axis = plt.subplots(figsize=(9, 5))
         for name in ("hgb", "catboost"):

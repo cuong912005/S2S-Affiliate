@@ -16,7 +16,7 @@ def promote(source: Path, destination: Path, tag: str, registry: str, replicas: 
     chart_relative = Path("deploy/helm/s2s-affiliate")
     source_chart = source / chart_relative
     target_chart = destination / chart_relative
-    # Copy exact release templates, removing templates removed from the application.
+    # Sao chép nguyên mẫu của bản phát hành và xóa các mẫu đã bị bỏ khỏi ứng dụng.
     target_templates = target_chart / "templates"
     if target_templates.exists():
         if not target_templates.resolve().is_relative_to(destination):

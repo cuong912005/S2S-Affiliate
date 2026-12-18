@@ -138,7 +138,7 @@ def verify():
             "template": {"spec": {"automountServiceAccountToken": False, "restartPolicy": "Never", "containers": [{
                 "name": "elk-log-probe", "image": "python:3.12.12-alpine3.22", "command": ["python", "-c", "print('" + marker + " container route accepted')"],
                 "resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"cpu": "100m", "memory": "32Mi"}}}]}}}})
-    # This checks the optional HTTP input, not an application NLog deployment.
+    # Kiểm tra luồng nhận HTTP tùy chọn, độc lập với cấu hình NLog của ứng dụng khi triển khai.
     api(endpoint("logstash", 8080), "/", data={"message": marker + " http route accepted", "service": {"name": "elk-http-probe"}, "level": "INFO"})
     query = {"size": 0, "query": {"match_phrase": {"message": marker}}, "aggs": {"routes": {"terms": {"field": "ingest_route"}}}}
     for _ in range(60):

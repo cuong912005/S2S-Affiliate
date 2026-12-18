@@ -152,8 +152,8 @@ public sealed class F456FeatureTests : PartnerApiFixture
         {
             using var workbook = new XLWorkbook(stream);
             var sheet = workbook.Worksheet("Dữ liệu");
-            Assert.Equal(1000000m, sheet.Cell(2, 5).GetValue<decimal>()); // Revenue column.
-            Assert.Equal(100000m, sheet.Cell(2, 6).GetValue<decimal>()); // Commission column.
+            Assert.Equal(1000000m, sheet.Cell(2, 5).GetValue<decimal>()); // Cột doanh thu.
+            Assert.Equal(100000m, sheet.Cell(2, 6).GetValue<decimal>()); // Cột hoa hồng.
             Assert.DoesNotContain(sheet.CellsUsed(), cell => cell.DataType == XLDataType.Number && cell.GetDouble() == 777777);
         }
         else

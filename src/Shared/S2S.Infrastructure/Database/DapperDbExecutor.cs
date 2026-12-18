@@ -6,6 +6,7 @@ namespace S2S.Infrastructure.Database;
 
 public sealed class DapperDbExecutor(IDbConnectionFactory connectionFactory) : IDbExecutor
 {
+    // Thực thi lệnh SQL có tham số và trả số dòng bị ảnh hưởng.
     public Task<int> ExecuteCommandAsync(
         string sql,
         object? parameters = null,
@@ -22,6 +23,7 @@ public sealed class DapperDbExecutor(IDbConnectionFactory connectionFactory) : I
             });
     }
 
+    // Chạy truy vấn SQL có tham số và ánh xạ danh sách kết quả.
     public async Task<IReadOnlyList<T>> QueryAsync<T>(
         string sql,
         object? parameters = null,
@@ -40,6 +42,7 @@ public sealed class DapperDbExecutor(IDbConnectionFactory connectionFactory) : I
         return rows.AsList();
     }
 
+    // Ánh xạ tối đa một dòng kết quả từ truy vấn SQL có tham số.
     public Task<T?> QuerySingleAsync<T>(
         string sql,
         object? parameters = null,

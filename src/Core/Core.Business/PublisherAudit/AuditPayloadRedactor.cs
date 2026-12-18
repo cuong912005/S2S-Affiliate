@@ -4,7 +4,7 @@ namespace S2S.Core.Business.PublisherAudit;
 
 public static class AuditPayloadRedactor
 {
-    // Fail closed for legacy payloads and future DTO fields. Free-text and nested payloads are never public.
+    // Mặc định ẩn trường từ dữ liệu cũ và DTO tương lai. Văn bản tự do và dữ liệu lồng nhau luôn được giữ riêng tư.
     private static readonly HashSet<string> IdFields = new(StringComparer.OrdinalIgnoreCase)
         { "id", "campaignId", "publisherId", "advertiserId", "conversionId", "invoiceId", "productId", "conversionTypeId" };
     private static readonly HashSet<string> NumberFields = new(StringComparer.OrdinalIgnoreCase)
@@ -35,7 +35,7 @@ public static class AuditPayloadRedactor
                     safe[field.Name] = value.Clone();
             }
         }
-        catch (JsonException) { /* Malformed historical payloads remain redacted. */ }
+        catch (JsonException) { /* Dữ liệu lịch sử sai định dạng tiếp tục được che. */ }
         return JsonSerializer.SerializeToElement(safe);
     }
 }

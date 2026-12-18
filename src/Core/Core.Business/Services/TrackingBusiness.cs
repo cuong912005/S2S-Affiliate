@@ -65,6 +65,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         _participation = participation;
     }
 
+    // Lấy danh sách liên kết theo chủ sở hữu.
     public override Task<PagedResult<TrackingLinkView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default) =>
         base.GetPagedAsync(_access.Scope(filter, nameof(TrackingLinkEntity.PublisherId), SystemRole.Publisher), cancellationToken);
 
@@ -127,7 +128,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         }
     }
 
-    // Quyền tham gia được kiểm lại trong giao dịch tạo link để chặn Publisher đã bị đình chỉ.
+    // Kiểm tra lại tư cách tham gia trong giao dịch tạo liên kết.
     public override async Task<Guid> CreateAsync(CreateTrackingLinkRequest dto, CancellationToken cancellationToken = default)
     {
         await ValidateCreateAsync(dto, cancellationToken);
@@ -193,6 +194,7 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
         return new ClickRedirectResult(click.Id, click.ClickCode, redirectUrl);
     }
 
+    // Kiểm tra chủ sở hữu và phiên bản rồi tắt liên kết.
     public async Task DisableAsync(Guid trackingLinkId, string? rowVersion, CancellationToken cancellationToken = default)
     {
         await EnsureOwnerAsync(trackingLinkId, cancellationToken);
@@ -224,8 +226,8 @@ public sealed class TrackingBusiness : BaseBusiness<TrackingLinkEntity, Guid, Cr
 
     private async Task<TrackingLinkEntity> GetTrackingLinkForClickAsync(string trackingCode, CancellationToken cancellationToken)
     {
-        // Mutable status/source/SubId must come from the authoritative row for
-        // each click, including when an older deployment left a cached copy.
+        // Đọc trạng thái, nguồn và SubId hiện hành từ bản ghi gốc
+        // cho mỗi lượt nhấp, kể cả khi phiên bản cũ còn để lại bản sao trong bộ nhớ đệm.
         return await _trackingLinkRepository.GetByTrackingCodeAsync(trackingCode, cancellationToken)
             ?? throw new DomainException("tracking_link_not_found", "Tracking link khong hop le.");
     }

@@ -34,6 +34,7 @@ public sealed class ReconciliationBusiness(
     IOutboxMessageRepository outboxMessageRepository,
     IObjectStorage objectStorage) : IReconciliationBusiness
 {
+    // Lấy chi tiết phiên đối soát.
     public async Task<ReconciliationView?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var entity = await reconciliationRepository.GetByIdAsync(id, cancellationToken);
@@ -41,6 +42,7 @@ public sealed class ReconciliationBusiness(
         return entity is null ? null : ToView(entity);
     }
 
+    // Lấy dữ liệu phân trang phiên đối soát theo vai trò.
     public async Task<PagedResult<ReconciliationView>> GetPagedAsync(QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var result = userContext.Role == nameof(SystemRole.Advertiser) && userContext.UserId.HasValue
@@ -79,6 +81,7 @@ public sealed class ReconciliationBusiness(
         return (id, $"/api/v1/reconciliations/{id}/file");
     }
 
+    // Kiểm tra thông tin tệp trong kho lưu trữ trước khi xác nhận tải lên hoàn tất.
     public async Task CompleteUploadAsync(Guid id, UploadCompleteRequest request, CancellationToken cancellationToken = default)
     {
         var entity = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
@@ -94,6 +97,7 @@ public sealed class ReconciliationBusiness(
         await uow.CommitAsync(cancellationToken);
     }
 
+    // Kiểm tra quyền và trạng thái rồi chuyển nội dung tệp vào kho riêng.
     public async Task UploadFileAsync(Guid id, Stream content, string? contentType, CancellationToken cancellationToken = default)
     {
         var entity = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
@@ -119,6 +123,7 @@ public sealed class ReconciliationBusiness(
         await uow.CommitAsync(cancellationToken); return new(id, task.Id, task.Status, ReconciliationStage.ReadQueued, $"/api/v1/reconciliations/{id}/status");
     }
 
+    // Lấy trạng thái và tiến độ hiện tại của phiên đối soát.
     public async Task<ReconciliationStatusView?> GetStatusAsync(Guid id, CancellationToken cancellationToken = default)
     { var e = await reconciliationRepository.GetByIdAsync(id, cancellationToken); if (e is not null) EnsureAccess(e); return e is null ? null : new(e.Id, e.Status, e.Stage, e.ProgressPercent, e.TotalRows, e.ValidRows, e.InvalidRows, e.MatchedRows, e.MismatchedRows, e.Stage == ReconciliationStage.Completed && !string.IsNullOrWhiteSpace(e.ResultObjectKey), e.ErrorCode, e.ErrorMessage); }
 
@@ -133,6 +138,7 @@ public sealed class ReconciliationBusiness(
     public Task<(Stream Content, string FileName, string ContentType)> OpenResultAsync(Guid id, CancellationToken cancellationToken = default)
         => OpenResultAsync(id, "csv", cancellationToken);
 
+    // Kiểm tra quyền, định dạng và trạng thái trước khi mở tệp kết quả.
     public async Task<(Stream Content, string FileName, string ContentType)> OpenResultAsync(Guid id, string format, CancellationToken cancellationToken = default)
     {
         var e = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
@@ -154,6 +160,7 @@ public sealed class ReconciliationBusiness(
         catch { await stream.DisposeAsync(); throw; }
     }
 
+    // Trả số liệu tổng hợp và thời điểm chụp dữ liệu đối soát.
     public async Task<ReconciliationResultView> GetResultAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var e = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
@@ -162,6 +169,7 @@ public sealed class ReconciliationBusiness(
         return new(e.Id, e.Stage, e.TotalRows, e.ValidRows, e.InvalidRows, e.MatchedRows, e.MismatchedRows, e.OnlyInSystemRows, e.OnlyInAdvertiserRows, outcomes, e.SystemSnapshotAt, e.CompletedAt, e.Stage == ReconciliationStage.Completed && !string.IsNullOrWhiteSpace(e.ResultObjectKey));
     }
 
+    // Lấy dữ liệu xem trước từ các dòng đầu vào đã xử lý.
     public async Task<PagedResult<ReconciliationImportRowView>> GetPreviewAsync(Guid id, QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var owner = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
@@ -170,6 +178,7 @@ public sealed class ReconciliationBusiness(
         return new(result.Items.Select(x => new ReconciliationImportRowView(x.Id, x.RowNumber, x.NormalizedOrderId, x.NormalizedStatus, x.NormalizedAmount, x.NormalizedCurrency, x.NormalizedConvertedAt, x.ValidationStatus, DeserializeErrors(x.ErrorCodes))).ToArray(), result.PageIndex, result.PageSize, result.TotalItems);
     }
 
+    // Lấy dữ liệu phân trang các dòng kết quả đối soát.
     public async Task<PagedResult<ReconciliationItemDetailView>> GetItemsAsync(Guid id, QueryFilter filter, CancellationToken cancellationToken = default)
     {
         var owner = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
@@ -204,6 +213,7 @@ public sealed class ReconciliationBusiness(
         return new(id, task.Id, AsyncTaskStatus.Pending, queued, $"/api/v1/reconciliations/{id}/status");
     }
 
+    // Hủy phiên đối soát nếu trạng thái hiện tại cho phép.
     public async Task CancelAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var entity = await reconciliationRepository.GetByIdAsync(id, cancellationToken) ?? throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
@@ -220,6 +230,7 @@ public sealed class ReconciliationBusiness(
         if (userContext.Role == nameof(SystemRole.Advertiser) && entity.AdvertiserId != userContext.UserId) throw DomainException.NotFound("reconciliation_not_found", "Khong tim thay doi soat.");
     }
 
+    // Lấy danh sách kết quả theo phiên đối soát.
     public async Task<IReadOnlyList<ReconciliationItemView>> GetItemsAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var owner = await reconciliationRepository.GetByIdAsync(id, cancellationToken); if (owner is null) return [];

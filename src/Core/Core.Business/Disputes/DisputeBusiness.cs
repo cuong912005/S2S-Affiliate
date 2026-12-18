@@ -40,6 +40,7 @@ public sealed partial class DisputeBusiness(DisputeRepository repository, IConve
     }
     private static void Text(string? value, int max, string code)
     { if (string.IsNullOrWhiteSpace(value) || value.Length > max) throw new DomainException(code,"Noi dung khong hop le."); }
+    // Lấy danh sách khiếu nại theo vai trò và bộ lọc.
     public async Task<IReadOnlyList<DisputeView>> SearchAsync(DisputeSearchRequest request, CancellationToken ct)
     {
         Permission("disputes.read-own");
@@ -47,6 +48,7 @@ public sealed partial class DisputeBusiness(DisputeRepository repository, IConve
             throw new DomainException("invalid_dispute_query","Bo loc khong hop le.");
         return (await repository.SearchAsync(Actor,user.Role,request,ct)).Select(View).ToArray();
     }
+    // Lấy chi tiết, tin nhắn và lịch sử của vụ việc.
     public async Task<DisputeDetail> GetAsync(Guid id,CancellationToken ct)
     {
         Permission("disputes.read-own");
@@ -90,6 +92,7 @@ public sealed partial class DisputeBusiness(DisputeRepository repository, IConve
             return View(created);
         },ct);
     }
+    // Kiểm tra trạng thái và quyền hiển thị trước khi lưu tin nhắn.
     public Task<DisputeView> AddMessageAsync(Guid id,DisputeMessageRequest request,CancellationToken ct)
     {
         Permission("disputes.respond"); Text(request.Body,4000,"invalid_dispute_message"); Visibility(request.Visibility);

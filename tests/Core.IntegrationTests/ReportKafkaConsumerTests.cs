@@ -49,7 +49,7 @@ public sealed class ReportKafkaConsumerTests : PartnerApiFixture
         while (true)
         {
             try { return observer.Committed(new[] { partition }, TimeSpan.FromSeconds(5))[0].Offset.Value; }
-            // Group coordinator discovery is transient during broker/group startup.
+            // Việc tìm bộ điều phối nhóm có thể thất bại tạm thời khi broker hoặc nhóm mới khởi động.
             catch (KafkaException error) when ((int)error.Error.Code is 14 or 15 or 16 && DateTime.UtcNow < deadline)
             { await Task.Delay(100); }
         }

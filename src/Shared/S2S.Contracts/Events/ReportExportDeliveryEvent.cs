@@ -1,7 +1,7 @@
 namespace S2S.Contracts.Events;
 
-// TaskId-only v1 requests map to the task's initial run. A manual retry creates
-// a new RunId; Sequence fences messages from earlier automatic attempts.
+// Yêu cầu v1 chỉ có TaskId được gắn với lần chạy đầu tiên của tác vụ. Thử lại thủ công tạo
+// RunId mới, còn Sequence chặn thông điệp từ các lần thử tự động trước đó.
 public sealed record ReportExportDeliveryEvent(Guid TaskId, Guid? RunId = null, int Sequence = 0,
     DateTime? NotBefore = null) : IntegrationEvent;
 

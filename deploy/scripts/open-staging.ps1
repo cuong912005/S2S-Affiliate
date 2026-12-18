@@ -28,7 +28,7 @@ if ($Background) {
   Write-Host "Frontend port-forward watcher running (PID $($watcher.Id))."
   return
 }
-# A service port-forward attaches to one Pod. Reconnect when GitOps replaces it.
+# Chuyển tiếp cổng qua Service thực tế kết nối với một Pod. Kết nối lại khi GitOps thay Pod.
 while ($true) {
   & kubectl --kubeconfig $kubeconfig -n s2s-staging port-forward --address 127.0.0.1 svc/frontend "${Port}:80"
   Write-Host "Frontend Pod changed or connection closed; reconnecting."

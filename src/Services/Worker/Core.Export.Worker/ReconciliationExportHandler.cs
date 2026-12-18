@@ -42,7 +42,7 @@ public sealed class ReconciliationExportHandler(
         {
             var entity = await repository.GetByIdAsync(message.ReconciliationId, cancellationToken)
                 ?? throw new InvalidOperationException("Reconciliation was not found.");
-            // Each task owns its artifacts. A stale delivery cannot overwrite a retry's files.
+            // Mỗi tác vụ sở hữu các tệp riêng. Thông điệp cũ không thể ghi đè tệp của lần thử lại.
             var csvKey = $"reconciliations/results/{entity.Id:N}/{message.TaskId:N}/result.csv";
             foreach (var format in new[] { "csv", "xlsx", "pdf" })
             {

@@ -43,7 +43,7 @@ def secret(name, values):
 
 
 def apply(document):
-    # Avoid retaining secret copies in last-applied annotations.
+    # Tránh lưu bản sao thông tin bí mật trong chú thích last-applied.
     kube("apply", "--server-side", "--field-manager=s2s-vps-bootstrap", "-f", "-", payload=document)
 
 
@@ -219,8 +219,8 @@ def main():
                "command": ["sh", "-ec", 'test -f /var/lib/kafka/data/meta.properties || exec /opt/kafka/bin/kafka-storage.sh format --config /etc/kafka-config/server.properties --cluster-id "$CLUSTER_ID" --add-scram "$SCRAM_CREDENTIAL"']}],
         memory="1Gi", fs_group=1000)
     service("kafka", 9092)
-    # The controller port stays private to the broker, but its quorum DNS name
-    # must resolve to a reachable Service endpoint.
+    # Cổng điều khiển chỉ dùng nội bộ cho broker, nhưng tên DNS của nhóm đồng thuận
+    # phải phân giải tới một endpoint Service có thể truy cập.
     kafka_service = {"apiVersion": "v1", "kind": "Service", "metadata": {"name": "kafka", "namespace": NS},
                      "spec": {"type": "ClusterIP", "selector": {"app": "kafka"}, "publishNotReadyAddresses": True,
                               "ports": [{"name": "broker", "port": 9092}, {"name": "controller", "port": 9093}]}}

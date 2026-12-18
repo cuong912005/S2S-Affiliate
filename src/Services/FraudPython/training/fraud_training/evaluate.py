@@ -27,7 +27,7 @@ def evaluate_business_report(run_dir: Path, output: Path, dataset_path: Path | N
         if package not in locked_versions or version(package) != locked_versions[package]:
             raise ValueError(f"Use the packaged dependency version for {package}: {locked_versions.get(package)}")
     manifest = json.loads((run_dir / "dataset_manifest.json").read_text(encoding="utf-8"))
-    # Historic manifests may have been created on Windows and are replayed in Linux.
+    # Manifest cũ có thể được tạo trên Windows rồi chạy lại trên Linux.
     dataset_path = dataset_path or Path(manifest["snapshotPath"].replace("\\", "/"))
     if sha256_file(dataset_path) != manifest["snapshotSha256"]:
         raise ValueError("Evaluation dataset checksum does not match the training snapshot")

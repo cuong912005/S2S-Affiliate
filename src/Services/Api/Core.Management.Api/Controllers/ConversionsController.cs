@@ -16,6 +16,7 @@ namespace S2S.Core.Management.Api.Controllers;
 [AuthorizePermission(Permissions.Conversions.Read)]
 public sealed class ConversionsController(IConversionBusiness conversionBusiness) : ControllerBase
 {
+    // Đọc chi tiết một chuyển đổi được phép xem.
     [HttpGet("{id}")]
     public async Task<ActionResult<ApiResponse<ConversionView>>> GetByIdAsync(
         [FromRoute] Guid id,
@@ -31,6 +32,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<ConversionView>.Ok(result));
     }
 
+    // Tìm kiếm và phân trang danh sách chuyển đổi.
     [HttpPost("search")]
     public async Task<ActionResult<ApiResponse<PagedResult<ConversionView>>>> SearchAsync(
         [FromBody] QueryFilter filter,
@@ -40,6 +42,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<PagedResult<ConversionView>>.Ok(result));
     }
 
+    // Duyệt một chuyển đổi đang chờ xử lý.
     [HttpPost("{id}/approve")]
     [AuthorizePermission(Permissions.Conversions.Approve)]
     public async Task<ActionResult<ApiResponse<object?>>> ApproveAsync(
@@ -51,6 +54,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<object?>.Ok(null, "Duyet conversion thanh cong."));
     }
 
+    // Từ chối một chuyển đổi và lưu lý do.
     [HttpPost("{id}/reject")]
     [AuthorizePermission(Permissions.Conversions.Reject)]
     public async Task<ActionResult<ApiResponse<object?>>> RejectAsync(
@@ -62,6 +66,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<object?>.Ok(null, "Tu choi conversion thanh cong."));
     }
 
+    // Đánh dấu chuyển đổi là gian lận.
     [HttpPost("{id}/mark-fraud")]
     [AuthorizePermission(Permissions.Conversions.MarkFraud)]
     public async Task<ActionResult<ApiResponse<object?>>> MarkFraudAsync(
@@ -73,6 +78,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<object?>.Ok(null, "Danh dau conversion gian lan thanh cong."));
     }
 
+    // Hủy một chuyển đổi theo điều kiện nghiệp vụ.
     [HttpPost("{id}/cancel")]
     [AuthorizePermission(Permissions.Conversions.Cancel)]
     public async Task<ActionResult<ApiResponse<object?>>> CancelAsync(
@@ -84,6 +90,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<object?>.Ok(null, "Huy conversion thanh cong."));
     }
 
+    // Hoàn một phần hoặc toàn bộ số tiền còn lại của đơn.
     [HttpPost("{id}/refund")]
     [AuthorizePermission(Permissions.Conversions.Refund)]
     public async Task<ActionResult<ApiResponse<object?>>> RefundAsync(
@@ -95,6 +102,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<object?>.Ok(null, "Hoan tien conversion thanh cong."));
     }
 
+    // Điều chỉnh số tiền hoa hồng của chuyển đổi.
     [HttpPost("{id}/adjust-revenue")]
     [AuthorizePermission(Permissions.Conversions.Adjust)]
     public async Task<ActionResult<ApiResponse<object?>>> AdjustRevenueAsync(
@@ -106,6 +114,7 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<object?>.Ok(null, "Dieu chinh doanh thu hoa hong thanh cong."));
     }
 
+    // Điều chỉnh giá trị đơn hàng của chuyển đổi.
     [HttpPost("{id}/adjust-sale-amount")]
     [AuthorizePermission(Permissions.Conversions.Adjust)]
     public async Task<ActionResult<ApiResponse<object?>>> AdjustSaleAmountAsync(
@@ -117,9 +126,9 @@ public sealed class ConversionsController(IConversionBusiness conversionBusiness
         return Ok(ApiResponse<object?>.Ok(null, "Dieu chinh gia tri don hang thanh cong."));
     }
 
+    // Duyệt cả lô chuyển đổi trong cùng giao dịch sau khi kiểm tra phiên bản.
     [HttpPost("bulk-approve")]
     [AuthorizePermission(Permissions.Conversions.Approve)]
-    // Gửi batch xuống một luồng nghiệp vụ để kiểm phiên bản và duyệt nhất quán trong giao dịch.
     public async Task<ActionResult<ApiResponse<object?>>> BulkApproveAsync(
         [FromBody] BulkApproveConversionsRequest request,
         CancellationToken cancellationToken)

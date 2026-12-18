@@ -10,7 +10,7 @@ namespace S2S.Infrastructure.Exports;
 
 public sealed record ExportColumn(string Header, double Width = 18, bool Numeric = false, string NumberFormat = "#,##0.00######");
 
-/// <summary>Shared native Excel/PDF output for reports and reconciliation results.</summary>
+/// <summary>Xuất tệp Excel và PDF trực tiếp, dùng chung cho báo cáo và kết quả đối soát.</summary>
 public static class TabularExport
 {
     public const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -76,7 +76,7 @@ public static class TabularExport
                 if (rowIndex > 1_048_576) throw new InvalidDataException("excel_row_limit_exceeded");
                 for (var i = 0; i < columns.Count; i++)
                 {
-                    // Explicit values keep order IDs/SKUs as text, never spreadsheet formulas.
+                    // Gán giá trị dạng văn bản để phần mềm bảng tính đọc mã đơn hàng và SKU đúng kiểu, tránh diễn giải thành công thức.
                     sheet.Cell(rowIndex, i + 1).Value = XLCellValue.FromObject(row[i], CultureInfo.InvariantCulture);
                 }
                 var lines = columns.Select((column, i) => row[i] is string text
@@ -93,7 +93,7 @@ public static class TabularExport
             return;
         }
 
-        // Embedded OFL fonts also work in Linux containers without system fonts.
+        // Phông chữ nhúng có giấy phép OFL hoạt động cả trong container Linux không có phông hệ thống.
         lock (FontLock) GlobalFontSettings.FontResolver ??= new ExportFontResolver();
         var document = new Document();
         document.Info.Title = title;
@@ -148,7 +148,7 @@ public static class TabularExport
         await foreach (var values in rows.WithCancellation(ct))
         {
             ct.ThrowIfCancellationRequested();
-            // Keep table layout work bounded for large exports. No data is omitted.
+            // Giới hạn chi phí bố trí bảng cho các tệp xuất lớn và vẫn giữ đủ dữ liệu.
             if (count > 0 && count % 200 == 0)
             {
                 section.AddParagraph().Format.Font.Size = 1;

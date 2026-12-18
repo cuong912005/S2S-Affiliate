@@ -92,7 +92,9 @@ def process_message(
     producer: Producer,
 ) -> bool:
     started = perf_counter()
+    # Đưa bản tin Click hoặc Conversion về cùng kiểu dữ liệu chấm điểm.
     request = to_evaluation_request(topic, payload)
+    # ID này nối bản tin gốc với bộ đặc trưng và kết quả lưu trong Fraud DB.
     result_id = _result_id(topic, payload, request)
     schema_version = int(payload.get("schemaVersion", 1))
 
@@ -103,13 +105,14 @@ def process_message(
             return False
         saved_output = repository.load_event_output(result_id)
         if saved_output:
-            # Crash after DB commit / before Kafka ACK: republish byte-identical output.
+            # Nếu tiến trình dừng sau khi commit DB nhưng trước khi ACK Kafka, phát lại kết quả giống từng byte.
             publish_and_wait(producer, FRAUD_TOPIC, str(request.object_id), saved_output)
             repository.mark_event(result_id, "Published")
             return True
     if raw_archive:
         raw_archive.put(result_id, topic, request.occurred_at, raw_payload)
 
+    # Bổ sung đặc trưng cho yêu cầu và dùng lại bộ đặc trưng đã lưu nếu có.
     enriched_request = (repository.freeze_event_request(result_id, request, redis_feature_store)
                         if repository else feature_extractor.enrich(request))
     response = evaluator.evaluate(enriched_request)
@@ -139,6 +142,7 @@ def process_message(
         mlProbability=response.ml_probability,
     )
     output = result.model_dump_json(by_alias=True)
+    # Lưu kết quả và JSON sự kiện trước khi phát Kafka để lần thử lại có thể dùng đúng đầu ra cũ.
     if repository:
         output = repository.save_result(result_id, enriched_request, response, payload.get("correlationId"), output)
         repository.mark_event(result_id, "Processed")
@@ -259,9 +263,10 @@ def run() -> None:
                         source_payload = payload
                         source_raw_payload = raw_payload
                     process_message(source_topic, source_partition, source_offset, source_raw_payload, source_payload, producer)
+                # Báo Kafka đã xử lý đến vị trí này sau khi công việc hoàn tất.
                 consumer.commit(message)
             except RepositoryConflictError as error:
-                # Do not demote the original event's inbox on an ID collision.
+                # Khi trùng ID, giữ nguyên trạng thái bản ghi inbox của sự kiện ban đầu.
                 publish_dead_letter(producer, source_topic, message.partition(), message.offset(), source_raw_payload, error)
                 metrics.record_event("worker", "event-id-conflict")
                 consumer.commit(message)
@@ -275,9 +280,9 @@ def run() -> None:
                 logger.exception("Transient fraud processing failure")
                 metrics.record_event("worker", "retry")
                 if message.topic() == REVIEW_APPLIED_TOPIC:
-                    # A Core acknowledgement must never enter the evaluation
-                    # retry envelope. Replay its original Kafka offset until the
-                    # Fraud DB can persist the result.
+                    # Xác nhận từ Core không được đóng gói thành yêu cầu thử lại đánh giá.
+                    # Phát lại từ offset Kafka ban đầu cho đến khi
+                    # cơ sở dữ liệu Fraud lưu được kết quả.
                     consumer.seek(TopicPartition(message.topic(), message.partition(), message.offset()))
                     sleep(RETRY_DELAY_SECONDS)
                     continue
@@ -338,6 +343,7 @@ def _mark_source_event(topic: str, payload: dict[str, Any], status: str, error: 
 
 
 class _MetricsHandler(BaseHTTPRequestHandler):
+    # Xuất số liệu giám sát Fraud Worker tại /metrics.
     def do_GET(self) -> None:
         if self.path != "/metrics":
             self.send_response(404)

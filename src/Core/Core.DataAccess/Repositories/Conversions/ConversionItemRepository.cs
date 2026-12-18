@@ -13,6 +13,7 @@ public sealed class ConversionItemRepository : BaseRepository<ConversionItemEnti
         _dbExecutor = dbExecutor;
     }
 
+    // Đọc các dòng hàng của các đơn chuyển đổi được yêu cầu.
     public Task<IReadOnlyList<ConversionItemEntity>> GetByConversionIdsAsync(
         IReadOnlyList<Guid> conversionIds,
         CancellationToken cancellationToken = default)

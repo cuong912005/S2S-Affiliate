@@ -156,7 +156,7 @@ def test_outer_labels_cannot_change_retrieval_fusion_search_or_thresholds(protoc
     original = run_fold(samples, manifest, fold, protocol, settings())
     changed = [replace(sample, label=1-sample.label) if i in set(fold.test) else sample for i, sample in enumerate(samples)]
     repeated = run_fold(changed, manifest, fold, protocol, settings())
-    # Timing is observational, not a model selection input.
+    # Thời gian chỉ dùng để quan sát, độc lập với việc lựa chọn mô hình.
     for key in ("neighbors", "retrievalWeight", "featureCandidates", "offline_feature_search"):
         assert original["settings"][key] == repeated["settings"][key]
     for before, after in zip(original["predictions"], repeated["predictions"], strict=True):
@@ -255,7 +255,7 @@ def test_temporal_replay_is_causal_and_keeps_abstentions_explicit(tmp_path):
     def transport(payload):
         context = json.loads(payload["messages"][1]["content"])
         calls.append(context)
-        assert "errors" not in context  # All labels are immature throughout this replay.
+        assert "errors" not in context  # Mọi nhãn đều chưa đủ hạn quan sát trong suốt lần phát lại này.
         return provider(signal(abstain=len(calls) == 2))
     client = EvidenceClient(tmp_path, transport=transport)
     result = replay(events, now, client, cycle_days=1)
@@ -310,7 +310,7 @@ def test_batched_signals_map_reordered_queries_and_reject_cross_query_evidence(t
     values = [evidence_context({"duration": float(i)}, [{"evidenceId": f"case-{i}", "label": i%2}]) for i in range(3)]
     def transport(_):
         answers = [{"queryId": f"q{i:04}", **signal(riskLevel=i+1, evidenceIds=[f"q{i}c0"])} for i in range(3)]
-        answers[1]["evidenceIds"] = ["q0c0"]  # Valid in the batch, invalid for this particular query.
+        answers[1]["evidenceIds"] = ["q0c0"]  # Hợp lệ trong lô nhưng không hợp lệ với truy vấn cụ thể này.
         return provider({"signals": list(reversed(answers))})
     client = EvidenceClient(tmp_path, transport=transport, batch_size=32)
     result = client.signal_batch(values, "partition")

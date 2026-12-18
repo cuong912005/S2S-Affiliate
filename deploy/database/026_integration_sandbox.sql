@@ -1,4 +1,4 @@
--- Isolated integration sandbox. No FK or trigger writes to clicks/conversions/outbox.
+-- Môi trường thử tích hợp độc lập. Khóa ngoại và trigger không ghi vào clicks, conversions hay outbox.
 create table if not exists integration_test_sessions (
     id uuid primary key, campaign_id uuid not null references campaigns(id),
     idempotency_key varchar(100) not null, api_key_hash varchar(64) not null, secret varchar(100) not null,

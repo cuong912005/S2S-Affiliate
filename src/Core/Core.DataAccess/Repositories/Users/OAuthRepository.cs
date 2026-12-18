@@ -28,7 +28,7 @@ public sealed class OAuthRepository(IDbExecutor db)
             """, ticket, cancellationToken: ct);
     }
 
-    // DELETE ... RETURNING makes concurrent redemption atomic across API replicas.
+    // DELETE ... RETURNING bảo đảm đổi mã nguyên tử giữa các bản sao API khi có yêu cầu đồng thời.
     public Task<OAuthTicket?> ConsumeTicketAsync(string codeHash, string challenge, CancellationToken ct) =>
         db.QuerySingleAsync<OAuthTicket>("""
             delete from oauth_login_tickets
@@ -36,16 +36,18 @@ public sealed class OAuthRepository(IDbExecutor db)
             returning *
             """, new { codeHash, challenge }, cancellationToken: ct);
 
+    // Tra tài khoản đã liên kết theo nhà cung cấp và định danh bên ngoài.
     public Task<UserEntity?> FindUserAsync(string subject, CancellationToken ct) =>
         db.QuerySingleAsync<UserEntity>("""
             select u.* from users u join user_external_identities i on i.user_id = u.id
             where i.provider = 'google' and i.subject = @subject and u.is_deleted = false
             """, new { subject }, cancellationToken: ct);
 
+    // Lưu liên kết OAuth nếu tài khoản và định danh còn khả dụng.
     public async Task<bool> LinkAsync(Guid userId, string subject, string email, CancellationToken ct)
     {
-        // Both unique keys must hold: an identity cannot migrate to another user,
-        // and replacing an account's provider identity requires explicit unlinking.
+        // Phải thỏa cả hai ràng buộc duy nhất. Một danh tính chỉ thuộc một người dùng,
+        // và muốn thay danh tính của nhà cung cấp cho tài khoản thì phải gỡ liên kết cũ trước.
         await db.ExecuteCommandAsync("""
             insert into user_external_identities (provider, subject, user_id, email)
             values ('google', @subject, @userId, @email) on conflict do nothing
@@ -54,11 +56,13 @@ public sealed class OAuthRepository(IDbExecutor db)
         return owner?.Id == userId;
     }
 
+    // Đọc danh tính bên ngoài đã liên kết với tài khoản.
     public Task<IReadOnlyList<ExternalIdentityResponse>> ListAsync(Guid userId, CancellationToken ct) =>
         db.QueryAsync<ExternalIdentityResponse>("""
             select provider, email, linked_at from user_external_identities where user_id = @userId
             """, new { userId }, cancellationToken: ct);
 
+    // Xóa liên kết của người dùng với nhà cung cấp được chọn.
     public Task<int> UnlinkAsync(Guid userId, CancellationToken ct) =>
         db.ExecuteCommandAsync("delete from user_external_identities where user_id = @userId and provider = 'google'",
             new { userId }, cancellationToken: ct);

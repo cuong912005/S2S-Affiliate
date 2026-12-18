@@ -75,6 +75,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
             entity.CreatedAt) { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
     }
 
+    // Kiểm tra mật khẩu và bảo đảm email hợp lệ, chưa được sử dụng.
     protected override async Task ValidateCreateAsync(CreateUserRequest dto, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(dto.Email) || !dto.Email.Contains('@', StringComparison.Ordinal))
@@ -133,22 +134,26 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         }
     }
 
+    // Khóa tạm tài khoản và ghi nhật ký thao tác.
     public Task LockAsync(Guid userId, string? rowVersion, CancellationToken cancellationToken = default)
     {
         return ChangeStatusWithAuditAsync(userId, UserStatus.Locked, DateTime.UtcNow.AddMinutes(3), AuditActions.Lock, rowVersion, cancellationToken);
     }
 
+    // Mở khóa tài khoản và ghi nhật ký thao tác.
     public Task UnlockAsync(Guid userId, string? rowVersion, CancellationToken cancellationToken = default)
     {
         return ChangeStatusWithAuditAsync(userId, UserStatus.Active, null, AuditActions.Unlock, rowVersion, cancellationToken);
     }
 
+    // Tạo dữ liệu hồ sơ từ tài khoản đang đăng nhập.
     public async Task<UserProfileView> GetMyProfileAsync(CancellationToken cancellationToken = default)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
         return ToProfileView(user);
     }
 
+    // Kiểm tra phiên bản rồi cập nhật các trường hồ sơ được phép sửa.
     public async Task UpdateMyProfileAsync(UpdateUserProfileRequest request, CancellationToken cancellationToken = default)
     {
         ValidateProfile(request);
@@ -173,6 +178,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         }
     }
 
+    // Đọc tùy chọn cá nhân và dùng mặc định nếu chưa có dữ liệu.
     public async Task<UserSettingsView> GetMySettingsAsync(CancellationToken cancellationToken = default)
     {
         var user = await GetCurrentUserAsync(cancellationToken);
@@ -180,6 +186,7 @@ public sealed class UserBusiness : BaseBusiness<UserEntity, Guid, CreateUserRequ
         return settings is null ? DefaultSettings() : ToSettingsView(settings);
     }
 
+    // Kiểm tra ngôn ngữ, múi giờ và phiên bản trước khi lưu tùy chọn.
     public async Task UpdateMySettingsAsync(UpdateUserSettingsRequest request, CancellationToken cancellationToken = default)
     {
         if (request.Locale is not ("vi-VN" or "en-US"))

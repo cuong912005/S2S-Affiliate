@@ -95,7 +95,7 @@ def test_output_reconstructs_f1_and_selects_threshold_outside_test(tmp_path):
     result = summarize(tmp_path, {'record': [SimpleNamespace(number=0)]})
     assert result[0]['pooledF1'] == pytest.approx(2/3)
     assert result[0]['fp'] == 1 and result[0]['tp'] == 1
-    # Test's best threshold would differ, but saved decisions use development threshold .5.
+    # Ngưỡng tối ưu trên tập kiểm thử có thể khác, nhưng các quyết định đã lưu dùng ngưỡng 0,5 của tập phát triển.
     assert result[0]['scopeComplete']
 
 

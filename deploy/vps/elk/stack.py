@@ -140,8 +140,8 @@ def render():
                     "volumeMounts": [{"name": "config", "mountPath": "/config", "readOnly": True}]}],
                 "volumes": [{"name": "config", "configMap": {"name": "elk-config"}}]}}}}})
 
-    # Default ingress isolation, with explicit flows. Egress remains available for
-    # DNS and Filebeat's authenticated Kubernetes metadata reads.
+    # Mặc định cô lập lưu lượng vào và chỉ cho phép các luồng đã khai báo. Lưu lượng ra vẫn phục vụ
+    # DNS và các truy vấn siêu dữ liệu Kubernetes có xác thực của Filebeat.
     add("NetworkPolicy", "elk-ingress", spec={"podSelector": {}, "policyTypes": ["Ingress"], "ingress": [
         {"from": [{"podSelector": {}}]},
     ]})

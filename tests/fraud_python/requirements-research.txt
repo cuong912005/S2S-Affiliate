@@ -1,4 +1,4 @@
-# Research uses the existing isolated sklearn/TabPFN contract, separately from serving.
+# Nghiên cứu dùng bộ ràng buộc sklearn và TabPFN trong môi trường riêng hiện có, tách khỏi môi trường phục vụ.
 -r ../../src/Services/FraudPython/training/requirements-experiments.txt
 httpx==0.28.1
 pydantic>=2.7,<3

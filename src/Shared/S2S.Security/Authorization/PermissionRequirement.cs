@@ -9,7 +9,7 @@ public sealed class PermissionHandler : AuthorizationHandler<PermissionRequireme
     // Quyền phải có trong claim đã xác thực để thay đổi vai trò không tự bỏ qua quyền chi tiết.
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
-        // Roles never bypass permission claims, including Admin.
+        // Mọi vai trò đều phải có claim quyền tương ứng, kể cả Admin.
         if (context.User.Identity?.IsAuthenticated == true
             && context.User.HasClaim("permission", requirement.Permission))
         {

@@ -1,4 +1,4 @@
-"""Durable review decisions are separate from ML labels and Core application."""
+"""Lưu kết luận kiểm duyệt riêng với nhãn huấn luyện và kết quả áp dụng ở Core."""
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -11,9 +11,11 @@ class ReviewBridgeMixin:
         from .repository import RepositoryConflictError, RepositoryNotFoundError
         body = request.model_dump(by_alias=True, mode="json")
         body["reviewId"] = str(review_id)
+        # Mã băm nhận ra nội dung đã đổi khi người dùng gửi lại cùng khóa chống lặp.
         fingerprint = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         now = datetime.now(timezone.utc)
         with self._connect() as connection, connection.cursor() as cursor:
+            # Xử lý lần lượt các yêu cầu có cùng người dùng và khóa chống lặp.
             cursor.execute("select pg_advisory_xact_lock(hashtextextended(%s,0))", (f"fraud-review:{actor_id}:{request.idempotency_key}",))
             cursor.execute("select request_hash,payload_json,application_status,result_code,delivery_status from fraud_review_commands where actor_id=%s and idempotency_key=%s", (actor_id, request.idempotency_key))
             previous = cursor.fetchone()
@@ -27,6 +29,7 @@ class ReviewBridgeMixin:
                 raise RepositoryNotFoundError("Fraud review case was not found")
             if case[2] == "Resolved":
                 raise RepositoryConflictError("Review is already resolved")
+            # Kiểm tra người dùng đang kết luận dựa trên đúng phiên bản hồ sơ đã mở.
             if request.expected_updated_at != (case[3] or case[4]):
                 raise RepositoryConflictError("Review changed; reload before deciding")
             if request.action == "Reopen" and (request.resolution != "Valid" or case[1] != "Conversion" or not request.expected_conversion_version):
@@ -39,11 +42,13 @@ class ReviewBridgeMixin:
                        "occurredAt": now.isoformat(), "correlationId": str(command_id), "schemaVersion": 1}
             cursor.execute("update fraud_review_cases set status='Resolved',resolution=%s,note=%s,updated_at=%s,resolved_at=%s where id=%s", (request.resolution, request.note, now, now, review_id))
             cursor.execute("insert into fraud_review_commands(command_id,review_id,actor_id,idempotency_key,request_hash,payload_json) values(%s,%s,%s,%s,%s,%s::jsonb)", (command_id,review_id,actor_id,request.idempotency_key,fingerprint,json.dumps(payload)))
-            # This endpoint deliberately does not write fraud_labels. Training
-            # labels remain the existing analyst workflow, not payment commands.
+            # Endpoint này không ghi vào fraud_labels. Nhãn huấn luyện
+            # tiếp tục do chuyên viên phân tích xác định theo quy trình hiện hành, độc lập với các lệnh thanh toán.
             self._audit(cursor,"review.resolved","FraudReview",review_id,actor_id,None,{"commandId":str(command_id),"resolution":request.resolution,"applicationStatus":"Pending"},None)
+            # Hồ sơ đã Resolved. Lệnh áp dụng vào chuyển đổi còn chờ phản hồi của Core.
             return _command_view(payload,"Pending",None,"Pending")
 
+    # Đọc trạng thái áp dụng mới nhất của quyết định kiểm duyệt.
     def review_application(self, review_id):
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute("select payload_json,application_status,result_code,delivery_status from fraud_review_commands where review_id=%s", (review_id,))
@@ -96,7 +101,7 @@ def _command_view(payload, status, code, delivery):
 
 
 def dispatch_review_commands(repository, producer, publish):
-    """Publish acknowledgement precedes durable sent marker; duplicates are safe."""
+    """Chờ Kafka xác nhận trước khi đánh dấu đã gửi. Có thể phát lại cùng một lệnh."""
     count=0
     for command in repository.claim_review_commands():
         try:

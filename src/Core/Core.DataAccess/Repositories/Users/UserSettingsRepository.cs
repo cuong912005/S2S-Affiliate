@@ -9,6 +9,7 @@ namespace S2S.Core.DataAccess.Repositories.Users;
 
 public sealed class UserSettingsRepository(IDbExecutor dbExecutor) : IUserSettingsRepository
 {
+    // Đọc tùy chọn cá nhân theo mã người dùng.
     public Task<UserSettingsEntity?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         const string sql = "select * from user_settings where user_id = @userId and is_deleted = false";

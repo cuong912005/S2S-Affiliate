@@ -60,6 +60,7 @@ public sealed class ReconciliationResolutionBusiness(
         return result;
     }
 
+    // Lấy danh sách quyết định đối soát theo bộ lọc.
     public async Task<PagedResult<ReconciliationResolutionView>> SearchAsync(Guid sessionId, QueryFilter filter, CancellationToken ct = default)
     {
         Require("reconciliations.read");
@@ -81,7 +82,7 @@ public sealed class ReconciliationResolutionBusiness(
         return new(page.Items.Select(Read).ToArray(), page.PageIndex, page.PageSize, page.TotalItems);
     }
 
-    // Kiểm phiên bản lúc so sánh và lúc áp dụng để không điều chỉnh đơn đã thay đổi.
+    // Kiểm tra phiên bản lúc so sánh và lúc áp dụng để không điều chỉnh đơn đã thay đổi.
     private async Task<ReconciliationResolutionView> ApplyLineAsync(Guid sessionId, ReconciliationResolutionLineRequest line, CancellationToken ct)
     {
         await using var uow = await units.BeginAsync(cancellationToken: ct);
@@ -162,7 +163,7 @@ public sealed class ReconciliationResolutionBusiness(
         var json = JsonSerializer.Serialize(view, Json);
         await repository.InsertAsync(id, sessionId, item.Id, item.ConversionId, line.Action.ToString(), line.ExpectedConversionVersion,
             line.IdempotencyKey, hash, status, code, json, user.UserId!.Value, at, uow.Transaction, ct);
-        // Successful resolution audit and any mutation are indivisible. Conflict has no success audit.
+        // Ghi nhật ký xử lý thành công và mọi thay đổi trong cùng giao dịch. Khi có xung đột, không ghi nhận thành công.
         if (status == "Applied") await audits.InsertAsync(new AuditLogEntity
         {
             Id = Guid.NewGuid(), ActorId = user.UserId, ActorRole = user.Role, Action = "reconciliation.resolve",

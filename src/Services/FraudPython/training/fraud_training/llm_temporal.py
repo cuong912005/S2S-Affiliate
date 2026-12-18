@@ -53,7 +53,7 @@ def replay(events, start, client, *, cycle_days=7, min_support=20, min_precision
         if cycle != cycle_index:
             cutoff = start + timedelta(days=cycle_index*cycle_days)
             ready = matured(scored, cutoff)
-            # Entity-disjoint development and verification; verification only sees original boundary cases.
+            # Tập phát triển và tập kiểm chứng không trùng thực thể. Kiểm chứng chỉ dùng các trường hợp ranh giới ban đầu.
             proposal = [past for past in ready if int(digest(past.entity), 16) % 2 == 0
                         and int(base_scores[past.event_id] >= .75) != past.label]
             verification = [past for past in ready if int(digest(past.entity), 16) % 2 == 1
@@ -64,7 +64,7 @@ def replay(events, start, client, *, cycle_days=7, min_support=20, min_precision
             cycle = cycle_index
         context = history_context(seen, event)
         result = client.signal(context, f"temporal/decision/{cycle_index}")
-        # No fraud classifier supplied in this research replay: abstain remains explicit, never treated as Allow.
+        # Lần phát lại nghiên cứu này không dùng bộ phân loại gian lận. Trạng thái không đưa ra quyết định được ghi riêng và không tính là Allow.
         base = result.get("score") if result["status"] == "ok" else None
         snapshot = {**event.features, **context["velocity"]}
         final = state.score(base, snapshot) if base is not None else None

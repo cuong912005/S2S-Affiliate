@@ -26,7 +26,7 @@ public sealed class ConversionMutationExecutor(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    // Gộp kiểm quyền, khóa đơn, audit và outbox trong giao dịch do caller quản lý.
+    // Kiểm tra quyền, khóa đơn và ghi nhật ký cùng sự kiện trong giao dịch của bên gọi.
     public async Task<ConversionEntity> ExecuteAsync(ConversionMutationCommand command, ConversionMutationActor actor,
         IDbTransaction transaction, CancellationToken cancellationToken = default)
     {

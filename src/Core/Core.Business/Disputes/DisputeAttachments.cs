@@ -38,7 +38,7 @@ public sealed partial class DisputeBusiness
             await TouchAsync(id,u.Transaction,ct); await u.CommitAsync(ct);
             return new(attachmentId,visibility,fileName,contentType,buffer.Length,DateTime.UtcNow);
         }
-        catch { try { await storage.DeleteAsync(key,CancellationToken.None); } catch { /* Orphan cleanup must not replace the failure. */ } throw; }
+        catch { try { await storage.DeleteAsync(key,CancellationToken.None); } catch { /* Giữ lại lỗi ban đầu nếu việc dọn dữ liệu mồ côi cũng thất bại. */ } throw; }
     }
     private static bool ValidUtf8(byte[] bytes)
     { try { _=new UTF8Encoding(false,true).GetString(bytes); return true; } catch(DecoderFallbackException) { return false; } }

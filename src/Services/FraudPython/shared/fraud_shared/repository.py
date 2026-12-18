@@ -73,6 +73,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             raise ValueError("DATABASE_URL is required for this deployment")
         return cls(database_url) if database_url else None
 
+    # Kiểm tra kết nối và lược đồ cần thiết của Fraud DB.
     def check_readiness(self) -> None:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute("select 1 from fraud_results limit 0")
@@ -84,6 +85,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
 
         return psycopg.connect(self._database_url, connect_timeout=self._connect_timeout_seconds)
 
+    # Đọc các luật đang hoạt động để áp dụng khi đánh giá.
     def load_active_rules(self) -> list[FraudRuleSnapshot]:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
@@ -183,6 +185,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                 (status, (error or "")[:1000] or None, now, status, now, status, now, event_id),
             )
 
+    # Nạp kết quả đánh giá đã lưu để gửi lại sự kiện.
     def prepare_replay(self, event_id: UUID, actor_id: UUID | None = None) -> tuple[str, str]:
         now = datetime.now(timezone.utc)
         with self._connect() as connection, connection.cursor() as cursor:
@@ -305,6 +308,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                         json.dumps(response.model_features or request.features, ensure_ascii=False, sort_keys=True), response.inference_ms or 0, now,
                     ),
                 )
+            # Hồ sơ Open giữ các căn cứ đã dùng để chuyên viên có thể đối chiếu khi kiểm duyệt.
             if response.decision == FraudDecision.suspicious:
                 priority, due_at = _review_priority(response.risk_score, now)
                 evidence = json.dumps(
@@ -355,6 +359,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                             now,
                         ),
                     )
+            # Đề xuất chặn được lưu với trạng thái PendingApproval để chờ quyết định áp dụng.
             if response.decision_action == FraudDecisionAction.block_recommended:
                 cursor.execute(
                     """
@@ -374,6 +379,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                     (event_payload_json, result_id))
         return event_payload_json
 
+    # Chèn luật nháp và dữ liệu phiên bản ban đầu.
     def create_rule(self, request: FraudRuleWriteRequest, actor_id: UUID | None = None) -> FraudRuleSnapshot:
         rule_id = uuid4()
         now = datetime.now(timezone.utc)
@@ -390,6 +396,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             self._audit(cursor, "rule.created", "FraudRule", rule_id, actor_id, None, request.model_dump(by_alias=True), None)
         return FraudRuleSnapshot(ruleId=rule_id, status="Draft", version=1, **request.model_dump(by_alias=True))
 
+    # Lưu thay đổi luật cùng phiên bản và bản ghi kiểm toán.
     def update_rule(self, rule_id: UUID, request: FraudRuleWriteRequest, actor_id: UUID | None = None) -> FraudRuleSnapshot:
         now = datetime.now(timezone.utc)
         with self._connect() as connection, connection.cursor() as cursor:
@@ -411,6 +418,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             self._audit(cursor, "rule.updated", "FraudRule", rule_id, actor_id, None, request.model_dump(by_alias=True), None)
         return FraudRuleSnapshot(ruleId=rule_id, status="Draft", version=version, **request.model_dump(by_alias=True))
 
+    # Kiểm tra phiên bản dự kiến rồi đánh dấu luật đã công bố.
     def publish_rule(self, rule_id: UUID, expected_version: int, actor_id: UUID | None = None) -> FraudRuleSnapshot:
         now = datetime.now(timezone.utc)
         with self._connect() as connection, connection.cursor() as cursor:
@@ -431,6 +439,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             self._audit(cursor, "rule.published", "FraudRule", rule_id, actor_id, None, {"version": expected_version}, None)
         return FraudRuleSnapshot(ruleId=rule_id, name=row[0], conditionExpression=row[1], action=row[2], riskScore=float(row[3]), status="Active", priority=row[4], version=row[5])
 
+    # Tạo phiên bản mới từ snapshot luật được chọn.
     def rollback_rule(self, rule_id: UUID, target_version: int, actor_id: UUID | None = None) -> FraudRuleSnapshot:
         now = datetime.now(timezone.utc)
         with self._connect() as connection, connection.cursor() as cursor:
@@ -463,6 +472,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             self._audit(cursor, "rule.rolled_back", "FraudRule", rule_id, actor_id, None, {"targetVersion": target_version, "newVersion": new_version}, None)
         return FraudRuleSnapshot(ruleId=rule_id, status="Active", version=new_version, **request.model_dump(by_alias=True))
 
+    # Đọc hồ sơ kiểm duyệt theo trạng thái và giới hạn kết quả.
     def list_reviews(self, status: str | None = None, limit: int = 100) -> list[FraudReviewCase]:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
@@ -480,6 +490,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             )
             return [_to_review(row) for row in cursor.fetchall()]
 
+    # Lưu trạng thái hoặc nội dung xử lý của hồ sơ kiểm duyệt.
     def update_review(self, review_id: UUID, request: FraudReviewUpdateRequest, actor_id: UUID | None = None) -> FraudReviewCase:
         now = datetime.now(timezone.utc)
         with self._connect() as connection, connection.cursor() as cursor:
@@ -532,6 +543,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             self._audit(cursor, "review.updated", "FraudReview", review_id, actor_id, _review_dict(before), _review_dict(after), None)
             return _to_review(after)
 
+    # Đọc cảnh báo rủi ro theo trạng thái.
     def list_alerts(self, status: str | None = "Pending", limit: int = 100) -> list[FraudAlert]:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
@@ -553,6 +565,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                 for row in cursor.fetchall()
             ]
 
+    # Đọc metadata các phiên bản model đã đăng ký.
     def list_models(self) -> list[FraudModelVersion]:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(_MODEL_SELECT + " order by created_at desc, name, version")
@@ -566,6 +579,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             )
             return [_to_model(row) for row in cursor.fetchall()]
 
+    # Chèn metadata model và ghi nhật ký đăng ký.
     def register_model(self, request: FraudModelRegisterRequest, actor_id: UUID | None = None) -> FraudModelVersion:
         if request.feature_schema_version != MODEL_FEATURE_SCHEMA_VERSION:
             raise RepositoryConflictError("Model feature schema is not supported by serving")
@@ -606,7 +620,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             cursor.execute(_MODEL_SELECT + " where id = %s", (model_id,))
             return _to_model(cursor.fetchone())
 
-    # Kiểm cổng chất lượng trước khi đưa model vào canary hoặc active để dữ liệu PoC không thành model sản xuất.
+    # Kiểm tra điều kiện chất lượng trước khi đưa model sang trạng thái Canary hoặc Active.
     def transition_model(self, model_id: UUID, target: FraudModelStatus, actor_id: UUID | None = None) -> FraudModelVersion:
         now = datetime.now(timezone.utc)
         allowed = {
@@ -655,6 +669,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             cursor.execute(_MODEL_SELECT + " where id = %s", (model_id,))
             return _to_model(cursor.fetchone())
 
+    # Khôi phục model từng phục vụ cho loại đối tượng được chọn.
     def rollback_model(self, object_type: str, actor_id: UUID | None = None) -> FraudModelVersion:
         now = datetime.now(timezone.utc)
         with self._connect() as connection, connection.cursor() as cursor:
@@ -673,6 +688,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             cursor.execute(_MODEL_SELECT + " where id = %s", (target.model_id,))
             return _to_model(cursor.fetchone())
 
+    # Đọc chính sách quyết định rủi ro đang hoạt động.
     def load_active_policy(self) -> FraudDecisionPolicy:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(_POLICY_SELECT + " where status = 'Active' limit 1")
@@ -717,6 +733,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             cursor.execute(_POLICY_SELECT + " where id = %s", (policy_id,))
             return _to_policy(cursor.fetchone())
 
+    # Cập nhật cờ dừng hành động tự động của chính sách.
     def set_kill_switch(self, enabled: bool, actor_id: UUID | None = None) -> FraudDecisionPolicy:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(_POLICY_SELECT + " where status = 'Active' limit 1 for update")
@@ -731,6 +748,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
             cursor.execute(_POLICY_SELECT + " where id = %s", (before[0],))
             return _to_policy(cursor.fetchone())
 
+    # Tổng hợp chỉ số đánh giá, kiểm duyệt và giám sát từ Fraud DB.
     def dashboard_summary(self) -> dict[str, Any]:
         with self._connect() as connection, connection.cursor() as cursor:
             cursor.execute(
@@ -769,6 +787,7 @@ class FraudRepository(EventTimeFeatureMixin, ReviewBridgeMixin):
                 "latestDrift": {"psi": float(drift[0]), "severity": drift[1], "windowTo": drift[2].isoformat()} if drift else None,
             }
 
+    # So phân bố dự đoán với phân bố tham chiếu và lưu kết quả drift.
     def recalculate_drift(self, object_type: str = "Conversion", hours: int = 24) -> dict[str, Any]:
         hours = max(1, min(hours, 24 * 30))
         now = datetime.now(timezone.utc)

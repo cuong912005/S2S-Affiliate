@@ -61,6 +61,7 @@ public sealed class ConversionTypeDictionary
         entity.Currency, entity.IsActive, entity.CreatedAt, entity.UpdatedAt)
         { RowVersion = ConcurrencyGuard.Encode(entity.RowVersion) };
 
+    // Lấy danh sách loại chuyển đổi theo nhà quảng cáo.
     public override Task<S2S.SharedKernel.Results.PagedResult<ConversionTypeView>> GetPagedAsync(
         QueryFilter filter, CancellationToken cancellationToken = default)
         => base.GetPagedAsync(WithOwner(filter), cancellationToken);
@@ -69,7 +70,7 @@ public sealed class ConversionTypeDictionary
     protected override Task AuthorizeUpdateAsync(Guid id, UpdateConversionTypeRequest dto, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
     protected override Task AuthorizeDeleteAsync(Guid id, CancellationToken cancellationToken) => EnsureOwnerAsync(id, cancellationToken);
 
-    // Kiểm mã trùng trong danh mục riêng của Advertiser để không xung đột dữ liệu giữa đối tác.
+    // Kiểm tra mã loại có trùng trong danh mục của nhà quảng cáo hay không.
     protected override async Task ValidateCreateAsync(CreateConversionTypeRequest dto, CancellationToken cancellationToken)
     {
         Validate(dto.Code, dto.Name, dto.Category, dto.AttributionWindowDays, dto.DefaultValue, dto.Currency);
@@ -79,6 +80,7 @@ public sealed class ConversionTypeDictionary
         }
     }
 
+    // Kiểm tra dữ liệu cập nhật và mã loại trùng trước khi lưu.
     protected override async Task ValidateUpdateAsync(Guid id, UpdateConversionTypeRequest dto, CancellationToken cancellationToken)
     {
         Validate(dto.Code, dto.Name, dto.Category, dto.AttributionWindowDays, dto.DefaultValue, dto.Currency);

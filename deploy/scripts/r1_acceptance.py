@@ -64,7 +64,7 @@ class Acceptance:
     def conversion(self, ident): return self.call('GET',f'/management/api/v1/conversions/{ident}')
 
     def postback(self, suffix, amount=100):
-        # Matches the existing legacy protocol; no T02 policy changes.
+        # Tuân theo giao thức cũ hiện hành và giữ nguyên chính sách T02.
         request={'clickId':self.click,'orderId':self.prefix+'-'+suffix,'orderAmount':amount,'currency':'VND','status':'success','convertedAt':datetime.now(timezone.utc).isoformat(),'timestamp':int(time.time()),'metadataJson':None}
         canonical=f"{self.click}|{request['orderId']}|{amount}|VND|success|{request['timestamp']}"
         request['signature']=hmac.new(self.credentials['secret'].encode(),canonical.encode(),hashlib.sha256).hexdigest()
@@ -114,7 +114,7 @@ class Acceptance:
         detail=self.call('GET',f'/management/api/v1/publisher/conversions/{conversion_id}',actor='publisher')
         assert detail['status']=='Pending' and detail['earningsStage']=='Pending'
         self.checks['adminUsersMembershipLinkClickPostbackPublisherPending']=True
-        # Upload/read/compare and resolution all cross actual worker/CDC boundaries.
+        # Các bước tải lên, đọc, so sánh và xử lý chênh lệch đều đi qua các worker và luồng CDC thực tế.
         file=self.workbook(self.conversion(conversion_id))
         prepared=self.call('POST','/management/api/v1/reconciliations',{'campaignId':self.campaign,'fromDate':self.today,'toDate':self.today,'fileName':'r1-orders.xlsx','fileSize':len(file),'profileId':None},actor='advertiser')
         session=prepared['reconciliationId']
