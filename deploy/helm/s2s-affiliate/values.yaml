@@ -26,7 +26,7 @@ vpsChecks:
 rollout:
   revisionHistoryLimit: 5
   terminationGracePeriodSeconds: 60
-  # Existing releases remain available if the new version cannot become ready.
+  # Bản phát hành hiện tại vẫn phục vụ nếu phiên bản mới chưa sẵn sàng.
   maxUnavailable: 0
   maxSurge: 1
 config:
