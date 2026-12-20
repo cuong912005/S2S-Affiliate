@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Data;
 using System.Text;
 using System.Text.Json;
 using System.Runtime.CompilerServices;
@@ -58,23 +59,34 @@ public sealed class ReportCsvExportProcessor(ReportCsvExportRepository exports, 
             key = $"reports/{taskId:N}/{token:N}.{request.Format}";
             // Chỉ xác định chủ sở hữu từ tác vụ đã lưu, bỏ qua thông tin này trong thông điệp Kafka.
             request = request with { Range = job.OwnerRole switch {
-                "Publisher" => request.Range with { PublisherId = job.CreatedBy, AdvertiserId = null },
+                "Publisher" => request.Range with { PublisherId = job.CreatedBy, AdvertiserId = request.Grid is null ? null : request.Range.AdvertiserId },
                 "Advertiser" => request.Range with { AdvertiserId = job.CreatedBy }, _ => request.Range } };
             await using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
+                await using var snapshot = await data.OpenSnapshotAsync(heartbeatCancellation.Token);
+                var gridFields = request.Grid is null ? null : ReportExportTable.GridFields(request.Grid.GroupBy);
                 if (request.Format == "csv")
                 {
                     await using var writer = new StreamWriter(file, new UTF8Encoding(true), 65536, leaveOpen: true);
-                    await writer.WriteLineAsync("reportType,asOf,timezone,fromDate,toDate,rowKind,campaignId,publisherId,productId,sku,productName,category,currency,clicks,conversions,revenue,commission,unitsSold,grossRevenue,discountAmount,netRevenue".AsMemory(), ct);
+                    var header = gridFields is null
+                        ? "reportType,asOf,timezone,fromDate,toDate,rowKind,campaignId,publisherId,productId,sku,productName,category,currency,clicks,conversions,revenue,commission,unitsSold,grossRevenue,discountAmount,netRevenue"
+                        : ReportCsv.Line(new object?[] { "reportType", "asOf", "timezone", "fromDate", "toDate" }
+                            .Concat(gridFields.Select(f => (object?)f.Column.Header)).ToArray());
+                    await writer.WriteLineAsync(header.AsMemory(), ct);
                     for (var offset = 0; ; offset += 1000)
                     {
                         heartbeatCancellation.Token.ThrowIfCancellationRequested();
-                        var page = await data.PageAsync(request, job.AsOf.Value, offset, heartbeatCancellation.Token);
+                        var page = await data.PageAsync(request, job.AsOf.Value, offset, snapshot.Transaction, heartbeatCancellation.Token);
                         foreach (var row in page)
-                            await writer.WriteLineAsync(ReportCsv.Line(request.ReportType, job.AsOf, "UTC", request.Range.FromDate,
+                        {
+                            var line = gridFields is null ? ReportCsv.Line(request.ReportType, job.AsOf, "UTC", request.Range.FromDate,
                                 request.Range.ToDate, row.RowKind, row.CampaignId, row.PublisherId, row.ProductId, row.Sku,
                                 row.ProductName, row.Category, row.Currency, row.Clicks, row.Conversions, row.Revenue,
-                                row.Commission, row.UnitsSold, row.GrossRevenue, row.DiscountAmount, row.NetRevenue).AsMemory(), ct);
+                                row.Commission, row.UnitsSold, row.GrossRevenue, row.DiscountAmount, row.NetRevenue)
+                                : ReportCsv.Line(new object?[] { request.ReportType, job.AsOf, "UTC", request.Range.FromDate, request.Range.ToDate }
+                                    .Concat(gridFields.Select(f => f.Value(row))).ToArray());
+                            await writer.WriteLineAsync(line.AsMemory(), ct);
+                        }
                         if (await exports.HeartbeatAsync(taskId, token, 50, ct) == 0) throw new InvalidOperationException("export_lease_lost");
                         if (page.Count < 1000) break;
                     }
@@ -82,17 +94,18 @@ public sealed class ReportCsvExportProcessor(ReportCsvExportRepository exports, 
                 }
                 else
                 {
-                    var fields = ReportExportTable.Fields(request.ReportType);
+                    var fields = gridFields ?? ReportExportTable.Fields(request.ReportType);
                     var metadata = new Dictionary<string, string>
                     {
                         ["Kỳ báo cáo"] = $"{request.Range.FromDate:dd/MM/yyyy} - {request.Range.ToDate:dd/MM/yyyy}",
-                        ["Mốc dữ liệu (UTC)"] = job.AsOf.Value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                        ["Mốc yêu cầu (UTC)"] = job.AsOf.Value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
                         ["Chiến dịch"] = request.Range.CampaignId?.ToString() ?? "Tất cả trong phạm vi truy cập",
                         ["Phạm vi"] = "Toàn bộ dữ liệu theo bộ lọc yêu cầu; tách riêng từng loại tiền tệ."
                     };
                     await TabularExport.WriteAsync(file, request.Format, ReportExportTable.Title(request.ReportType), metadata,
-                        fields.Select(f => f.Column).ToArray(), RowsAsync(request, job.AsOf.Value, taskId, token, fields, heartbeatCancellation.Token), heartbeatCancellation.Token);
+                        fields.Select(f => f.Column).ToArray(), RowsAsync(request, job.AsOf.Value, taskId, token, fields, snapshot.Transaction, heartbeatCancellation.Token), heartbeatCancellation.Token);
                 }
+                await snapshot.CommitAsync(heartbeatCancellation.Token);
                 file.Position = 0;
                 heartbeatCancellation.Token.ThrowIfCancellationRequested();
                 await storage.UploadAsync(key, file, TabularExport.ContentType(request.Format), heartbeatCancellation.Token);
@@ -121,11 +134,11 @@ public sealed class ReportCsvExportProcessor(ReportCsvExportRepository exports, 
 
     // Gia hạn lease giữa các trang để job lớn không bị worker khác nhận lại khi vẫn đang chạy.
     private async IAsyncEnumerable<IReadOnlyList<object?>> RowsAsync(ExportReportRequest request, DateTime asOf,
-        Guid taskId, Guid token, IReadOnlyList<ReportExportField> fields, [EnumeratorCancellation] CancellationToken ct)
+        Guid taskId, Guid token, IReadOnlyList<ReportExportField> fields, IDbTransaction transaction, [EnumeratorCancellation] CancellationToken ct)
     {
         for (var offset = 0; ; offset += 1000)
         {
-            var page = await data.PageAsync(request, asOf, offset, ct);
+            var page = await data.PageAsync(request, asOf, offset, transaction, ct);
             foreach (var row in page)
             {
                 ct.ThrowIfCancellationRequested();

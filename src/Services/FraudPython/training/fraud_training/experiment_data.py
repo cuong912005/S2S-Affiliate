@@ -24,8 +24,9 @@ class Fold:
     test: np.ndarray
     inner: tuple[tuple[np.ndarray, np.ndarray], ...]
 
-
-# Tái dựng và đối chiếu snapshot để thay đổi adapter không âm thầm đổi tập thử nghiệm cũ.
+#Kiểm tra tính toàn vẹn của file dữ liệu bằng SHA-256.
+#Loại bỏ những bản ghi trùng nhau. 
+#Xác định các bản ghi thuộc cùng một nhóm sự kiện.
 def audited_samples(source: Path, snapshot: Path) -> tuple[list[TrainingSample], dict[str, Any]]:
     samples, manifest = build_samples(source)
     saved_manifest = json.loads(snapshot.with_suffix(".manifest.json").read_text(encoding="utf-8"))
@@ -96,7 +97,7 @@ def _inner(labels: np.ndarray, groups: np.ndarray, fitting: np.ndarray, maximum:
                 return splits
     raise ValueError("Insufficient classes/groups for inner CV")
 
-
+# Chia tập training thành ba phần: fitting, calibration và threshold. Nếu grouped=True, các nhóm sự kiện không được trùng nhau giữa các phần.
 def _partitions(labels: np.ndarray, groups: np.ndarray, training: np.ndarray, seed: int, grouped: bool,
                 fitting_fraction: float, calibration_fraction: float, threshold_fraction: float,
                 shuffle_groups: bool = True, minimum_positives: int = 1, minimum_negatives: int = 1):
@@ -152,7 +153,7 @@ def validate_fold(fold: Fold, labels: np.ndarray, groups: np.ndarray, grouped: b
         if grouped and set(groups[fold.fitting[train]]) & set(groups[fold.fitting[validation]]):
             raise ValueError("Site leakage across inner folds")
 
-
+# Chia thành 2 cách đánh giá: 1. đánh giá theo nhóm sự kiện (unseen_site) và 2. đánh giá theo bản ghi (record).
 def evaluation_groups(samples: list[TrainingSample], source_groups: dict[str, str] | None, protocol: str) -> np.ndarray:
     event_groups = np.array([(source_groups or {}).get(sample.sample_id, sample.sample_id) for sample in samples])
     sites = np.array([str(sample.features["channel"]) for sample in samples])
@@ -171,7 +172,7 @@ def evaluation_groups(samples: list[TrainingSample], source_groups: dict[str, st
         return np.array([root(site) for site in sites])
     return event_groups
 
-
+# Chia dữ liệu thành các fold để đánh giá chéo nested stratified theo nhóm sự kiện. Mỗi fold có ba phần: fitting, calibration và threshold, cùng với tập test độc lập.
 def make_folds(samples: list[TrainingSample], config: dict[str, Any], protocol: str,
                source_groups: dict[str, str] | None = None) -> list[Fold]:
     if protocol not in {"record", "unseen_site"}:

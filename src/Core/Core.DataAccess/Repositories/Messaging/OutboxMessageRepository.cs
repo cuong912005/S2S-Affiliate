@@ -7,7 +7,7 @@ namespace S2S.Core.DataAccess.Repositories.Messaging;
 public sealed class OutboxMessageRepository(IDbExecutor dbExecutor)
     : BaseRepository<OutboxMessageEntity, Guid>(dbExecutor), IOutboxMessageRepository
 {
-    // Lưu event cùng giao dịch hiện tại để relay có thể phát lại khi broker tạm lỗi.
+    // Thêm sự kiện vào bảng Outbox trong trasaction hiện tại để CDC đọc và gửi event đến broker.
     public async Task AddAsync(
         OutboxMessageEntity message,
         IDbTransaction transaction,

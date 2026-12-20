@@ -60,7 +60,8 @@ public sealed record ProductCategoryPerformanceView(
 public sealed record ExportReportRequest(
     string ReportType,
     ReportRangeRequest Range,
-    string Format);
+    string Format,
+    RevenueGridRequest? Grid = null);
 
 // Tách tác vụ xuất khỏi dữ liệu báo cáo để theo dõi tiến độ và thời hạn tải tệp.
 public sealed record ExportTaskView(

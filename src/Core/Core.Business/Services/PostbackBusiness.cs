@@ -68,7 +68,7 @@ public sealed class PostbackBusiness(
         }
     }
 
-    // Khóa theo đơn và so dấu vân tay để retry không ghi nhận hoặc thay đổi đơn hai lần.
+    // Validate id đơn hàng, signature để retry không ghi nhận hoặc thay đổi đơn hai lần.
     private async Task<PostbackConversionResponse> ReceiveCoreAsync(CampaignEntity campaign, string apiKey,
         PostbackConversionRequest request, string correlationId, CancellationToken cancellationToken)
     {

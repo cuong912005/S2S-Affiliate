@@ -1,4 +1,9 @@
-"""Đọc lịch sử theo thời điểm sự kiện và lưu bộ đặc trưng đã chốt trong Fraud DB."""
+""" 
+Snapshot đặc trưng hành vi theo thời điểm sự kiện để đánh giá gian lận. Đảm bảo nhất quán giữa train và inference.
+Đọc lịch sử theo thời điểm sự kiện và lưu bộ đặc trưng đã chốt trong Fraud DB.
+Nếu xử lý lại sự kiện cũ, không lấy thêm lịch sử đến muộn và không đổi kết quả đã lưu.
+"""
+
 import hashlib
 import json
 import logging
@@ -14,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 class EventTimeFeatureMixin:
+    #Truy vấn lịch sử theo thời điểm của sự kiện
     def _history_features(self, cursor, request, observed_before):
         # Băm khóa IP, thiết bị và mã đơn để so với các khóa đã lưu trong PostgreSQL.
         target = Observation.from_request(request, self._hash)
@@ -40,7 +46,7 @@ class EventTimeFeatureMixin:
         with self._connect() as connection, connection.cursor() as cursor:
             return self._history_features(cursor, request, datetime.now(timezone.utc))
 
-    # Chỉ bổ sung ngữ cảnh cho event cũ để không ghi đè snapshot đã có trong hợp đồng v2.
+    # Chỉ bổ sung ngữ cảnh cho event cũ để không ghi đè snapshot đã có
     def _legacy_click_context(self, cursor, request, observed_before):
         metadata = dict(request.metadata or {})
         if request.object_type != "Conversion" or metadata.get("contextVersion") != "1":
@@ -68,10 +74,12 @@ class EventTimeFeatureMixin:
             "ip_address": request.ip_address or click.ip_address,
             "user_agent": request.user_agent or click.user_agent})
 
+    # Tạo và lưu snapshot feature
     # Chốt đầu vào một lần theo event để retry không lấy thêm lịch sử đến muộn và đổi kết quả.
     def freeze_event_request(self, event_id, request, cache=None):
         if cache:
             try:
+                # Lấy bộ đặc trưng đã lưu trong Redis
                 cached = cache.get(event_id)
                 # Chấp nhận bộ đặc trưng trong Redis khi đúng đối tượng và đúng phiên bản.
                 if (cached and cached.object_id == request.object_id and cached.object_type == request.object_type

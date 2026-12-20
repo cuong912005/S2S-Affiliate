@@ -3,7 +3,7 @@ using System.Data;
 
 namespace S2S.Core.DataAccess.Repositories.Messaging;
 
-// Bắt buộc giao dịch để sự kiện chỉ được phát cho dữ liệu nghiệp vụ đã commit.
+// Thêm sự kiện vào bảng Outbox trong trasaction hiện tại để CDC đọc và gửi event đến broker.
 public interface IOutboxMessageRepository
 {
     Task AddAsync(

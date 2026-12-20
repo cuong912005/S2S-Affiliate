@@ -47,7 +47,11 @@ public sealed class F456FeatureTests : PartnerApiFixture
         SendAsync(HttpMethod.Post, $"/api/v1/reconciliations/{compare.Session}/resolutions", new { lines = new[] { new { itemId = compare.Item, action, idempotencyKey = key, expectedConversionVersion = compare.Version, reason = "Reviewed", saleAmount = sale, commissionAmount = commission } } }, actor ?? Advertiser, SystemRole.Advertiser);
 
     private async Task<JsonElement> OpenDisputeAsync(ConversionEntity c, string? key = null) => await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/disputes", new { campaignId = Campaign.Id, conversionId = c.Id, reason = "Decision disputed", message = "Please review", idempotencyKey = key ?? Guid.NewGuid().ToString() }, Publisher, SystemRole.Publisher));
-    private async Task<JsonElement> ExportAsync(Guid? owner = null, string reportType = "publisher:earnings", string format = "csv") => await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/reports/export", new { reportType, format, range = new { fromDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), toDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)), publisherId = OtherPublisher } }, owner ?? Publisher, SystemRole.Publisher));
+    private async Task<JsonElement> ExportAsync(Guid? owner = null, string reportType = "publisher:earnings", string format = "csv")
+    {
+        await Db.QuerySingleAsync<int>("select process_report_orders(100)");
+        return await DataAsync(await SendAsync(HttpMethod.Post, "/api/v1/reports/export", new { reportType, format, range = new { fromDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), toDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)), publisherId = OtherPublisher } }, owner ?? Publisher, SystemRole.Publisher));
+    }
     private async Task ProcessAsync(Guid id)
     {
         await using var scope = Services.CreateAsyncScope();

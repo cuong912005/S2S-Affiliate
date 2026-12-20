@@ -11,11 +11,15 @@ namespace S2S.Core.Business.Services;
 
 public sealed class ReportBusiness(
     IReportRepository reportRepository,
+    RevenueGridRepository revenueGrid,
     ReportCsvExportBusiness exports,
     IUserContext userContext,
     IEnumerable<IRedisCacheService> redisCacheServices) : IReportBusiness
 {
     private readonly IRedisCacheService? _redisCacheService = redisCacheServices.FirstOrDefault();
+
+    public Task<RevenueGridView> GetRevenueGridAsync(RevenueGridRequest request, CancellationToken cancellationToken = default)
+        => revenueGrid.GetAsync(RevenueGridPolicy.ValidateAndScope(request, userContext), cancellationToken);
 
     // Lấy số liệu tổng hợp theo kỳ báo cáo.
     public async Task<ReportMetricView> GetMetricAsync(string reportScope, ReportRangeRequest request, CancellationToken cancellationToken = default)

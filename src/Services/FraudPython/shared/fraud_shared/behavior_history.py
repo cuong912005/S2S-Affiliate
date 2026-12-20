@@ -1,5 +1,6 @@
-"""Quy tắc tính lịch sử theo thời điểm phát sinh, dùng chung khi dự đoán và huấn luyện.
+"""Tính toán các đặc trưng hành vi từ lịch sử sự kiện để đánh giá gian lận. Các đặc trưng được tính toán từ dữ liệu thô và lịch sử hành vi của người dùng.
 
+Quy tắc tính lịch sử theo thời điểm phát sinh, dùng chung khi dự đoán và huấn luyện.
 Với sự kiện tại mốc t, mỗi đối tượng chỉ được tính một lần trong khoảng
 [t - độ dài cửa sổ, t). Các sự kiện xảy ra đúng tại t được loại khỏi lịch sử.
 Khóa nhận diện có thể là mã băm có thêm salt trong PostgreSQL hoặc ID tạm

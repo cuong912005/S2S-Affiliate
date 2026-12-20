@@ -1,6 +1,6 @@
 import { BarChartOutlined, DownloadOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Empty, Input, Progress, Select, Skeleton, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Empty, Input, Progress, Select, Skeleton, Space, Switch, Table, Tabs, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
@@ -17,6 +17,7 @@ import { currencyPrecision, formatCompact, formatNumber, formatPeriod, previousR
 import { exportFormatOptions, exportFormatLabel, type ExportFormat } from '../../shared/utils/exportFile'
 import { DistributionChart, MetricCharts, RankingChart } from './ReportCharts'
 import { categoryShares, currencyRows, reportCards, reportCurrencies, type ReportData, type ReportKind } from './reportData'
+import { RevenueReportsPage } from './RevenueReportsPage'
 
 type ReportMode = {
   label: string
@@ -85,6 +86,13 @@ function getReportModes(role: string | undefined): ReportMode[] {
 
 
 export function ReportsPage() {
+  return <Tabs defaultActiveKey="revenue" items={[
+    { key: 'revenue', label: 'Báo cáo doanh thu', children: <RevenueReportsPage /> },
+    { key: 'performance', label: 'Chỉ số hiệu quả', children: <PerformanceReportsPage /> },
+  ]} />
+}
+
+function PerformanceReportsPage() {
   const { message } = App.useApp()
   const { currentUser } = useAuth()
   const reportModes = useMemo(() => getReportModes(currentUser?.role), [currentUser?.role])

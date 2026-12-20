@@ -13,6 +13,15 @@ namespace S2S.Core.Dashboard.Api.Controllers;
 [Route("api/v1/reports")]
 public sealed class ReportsController(IReportBusiness reportBusiness, ReportCsvExportBusiness exports) : ControllerBase
 {
+    [HttpPost("revenue-grid")]
+    [AuthorizeRole(nameof(SystemRole.Admin), nameof(SystemRole.Advertiser), nameof(SystemRole.Publisher))]
+    public async Task<ActionResult<ApiResponse<RevenueGridView>>> GetRevenueGridAsync(
+        [FromBody] RevenueGridRequest request, CancellationToken cancellationToken)
+    {
+        var result = await reportBusiness.GetRevenueGridAsync(request, cancellationToken);
+        return Ok(ApiResponse<RevenueGridView>.Ok(result));
+    }
+
     // Trả số liệu tổng quan dành cho quản trị viên.
     [HttpGet("admin/overview")]
     [AuthorizeRole(nameof(SystemRole.Admin))]

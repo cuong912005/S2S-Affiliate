@@ -8,5 +8,5 @@ public interface IConversionReportProjectionRepository
 {
     Task<bool> TryBeginEventAsync(ConversionChangedEvent message, IDbTransaction transaction, CancellationToken cancellationToken = default);
 
-    Task UpsertAsync(ConversionChangedEvent message, IDbTransaction transaction, CancellationToken cancellationToken = default);
+    Task EnqueueAsync(ConversionChangedEvent message, IDbTransaction transaction, CancellationToken cancellationToken = default);
 }

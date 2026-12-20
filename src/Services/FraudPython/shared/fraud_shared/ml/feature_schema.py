@@ -1,3 +1,5 @@
+"""Schema đặc trưng cho model đánh giá gian lận."""
+
 from math import cos, log1p, pi, sin
 from typing import Any
 
@@ -40,7 +42,7 @@ FORBIDDEN_FEATURES = {
     "llm_output",
 }
 
-
+# Chuyển dữ liệu từ FraudEvaluationRequest sang bộ đặc trưng để đánh giá gian lận.
 # Buộc vector khớp schema đã đăng ký để serving không âm thầm đổi ý nghĩa đầu vào của model.
 def build_model_features(request: FraudEvaluationRequest) -> dict[str, float | str]:
     if request.object_type != "Conversion":

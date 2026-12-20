@@ -8,6 +8,73 @@ export type ReportRangeRequest = {
   toDate: string
   campaignId?: string | null
   publisherId?: string | null
+  advertiserId?: string | null
+  productId?: string | null
+  productCategory?: string | null
+}
+
+export type RevenueGroup = 'campaign' | 'publisher' | 'advertiser' | 'campaign-publisher' | 'order' | 'product' | 'line'
+
+export type RevenueGridRequest = {
+  range: ReportRangeRequest
+  groupBy: RevenueGroup
+  campaign?: string
+  publisher?: string
+  advertiser?: string
+  order?: string
+  product?: string
+  currency?: string
+  status?: number
+  conversionId?: string
+  productKey?: string
+  withoutPublisher?: boolean
+  sortBy: string
+  descending: boolean
+  pageIndex: number
+  pageSize: number
+}
+
+export type RevenueAmounts = {
+  currency: string
+  orders: number
+  recognizedOrders: number
+  quantity: number
+  orderAmount: number
+  refundedAmount: number
+  revenue: number
+  commission: number
+}
+
+export type RevenueGridRow = RevenueAmounts & {
+  key: string
+  campaignId?: string
+  campaignCode?: string
+  campaignName?: string
+  advertiserId?: string
+  advertiserName?: string
+  publisherId?: string
+  publisherName?: string
+  conversionId?: string
+  orderId?: string
+  convertedAt?: string
+  conversionStatus?: number
+  lineId?: string
+  isPlaceholder: boolean
+  productKey?: string
+  sku?: string
+  productName?: string
+  category?: string
+  itemCurrency?: string
+  unitPrice?: number
+  discountAmount?: number
+  lineAmount?: number
+}
+
+export type RevenueGridView = {
+  items: RevenueGridRow[]
+  totalRows: number
+  totals: RevenueAmounts[]
+  latestProjectedAt?: string
 }
 
 export type ReportMetricView = {
@@ -64,6 +131,7 @@ export type ExportReportRequest = {
   reportType: string
   range: ReportRangeRequest
   format: ExportFormat
+  grid?: RevenueGridRequest
 }
 
 export type ExportTaskView = {
@@ -108,6 +176,11 @@ async function getMetric(path: string, range: ReportRangeRequest) {
 }
 
 export const reportsApi = {
+  async getRevenueGrid(request: RevenueGridRequest) {
+    const response = await dashboardHttpClient.post<ApiResponse<RevenueGridView>>('/api/v1/reports/revenue-grid', request)
+    return unwrapApiResponse(response.data)
+  },
+
   getAdminOverview(range: ReportRangeRequest) {
     return getMetric('/api/v1/reports/admin/overview', range)
   },

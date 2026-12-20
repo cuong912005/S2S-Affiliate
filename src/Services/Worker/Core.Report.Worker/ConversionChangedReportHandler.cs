@@ -26,10 +26,10 @@ public sealed class ConversionChangedReportHandler(
                 return;
             }
 
-            await repository.UpsertAsync(message, unitOfWork.Transaction, cancellationToken);
+            await repository.EnqueueAsync(message, unitOfWork.Transaction, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
             logger.LogInformation(
-                "Projected conversion {ConversionId} from {Topic} event {EventId}.",
+                "Queued conversion {ConversionId} for report projection from {Topic} event {EventId}.",
                 message.ConversionId,
                 context.Topic,
                 message.EventId);

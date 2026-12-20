@@ -142,7 +142,8 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
                  where c.publisher_id = cv.publisher_id
                    and c.clicked_at >= @fromDate
                    and c.clicked_at < @toDateExclusive
-                   and (@campaignId is null or c.campaign_id = @campaignId)) as clicks,
+                   and (@campaignId is null or c.campaign_id = @campaignId)
+                   and (@advertiserId is null or c.advertiser_id = @advertiserId)) as clicks,
                 count(1) as conversions,
                 coalesce(sum(case when cv.conversion_status in (@approvedStatus, @partiallyRefundedStatus, @paidStatus) then cv.order_amount else 0 end), 0) as revenue,
                 coalesce(sum(case when cv.conversion_status in (@approvedStatus, @partiallyRefundedStatus, @paidStatus) then cv.commission_amount else 0 end), 0) as commission,
@@ -151,18 +152,21 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
                  where ci.publisher_id = cv.publisher_id
                    and ci.converted_at >= @fromDate and ci.converted_at < @toDateExclusive
                    and (@campaignId is null or ci.campaign_id = @campaignId)
+                   and (@advertiserId is null or ci.advertiser_id = @advertiserId)
                    and ci.conversion_status in (@approvedStatus, @partiallyRefundedStatus, @paidStatus)) as unitsSold,
                 (select coalesce(sum(ci.line_amount), 0)
                  from vw_report_conversion_items ci
                  where ci.publisher_id = cv.publisher_id
                    and ci.converted_at >= @fromDate and ci.converted_at < @toDateExclusive
                    and (@campaignId is null or ci.campaign_id = @campaignId)
+                   and (@advertiserId is null or ci.advertiser_id = @advertiserId)
                    and ci.conversion_status in (@approvedStatus, @partiallyRefundedStatus, @paidStatus)) as productRevenue,
                 (select count(distinct ci.product_key)
                  from vw_report_conversion_items ci
                  where ci.publisher_id = cv.publisher_id
                    and ci.converted_at >= @fromDate and ci.converted_at < @toDateExclusive
-                   and (@campaignId is null or ci.campaign_id = @campaignId)) as uniqueProducts
+                   and (@campaignId is null or ci.campaign_id = @campaignId)
+                   and (@advertiserId is null or ci.advertiser_id = @advertiserId)) as uniqueProducts
             from vw_report_conversions cv
             where cv.converted_at >= @fromDate
               and cv.converted_at < @toDateExclusive
@@ -226,7 +230,7 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
                 coalesce(sum(ci.quantity * ci.unit_price), 0) as grossRevenue,
                 coalesce(sum(ci.discount_amount), 0) as discountAmount,
                 coalesce(sum(ci.line_amount), 0) as netRevenue,
-                coalesce(round(sum(ci.line_amount) / nullif(sum(sum(ci.line_amount)) over (), 0) * 100, 2), 0) as revenueShare
+                coalesce(round(sum(ci.line_amount) / nullif(sum(sum(ci.line_amount)) over (partition by ci.currency), 0) * 100, 2), 0) as revenueShare
             from vw_report_conversion_items ci
             where ci.converted_at >= @fromDate
               and ci.converted_at < @toDateExclusive
@@ -248,8 +252,8 @@ public sealed class ReportRepository(IDbExecutor dbExecutor) : IReportRepository
     {
         return new
         {
-            fromDate = request.FromDate.ToDateTime(TimeOnly.MinValue),
-            toDateExclusive = request.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue),
+            fromDate = request.FromDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            toDateExclusive = request.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             request.CampaignId,
             request.PublisherId,
             request.AdvertiserId,

@@ -1,3 +1,5 @@
+'''Quyết định đánh giá gian lận dựa trên chính sách. Các chính sách được lưu trong Fraud DB.'''
+
 import hashlib
 import logging
 from dataclasses import dataclass
@@ -25,6 +27,7 @@ class DecisionPolicyEngine:
     def __init__(self, provider: PolicyProvider | None = None) -> None:
         self._provider = provider
 
+    # Apply quyết định dựa trên policy
     # Shadow chỉ quan sát; canary và kill switch quyết định khi nào điểm model được tác động tới xử lý.
     def decide(self, request: FraudEvaluationRequest, rule_suspicious: bool, model: ModelScore | None) -> PolicyDecision:
         try:
@@ -48,7 +51,7 @@ class DecisionPolicyEngine:
             return PolicyDecision(FraudDecisionAction.block_recommended, policy.version, True, "policy:block-recommended")
         return PolicyDecision(FraudDecisionAction.review, policy.version, True, "policy:model-review")
 
-
+# Khai báo Policy mặc định.
 def default_policy() -> FraudDecisionPolicy:
     return FraudDecisionPolicy(
         policyId="00000000-0000-0000-0000-000000000001",

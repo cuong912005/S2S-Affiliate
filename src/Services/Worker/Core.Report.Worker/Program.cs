@@ -12,6 +12,7 @@ builder.Services.AddS2SInfrastructure(builder.Configuration);
 builder.Services.AddCoreDataAccess();
 builder.Services.AddScoped<IEventHandler<ConversionChangedEvent>, ConversionChangedReportHandler>();
 builder.Services.AddScoped<IEventHandler<FraudEvaluatedEvent>, FraudEvaluatedHandler>();
+builder.Services.AddHostedService<ReportProjectionWorker>();
 
 var kafkaBootstrapServers = builder.Configuration["Kafka:BootstrapServers"];
 if (!string.IsNullOrWhiteSpace(kafkaBootstrapServers))
@@ -24,7 +25,7 @@ if (!string.IsNullOrWhiteSpace(kafkaBootstrapServers))
             AutoOffsetReset = AutoOffsetReset.Earliest,
             EnableAutoCommit = false
         }, builder.Configuration)).Build());
-    // Read model báo cáo cập nhật bất đồng bộ để truy vấn thống kê không chặn luồng ghi đơn.
+    // Kafka thay đổi đơn yêu cầu chiếu lại qua hàng đợi bền vững.
     builder.Services.AddHostedService<ConversionReportWorker>();
     builder.Services.AddSingleton<FraudResultConsumer>();
     builder.Services.AddHostedService<FraudResultWorker>();

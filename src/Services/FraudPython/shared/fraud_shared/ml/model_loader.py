@@ -1,3 +1,5 @@
+'''Đánh giá gian lận theo model học máy. Model được lưu trong Fraud DB và tải từ S3'''
+
 import hashlib
 import logging
 import os
@@ -55,6 +57,7 @@ class ModelScorer:
             "lastError": self._last_error,
         }
 
+    # invalidate cache để tải lại model từ S3 trong lần score tiếp theo. Dùng khi có thông báo model mới.
     def invalidate(self) -> None:
         self._expires_at = 0.0
 

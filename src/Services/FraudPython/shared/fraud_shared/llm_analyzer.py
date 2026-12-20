@@ -1,3 +1,5 @@
+''' Thêm giải thích và nhãn chú thích từ LLM vào kết quả đánh giá gian lận. '''
+
 import json
 import os
 from typing import Any

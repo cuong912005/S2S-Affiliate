@@ -39,6 +39,7 @@ public static class DataAccessServiceCollectionExtensions
         services.AddScoped<IOutboxMessageRepository, OutboxMessageRepository>();
         services.AddScoped<IAsyncTaskRepository, AsyncTaskRepository>();
         services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<RevenueGridRepository>();
         services.AddScoped<IConversionReportProjectionRepository, ConversionReportProjectionRepository>();
         return services;
     }

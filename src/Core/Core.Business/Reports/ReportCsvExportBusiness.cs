@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using S2S.Contracts.Events;
 using S2S.Contracts.Reports;
 using S2S.Core.Business.Contexts;
@@ -98,6 +99,7 @@ public static class ReportCsvExportServiceCollectionExtensions
     {
         services.AddScoped<ReportCsvExportRepository>();
         services.AddScoped<ReportExportDataRepository>();
+        services.TryAddScoped<RevenueGridRepository>();
         services.AddScoped<ReportCsvExportBusiness>();
         services.AddScoped<ReportCsvExportProcessor>();
         return services;

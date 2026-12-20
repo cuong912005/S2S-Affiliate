@@ -79,7 +79,7 @@ public abstract class PartnerApiFixture : IAsyncLifetime
             "021_fraud_result_projection.sql", "022_invoice_currency.sql", "023_f0_tracking_delivery.sql",
             "024_campaign_participation.sql", "025_publisher_conversion_audit.sql", "026_integration_sandbox.sql",
             "027_reconciliation_resolutions.sql", "028_report_csv_export.sql", "029_disputes_fraud_bridge.sql",
-            "030_report_kafka_retry.sql", "031_import_export_workers.sql", "032_oauth_identities.sql"];
+            "030_report_kafka_retry.sql", "031_import_export_workers.sql", "032_oauth_identities.sql", "033_revenue_report_read_model.sql"];
         foreach (var script in scripts)
         {
             if (script == "021_fraud_result_projection.sql") await Db.ExecuteCommandAsync("drop view vw_core_conversions cascade");

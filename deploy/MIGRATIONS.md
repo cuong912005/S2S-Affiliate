@@ -4,6 +4,13 @@ Google OAuth: version `0033__oauth_identities.sql` include
 `database/032_oauth_identities.sql`, bổ sung `user_external_identities` và
 `oauth_login_tickets`. Xem [hướng dẫn cấu hình Google](../docs/GOOGLE_OAUTH.md).
 
+Báo cáo doanh thu dùng version `0034__revenue_report_read_model.sql`, include
+`database/033_revenue_report_read_model.sql`. Migration tạo các bảng báo cáo
+cấp đơn/dòng hàng và hàng đợi `report_order_pending`. Đơn lịch sử được đưa vào
+hàng đợi để Report Worker chiếu lại sau khi triển khai; theo dõi số mục chờ,
+thời điểm chờ lâu nhất và số mục đang thử lại. Các view báo cáo đọc hệ thống
+bảng báo cáo mới ngay sau migration.
+
 ## Luồng triển khai
 
 ```text

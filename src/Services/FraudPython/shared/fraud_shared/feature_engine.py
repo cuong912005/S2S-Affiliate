@@ -1,3 +1,4 @@
+"""Chuyển dữ liệu từ FraudEvaluationRequest sang bộ đặc trưng để đánh giá gian lận. Các đặc trưng được tính toán từ dữ liệu thô và lịch sử hành vi của người dùng."""
 import logging
 from datetime import datetime, timezone
 from typing import Protocol

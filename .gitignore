@@ -23,9 +23,12 @@ tests/fraud_python/data/external/
 
 # Các tệp tài liệu, bao gồm nhật ký do Codex tạo
 docs/
+!/docs/
+/docs/*
 *.md
 *.mdx
 !deploy/MIGRATIONS.md
+!/docs/REVENUE_REPORT_SPEC.md
 *.pdf
 *.doc
 *.docx

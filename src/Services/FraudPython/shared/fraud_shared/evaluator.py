@@ -1,3 +1,5 @@
+'''Trả về quyết định đánh giá gian lận dựa trên luật, model và chính sách. Các luật và chính sách được lưu trong Fraud DB.'''
+
 from collections.abc import Callable
 import logging
 from threading import Lock

@@ -1,3 +1,5 @@
+'''Các công cụ hỗ trợ LLM đánh giá gian lận.'''
+
 from typing import Any
 
 from .models import FraudEvaluationRequest, FraudEvaluationResponse
