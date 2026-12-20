@@ -1,4 +1,4 @@
-# VPS overlay. Supply a tested release overlay and the real public origin.
+# Cấu hình ghi đè cho VPS. Cung cấp cấu hình bản phát hành đã kiểm thử và origin công khai thực tế.
 environment: production
 namespace: s2s-vps
 imageTag: ""
@@ -87,7 +87,7 @@ defaultResources:
   requests: {cpu: 50m, memory: 128Mi}
   limits: {cpu: "1", memory: 512Mi}
 workloads:
-  # One API at a time becomes eligible for an extra rollout Pod.
+  # Mỗi lần chỉ một API được phép tạo thêm một Pod khi triển khai phiên bản mới.
   core-tracking-api: {replicas: 1, syncWave: 0}
   core-postback-api: {replicas: 1, syncWave: 1}
   core-management-api: {replicas: 1, syncWave: 2}

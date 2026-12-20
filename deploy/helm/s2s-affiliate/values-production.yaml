@@ -27,8 +27,8 @@ ingress:
     alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/certificate-arn: REPLACE_WITH_ACM_CERTIFICATE_ARN
     alb.ingress.kubernetes.io/healthcheck-path: /
-# Add eks.amazonaws.com/role-arn annotations for IRSA, or create EKS Pod Identity
-# associations for the fraud-api and fraud-worker ServiceAccounts out of band.
+# Thêm chú thích eks.amazonaws.com/role-arn cho IRSA hoặc cấu hình liên kết EKS Pod Identity riêng
+# cho các ServiceAccount của fraud-api và fraud-worker.
 workloads:
   fraud-api:
     resources:
