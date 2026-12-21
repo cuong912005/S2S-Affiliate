@@ -2,23 +2,23 @@
 imageRegistry: ghcr.io/cuong912005
 imagePullSecrets:
 - name: s2s-ghcr
-imageTag: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
+imageTag: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
 imageTags:
-  gateway: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-tracking-api: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-postback-api: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-management-api: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-dashboard-api: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  notification-api: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  fraud-api: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-report-worker: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-import-worker: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-export-worker: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  core-reconciliation-worker: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  fraud-worker: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
-  frontend: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
+  gateway: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-tracking-api: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-postback-api: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-management-api: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-dashboard-api: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  notification-api: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  fraud-api: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-report-worker: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-import-worker: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-export-worker: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  core-reconciliation-worker: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  fraud-worker: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
+  frontend: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
 migration:
-  imageTag: 22d9d3c9f135e17621603b2b25e2f34fe45a6e36
+  imageTag: 318cf7573d5ca692ad8b6638b9aac9ed4d2dd636
 workloads:
   core-dashboard-api:
     replicas: 2
