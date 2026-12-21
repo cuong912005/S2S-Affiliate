@@ -4,7 +4,11 @@ using S2S.Gateway.Monitoring;
 
 namespace S2S.Gateway.Resilience;
 
-public sealed class GatewayResilienceHandler(GatewayMetrics metrics) : DelegatingHandler(new SocketsHttpHandler())
+public sealed class GatewayResilienceHandler(GatewayMetrics metrics) : DelegatingHandler(new SocketsHttpHandler
+{
+    // Forward redirects to the browser so tracking and OAuth retain their Location header.
+    AllowAutoRedirect = false
+})
 {
     private const int FailureThreshold = 5;
     private static readonly TimeSpan CircuitBreakDuration = TimeSpan.FromSeconds(30);
@@ -30,7 +34,7 @@ public sealed class GatewayResilienceHandler(GatewayMetrics metrics) : Delegatin
                 var response = await base.SendAsync(request, cancellationToken);
                 if (!retryable || attempt >= 2 || (int)response.StatusCode < 500)
                 {
-                    circuit.Record(response.IsSuccessStatusCode);
+                    circuit.Record((int)response.StatusCode is >= 200 and < 400);
                     return response;
                 }
 
